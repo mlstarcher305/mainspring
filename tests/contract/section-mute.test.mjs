@@ -281,3 +281,40 @@ test("a section's parts are doubled an octave up", () =>
     assert.equal((await s.rpc('markers.doubleOctave', { id: chorus.id, tracks: [kit.id] })).error?.code, 1004);
     assert.equal((await s.rpc('markers.doubleOctave', { id: 'm99' })).error?.code, 1001);
   }));
+
+test("a section's chords are played in another shape", () =>
+  withServer([], async (s) => {
+    const clock = await ok(s, 'clocks.add', { bpm: 120 });
+    const keys = await ok(s, 'tracks.add', { kind: 'midi', name: 'Keys', clock: clock.id });
+    const bass = await ok(s, 'tracks.add', { kind: 'midi', name: 'Bass', clock: clock.id });
+    const kit = await ok(s, 'tracks.add', { kind: 'trigger', name: 'Kit', clock: clock.id });
+    const bars = [0, 4, 8, 12];
+    await ok(s, 'clips.addMidi', { track: keys.id, start: 0, length: 16, notes: bars.flatMap((q) => [60, 64, 67].map((pitch) => ({ start: q, length: 4, pitch }))) });
+    await ok(s, 'clips.addMidi', { track: bass.id, start: 0, length: 16, notes: bars.map((q) => ({ start: q, length: 4, pitch: 36 })) });
+    await ok(s, 'markers.add', { seconds: 0, name: 'Verse' });
+    const second = await ok(s, 'markers.add', { seconds: 4, name: 'Verse' });   // quarter 8
+    const steps = (await ok(s, 'project.history', {})).undo.length;
+    const heard = async () => {
+      const clips = (await ok(s, 'tracks.get', { track: keys.id })).clips.sort((a, b) => a.start - b.start);
+      return clips.map((c) => [...new Set(c.notes.filter((n) => n.start >= (c.offset ?? 0) && n.start < (c.offset ?? 0) + c.length).map((n) => n.pitch))].sort((a, b) => a - b));
+    };
+
+    const up = await ok(s, 'markers.turnChords', { id: second.id });
+    assert.equal(up.notes, 2);
+    assert.equal(up.marker.name, 'Verse');
+    assert.deepEqual(await heard(), [[60, 64, 67], [64, 67, 72]]);
+    assert.equal((await ok(s, 'tracks.get', { track: bass.id })).clips.length, 1, 'single notes are left');
+    assert.equal((await ok(s, 'project.history', {})).undo.at(-1), 'Section voicings');
+    await ok(s, 'markers.turnChords', { id: second.id, direction: 'down' });
+    assert.deepEqual(await heard(), [[60, 64, 67], [60, 64, 67]]);
+    await ok(s, 'markers.turnChords', { id: second.id, direction: 'open', tracks: [keys.id] });
+    assert.deepEqual(await heard(), [[60, 64, 67], [52, 60, 67]]);
+
+    const before = (await ok(s, 'project.history', {})).undo.length;
+    assert.equal((await ok(s, 'markers.turnChords', { id: second.id, tracks: [bass.id] })).notes, 0);
+    assert.equal((await ok(s, 'project.history', {})).undo.length, before);
+    assert.ok(before > steps);
+    assert.equal((await s.rpc('markers.turnChords', { id: second.id, tracks: [kit.id] })).error?.code, 1004);
+    assert.equal((await s.rpc('markers.turnChords', { id: second.id, direction: 'sideways' })).error?.code, -32602);
+    assert.equal((await s.rpc('markers.turnChords', { id: 'm99' })).error?.code, 1001);
+  }));

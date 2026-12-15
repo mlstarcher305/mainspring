@@ -235,3 +235,25 @@ test('a mix nobody has started is noticed: one level everywhere, everything in t
     r = await ok(s, 'project.review', {});
     assert.ok(!kinds(r).includes('allCentre'));
   }));
+
+test('a song that starts with every part at once is noticed until it has an intro', () =>
+  withServer([], async (s) => {
+    await ok(s, 'project.new', { template: 'band' });
+    const clock = 'A';
+    await ok(s, 'clocks.writeChart', { clock, text: 'Verse:\nC | Am | F | G\nChorus:\nF | G | C | G' });
+    await ok(s, 'clips.partsFromChords', { clock });
+    let r = await ok(s, 'project.review', {});
+    assert.ok(!kinds(r).includes('abruptStart'), 'eight bars are not yet a song');
+
+    await ok(s, 'project.new', { template: 'band' });
+    await ok(s, 'clocks.writeChart', { clock, text: 'Verse:\nC | Am | F | G\nChorus:\nF | G | C | G\nVerse:\nC | Am | F | G\nChorus:\nF | G | C | G' });
+    await ok(s, 'clips.partsFromChords', { clock });
+    r = await ok(s, 'project.review', {});
+    const found = r.findings.find((f) => f.kind === 'abruptStart');
+    assert.equal(found.method, 'markers.addIntro');
+    assert.ok(found.text.includes('all 5 parts'));
+
+    await ok(s, 'markers.addIntro', {});
+    r = await ok(s, 'project.review', {});
+    assert.ok(!kinds(r).includes('abruptStart'));
+  }));

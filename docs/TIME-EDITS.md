@@ -101,7 +101,8 @@ Right-click a marker:
   are the ones under **Add a beat here** ([DRUMS.md](DRUMS.md)).
   The last item of that submenu, **A fill before every section**, does the whole song at once: every marker
   after the start gets a fill in the bar before it, and the four fills take turns so two sections in a row
-  do not start alike. It is one undo step. Over the API both are `markers.fillBefore`: with a marker's `id`
+  do not start alike. A section with a break or a stop before it is passed over, so the silence stays (a
+  fill chosen on that marker's own menu is still written). It is one undo step. Over the API both are `markers.fillBefore`: with a marker's `id`
   for one fill (and `fill`: `snareRoll`, `tomRun`, `buildUp` or `lastBeat`), without one for the whole song;
   `track` names the drum track. It returns the pattern clips it wrote.
 - **A crash cymbal on** puts a crash on the first beat of this section, or of every section, on the same
@@ -198,6 +199,10 @@ Right-click a marker:
   the pitched parts there (the bass left out) gets a copy an octave above, a little softer. Notes that
   already have their octave are left, so choosing it twice changes nothing more. Over the API this is
   `markers.doubleOctave` with the marker's `id` and, to pick the parts yourself, `tracks`.
+  **With the chords an inversion higher**, **an inversion lower** or **opened out** plays the same chords
+  in another shape, which is the quiet way to make a second verse differ from the first; bass lines and
+  melodies, being single notes, stay. Over the API this is `markers.turnChords` with the marker's `id`,
+  a `direction` (`up`, `down`, `open`, `close` or `smooth`) and, to pick the parts, `tracks`.
   Under those, **With the drums in half time** and **With the drums in double time** change the pace of
   the drums alone: the tempo and the other parts stay. Half time spreads what each drum clip plays in the
   section over twice the time, so the backbeat lands half as often (a heavy chorus, a breakdown); double
@@ -240,6 +245,13 @@ Right-click a marker:
   right after itself, and the repeat and everything after it go up **A semitone higher** or **A whole tone
   higher**, chords and key included. An outro after the chorus moves later and stays in the new key. Over
   the API: `markers.repeatLifted {id?, semitones?}`, where `id` picks another section to repeat.
+- **Set the verses and the last chorus apart**, on the same menu, uses the section tools in one step for a
+  song whose parts play every verse and every chorus alike: each Verse has its drums thinned to the kick
+  and snare, a later Verse that plays note for note what the first one plays gets its chords an inversion
+  higher, and when there are two or more sections named Chorus the last one gets a stop in the bar before
+  it and its parts doubled an octave up. Choosing it again changes nothing more. One undo step. Over the
+  API: `markers.varyByName {}`, which returns each change made (`simpleDrums`, `turnedChords`, `stop`,
+  `doubled`) with its section.
 - **Add an intro from the opening bars**, on the same menu, gives a song that starts at full strength a
   way in. The first **Two**, **Four** or **Eight bars** are played once more before the song under a new
   marker named Intro, and in that copy the drums and the lowest part rest, so the band comes in where the
@@ -332,7 +344,8 @@ them in the bass register (or with two or more crowding it), a part whose notes 
 nothing plays, sections that all have the same tracks (pointing at `markers.arrangeByName` when the
 sections have names such as Intro and Verse to go by), drums that play straight into every section with
 no fill (`markers.fillBefore`), a song that just stops with its parts still playing (`clips.addEnding`,
-or `markers.fadeOutEnding` for a fade), and three or more sections that all play equally hard although
+or `markers.fadeOutEnding` for a fade), a song that opens with every part at once and no intro
+(`markers.addIntro`), three or more sections that all play equally hard although
 their names tell a verse from a chorus (`markers.dynamicsByName`), and a mix nobody has started: four or
 more tracks with every fader at one level (`tracks.roughLevels`) or every pan in the middle
 (`tracks.spreadPans`). Each finding names the track, clock or marker

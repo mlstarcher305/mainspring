@@ -429,6 +429,19 @@ test('a drum fill takes the bar before a marker, and the fills take turns over t
     await ok(s, 'project.undo', {});
     assert.deepEqual(await starts(s, kit.id), [0]);
 
+    // A stop before the chorus is meant: fills for every section leave it alone, a fill asked for by name does not.
+    await ok(s, 'markers.breakBefore', { id: chorus.id, length: 'stop' });
+    assert.deepEqual(await starts(s, kit.id), [0, 32]);
+    const around = await ok(s, 'markers.fillBefore', {});
+    assert.deepEqual(around.clips.map((c) => c.start), [12]);
+    assert.deepEqual(await starts(s, kit.id), [0, 12, 16, 32]);
+    const anyway = await ok(s, 'markers.fillBefore', { id: chorus.id });
+    assert.deepEqual(anyway.clips.map((c) => c.start), [28]);
+    await ok(s, 'project.undo', {});
+    await ok(s, 'project.undo', {});
+    await ok(s, 'project.undo', {});
+    assert.deepEqual(await starts(s, kit.id), [0]);
+
     // Nothing comes before the first marker; unknown ids are not found; a fill needs a name it knows.
     const first = (await ok(s, 'markers.list', {})).markers[0];
     assert.equal((await s.rpc('markers.fillBefore', { id: first.id })).error?.code, 1004);

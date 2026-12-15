@@ -4173,6 +4173,24 @@ Example, the verse's notes get their octave above:
 signalbox markers double-octave m1
 ```
 
+### signalbox markers turn-chords
+
+Play a section's chords in another shape.
+
+```
+signalbox markers turn-chords <id> [--direction <string>] [--tracks <json>]
+```
+
+- `<id>` (string): The marker the section starts at.
+- `--direction` ("up" | "down" | "smooth" | "open" | "close"): `up`, `down`, `smooth`, `open` or `close`. Default `up`.
+- `--tracks` (json): Only these tracks. Left out, every pitched MIDI track.
+
+Example, the verse's chord one inversion higher:
+
+```sh
+signalbox markers turn-chords m1
+```
+
 ### signalbox markers sketch-song
 
 Turn one section into the sketch of a whole song.
@@ -4217,6 +4235,20 @@ Example, the verse comes down under the chorus:
 
 ```sh
 signalbox markers dynamics-by-name
+```
+
+### signalbox markers vary-by-name
+
+Set the verses and the last chorus apart by their names.
+
+```
+signalbox markers vary-by-name
+```
+
+Example, the verse's drums come down to the kick and snare:
+
+```sh
+signalbox markers vary-by-name
 ```
 
 ## mixer

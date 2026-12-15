@@ -1171,7 +1171,8 @@ public:
     // to lose, is left alone. One undo step, "Simpler drums". Returns the
     // clips changed (0 and no undo step when none), or -1 with `error` when
     // the marker starts no section or no drum clip plays in it.
-    int simplerSectionDrums(const std::string& markerId, std::string& error);
+    // With `apply` false nothing changes and the clips that would be thinned are counted.
+    int simplerSectionDrums(const std::string& markerId, std::string& error, bool apply = true);
     // Takes a section out with its marker (deleteTime over it). One undo step.
     bool deleteSection(const std::string& markerId, std::string& error);
     // Swaps a section with the one after it (`later`) or before it, with
@@ -1199,14 +1200,18 @@ public:
     // `afterOne` it is a stop: the last bar keeps its first beat, so everyone
     // lands on it together, and the rest of the bar is silent (undo step
     // "Stop before a section").
-    int breakBeforeSection(const std::string& markerId, bool wholeBar, int who, std::string& error, bool afterOne = false);
+    // With `apply` false nothing changes: 1 says something would go.
+    int breakBeforeSection(const std::string& markerId, bool wholeBar, int who, std::string& error, bool afterOne = false, bool apply = true);
     // A drum fill in the bar that ends at a marker, or before every marker
     // that is not at the start when `markerId` is empty. `trackId` is the
     // drum track (a trigger track or one with the Drum Machine); empty takes
     // the first. `fill` counts the fills of kStarterBeats from 0; -1 lets
     // them take turns so no two sections in a row start alike. What the track
-    // held in that bar goes and a pattern clip takes its place. One undo
-    // step. Returns the clips written in `out` and their number; -1 with
+    // held in that bar goes and a pattern clip takes its place. Asked for
+    // every marker, a break or a stop is left alone: where the drums were
+    // cut off within the two bars before a marker and nothing of theirs
+    // plays in its last beat, no fill is written (name the marker to write
+    // one anyway). One undo step. Returns the clips written in `out` and their number; -1 with
     // `error` when the marker, track or fill is unknown, there is no drum
     // track, or no marker has a bar before it.
     int fillBeforeSections(const std::string& markerId, const std::string& trackId, int fill, std::vector<ClipRef>& out, std::string& error);
@@ -1262,7 +1267,20 @@ public:
     // pattern and looped clips stay. One undo step, "Octave doubling". Returns
     // the notes added, 0 when none (no undo step), or -1 with `error` when
     // the marker starts no section or a named track is not a pitched one.
-    int doubleSectionOctave(const std::string& markerId, const std::vector<std::string>& trackIds, std::string& error);
+    // With `apply` false nothing changes and the clips that would gain notes are counted.
+    int doubleSectionOctave(const std::string& markerId, const std::vector<std::string>& trackIds, std::string& error, bool apply = true);
+    // The same chords in another shape for one section, so a second verse
+    // does not sound like the first: on the tracks named (or every pitched
+    // MIDI track) the chords in the section are turned as turnClipChords
+    // does (an inversion up or down, opened out, closed up, or each moved
+    // the least from the one before). Single notes stay, so a bass line or a
+    // melody is untouched. Clips are cut at the section's edges and unlinked;
+    // pattern and looped clips stay. One undo step, "Section voicings".
+    // Returns the notes moved, 0 when no chord plays there (no undo step), or
+    // -1 with `error`.
+    // With `apply` false nothing changes and the clips whose chords would turn are counted.
+    int turnSectionChords(const std::string& markerId, ChordTurn turn, const std::vector<std::string>& trackIds, std::string& error,
+                          bool apply = true);
     // Turns one section, a loop with every part playing, into the sketch of
     // a song: five copies follow it and the six sections are named Intro,
     // Verse, Chorus, Breakdown, Chorus and Outro, with parts sitting out
@@ -1303,6 +1321,21 @@ public:
         std::vector<std::string> tracks;
     };
     int arrangeBySectionNames(std::vector<SectionSitOut>& out, std::string& error);
+    // Sets the sections apart by their names, with the section tools above in
+    // one step: every Verse has its drums thinned to the kick and snare
+    // (`simpleDrums`), a later Verse whose pitched parts play note for note
+    // what the first Verse plays gets its chords an inversion higher
+    // (`turnedChords`), and, when the song has two or more sections named
+    // Chorus, Refrain or Hook, the last of them gets a stop before it (`stop`)
+    // and its parts doubled an octave up (`doubled`). Each row of `out` is one
+    // change made. A second run finds nothing left to do. One undo step,
+    // "Set sections apart". Returns the changes made: 0 with no undo step
+    // when there are none, -1 with `error` when no section is named for a
+    // verse or a chorus.
+    struct SectionVariation {
+        std::string marker, name, change;
+    };
+    int varySectionsByName(std::vector<SectionVariation>& out, std::string& error);
     // Sets how hard each section plays by its name: the choruses (and any section whose name has no rule) are
     // the measure, and an Intro, Verse, Pre-chorus, Build, Bridge, Breakdown or Outro has its note velocities
     // scaled so that it sits a set step below them. Only plain notes move; clips written as a pattern stay.
