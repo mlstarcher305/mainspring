@@ -338,6 +338,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#markers.sketchSong">markers.sketchSong</a>
 <a href="#markers.arrangeByName">markers.arrangeByName</a>
 <a href="#markers.dynamicsByName">markers.dynamicsByName</a>
+<a href="#markers.varyByName">markers.varyByName</a>
 <h2>kinds</h2>
 <a href="#kinds.list">kinds.list</a>
 <a href="#kinds.get">kinds.get</a>
@@ -16157,6 +16158,38 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;jsonrpc&quot;: &quot;2.0&quot;,
   &quot;id&quot;: 1,
   &quot;method&quot;: &quot;markers.dynamicsByName&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="markers.varyByName"><h3>markers.varyByName</h3><p class="sum">Set the verses and the last chorus apart by their names.</p>
+<p class="desc">Parts written from a chart play every verse alike and every chorus alike. This uses the section tools in one step, going by the names of the markers: every section named Verse has its drums thinned to the kick and snare (`simpleDrums`, as `markers.drumFeel` with `simple`); a later Verse whose pitched parts play note for note what the first Verse plays has its chords turned an inversion higher (`turnedChords`, as `markers.turnChords`); and when two or more sections are named Chorus, Refrain or Hook, the last of them gets a stop in the bar before it (`stop`, as `markers.breakBefore` with `stop`) and its parts doubled an octave up (`doubled`, as `markers.doubleOctave`). `sections` lists each change made, in order. Calling it again finds nothing left to do: `sections` is then empty and no undo step is taken. One undo step otherwise. Refused when no section is named for a verse or a chorus.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<div>Result: <code>{ /** The changes made, one row each. */ sections: Array&lt;{ marker: MarkerId; /** The section's name. */ name: string; change: &quot;simpleDrums&quot; | &quot;turnedChords&quot; | &quot;stop&quot; | &quot;doubled&quot;; }&gt;; }</code></div>
+<div style="margin-top:6px">Errors: <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">The verse's drums come down to the kick and snare <span style="font-weight:400">(after tracks.add, clips.addMidi, markers.add, markers.add)</span></div>
+<pre>await ms.markers.varyByName();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.varyByName&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;sections&quot;: [
+    {
+      &quot;change&quot;: &quot;simpleDrums&quot;,
+      &quot;marker&quot;: &quot;m1&quot;,
+      &quot;name&quot;: &quot;Verse&quot;
+    }
+  ]
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A song without a verse or a chorus is refused</div>
+<pre>await ms.markers.varyByName();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.varyByName&quot;,
   &quot;params&quot;: {}
 }</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
 </section>

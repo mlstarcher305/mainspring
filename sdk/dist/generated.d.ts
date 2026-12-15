@@ -4651,6 +4651,16 @@ export type MarkersDynamicsByNameResult = {
         gain: number;
     }[];
 };
+/** Result of markers.varyByName. */
+export type MarkersVaryByNameResult = {
+    /** The changes made, one row each. */
+    sections: Array<{
+        marker: MarkerId;
+        /** The section's name. */
+        name: string;
+        change: "simpleDrums" | "turnedChords" | "stop" | "doubled";
+    }>;
+};
 /** Parameters of mixer.controls. */
 export interface MixerControlsParams {
     /** The strip. */
@@ -6728,6 +6738,10 @@ export interface Methods {
     "markers.dynamicsByName": {
         params: Record<string, never>;
         result: MarkersDynamicsByNameResult;
+    };
+    "markers.varyByName": {
+        params: Record<string, never>;
+        result: MarkersVaryByNameResult;
     };
     "mixer.controls": {
         params: MixerControlsParams;
@@ -8856,6 +8870,12 @@ export declare class GeneratedApi {
          * Errors: InvalidValue, ShowLocked.
          */
         dynamicsByName: () => Promise<MarkersDynamicsByNameResult>;
+        /**
+         * Set the verses and the last chorus apart by their names.
+         * Parts written from a chart play every verse alike and every chorus alike. This uses the section tools in one step, going by the names of the markers: every section named Verse has its drums thinned to the kick and snare (`simpleDrums`, as `markers.drumFeel` with `simple`); a later Verse whose pitched parts play note for note what the first Verse plays has its chords turned an inversion higher (`turnedChords`, as `markers.turnChords`); and when two or more sections are named Chorus, Refrain or Hook, the last of them gets a stop in the bar before it (`stop`, as `markers.breakBefore` with `stop`) and its parts doubled an octave up (`doubled`, as `markers.doubleOctave`). `sections` lists each change made, in order. Calling it again finds nothing left to do: `sections` is then empty and no undo step is taken. One undo step otherwise. Refused when no section is named for a verse or a chorus.
+         * Errors: InvalidValue, ShowLocked.
+         */
+        varyByName: () => Promise<MarkersVaryByNameResult>;
     };
     readonly kinds: {
         /**

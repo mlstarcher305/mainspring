@@ -5231,6 +5231,19 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
             else safe->host_.log("Set the level of " + juce::String(static_cast<int>(rows.size())) + (rows.size() == 1 ? " section" : " sections") + " by name");
             safe->repaint();
         });
+    // And for what the sections play: thinner drums in the verses, a second verse that is not the first again, a
+    // stop before the last chorus and that chorus doubled an octave up.
+    if (!host_.session().markers().empty())
+        m.addItem("Set the verses and the last chorus apart", open, false, [safe] {
+            if (!safe) return;
+            std::vector<signalbox::Session::SectionVariation> rows;
+            std::string error;
+            const int changes = safe->host_.session().varySectionsByName(rows, error);
+            if (changes < 0) safe->host_.log("Sections: " + juce::String(error));
+            else if (changes == 0) safe->host_.log("The sections are already set apart");
+            else safe->host_.log("Made " + juce::String(changes) + (changes == 1 ? " change" : " changes") + " to the verses and the last chorus");
+            safe->repaint();
+        });
     // A bar of clicks on the drum track before the song starts; everything moves a bar later.
     {
         juce::PopupMenu count;

@@ -172,11 +172,19 @@ await sb.markers.breakBefore({ id: lastChorus.id, length: 'stop' });      // bea
 await sb.markers.doubleOctave({ id: lastChorus.id });                     // its parts doubled an octave up
 ```
 
+The verse and chorus steps come as one call too, which goes by the markers' names and does only what is
+still to do:
+
+```js
+const { sections } = await sb.markers.varyByName({});   // each row: a section and simpleDrums, turnedChords, stop or doubled
+```
+
 `project.review` asks for the intro itself: it reports `abruptStart` when a song opens with every part at
 once. In the app these are **Add an intro from the opening bars** (right-click the timeline) and, on a
 marker's menu, **Play this section** > **With only the kick and snare**, **With the chords an inversion
 higher** and **With the parts doubled an octave up**, and **A break before this section** > **Everyone
-hits beat one, then silence**. The fills of the finishing touches below leave the stop alone: a fill
+hits beat one, then silence**; the one call is **Set the verses and the last chorus apart** (right-click
+the timeline). The fills of the finishing touches below leave the stop alone: a fill
 before every section skips a bar the drums were cut out of.
 
 ## Finishing touches

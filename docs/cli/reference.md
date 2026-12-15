@@ -4237,6 +4237,20 @@ Example, the verse comes down under the chorus:
 signalbox markers dynamics-by-name
 ```
 
+### signalbox markers vary-by-name
+
+Set the verses and the last chorus apart by their names.
+
+```
+signalbox markers vary-by-name
+```
+
+Example, the verse's drums come down to the kick and snare:
+
+```sh
+signalbox markers vary-by-name
+```
+
 ## mixer
 
 ### signalbox mixer controls

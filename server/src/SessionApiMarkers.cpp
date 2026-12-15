@@ -613,6 +613,14 @@ void SessionApi::bindMarkers() {
         for (const auto& r : rows) sections.push_back(json{{"marker", r.marker}, {"name", r.name}, {"out", r.tracks}});
         return json{{"clips", clips}, {"sections", sections}};
     });
+    api_.on("markers.varyByName", [this](const json&, CallContext&) {
+        std::vector<Session::SectionVariation> rows;
+        std::string error;
+        if (session_.varySectionsByName(rows, error) < 0) throw ApiError(errc::InvalidValue, error);
+        json sections = json::array();
+        for (const auto& r : rows) sections.push_back(json{{"marker", r.marker}, {"name", r.name}, {"change", r.change}});
+        return json{{"sections", sections}};
+    });
     api_.on("markers.dynamicsByName", [this](const json&, CallContext&) {
         std::vector<Session::SectionLevel> rows;
         std::string error;

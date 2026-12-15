@@ -18948,6 +18948,66 @@ await ms.markers.dynamicsByName();
 // error 1004
 ```
 
+### markers.varyByName
+
+Set the verses and the last chorus apart by their names. Parts written from a chart play every verse alike and every chorus alike. This uses the section tools in one step, going by the names of the markers: every section named Verse has its drums thinned to the kick and snare (`simpleDrums`, as `markers.drumFeel` with `simple`); a later Verse whose pitched parts play note for note what the first Verse plays has its chords turned an inversion higher (`turnedChords`, as `markers.turnChords`); and when two or more sections are named Chorus, Refrain or Hook, the last of them gets a stop in the bar before it (`stop`, as `markers.breakBefore` with `stop`) and its parts doubled an octave up (`doubled`, as `markers.doubleOctave`). `sections` lists each change made, in order. Calling it again finds nothing left to do: `sections` is then empty and no undo step is taken. One undo step otherwise. Refused when no section is named for a verse or a chorus.
+
+No parameters.
+
+Result: `{ /** The changes made, one row each. */ sections: Array<{ marker: MarkerId; /** The section's name. */ name: string; change: "simpleDrums" | "turnedChords" | "stop" | "doubled"; }>; }`
+
+Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, The verse's drums come down to the kick and snare (after tracks.add, clips.addMidi, markers.add, markers.add):
+
+```ts
+await ms.markers.varyByName();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.varyByName",
+  "params": {}
+}
+```
+
+```json
+{
+  "sections": [
+    {
+      "change": "simpleDrums",
+      "marker": "m1",
+      "name": "Verse"
+    }
+  ]
+}
+```
+
+Example, A song without a verse or a chorus is refused:
+
+```ts
+await ms.markers.varyByName();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.varyByName",
+  "params": {}
+}
+```
+
+```json
+// error 1004
+```
+
 ### mixer.controls
 
 List a strip's controls: its faders, knobs and toggles, with their units and values. Audio and MIDI tracks have gain (dB), pan, mute, solo and a knob per send in use; buses and master gain, pan and mute; VCA groups gain and mute. An extension's track kind declares its own list, and any parameter can be pinned.

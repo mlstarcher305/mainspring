@@ -3,6 +3,7 @@
 #include "SessionInternal.h"
 #include "signalbox/StarterBeats.h"
 
+#include <tuple>
 #include <algorithm>
 #include <cmath>
 #include <optional>
@@ -572,6 +573,82 @@ std::vector<std::string> Session::sketchSong(const std::string& markerId, std::s
 
 bool Session::sectionNameSitsOut(const std::string& name) { return sitOutRule(name) != nullptr; }
 
+int Session::varySectionsByName(std::vector<SectionVariation>& out, std::string& error) {
+    out.clear();
+    auto sorted = markers_;
+    std::stable_sort(sorted.begin(), sorted.end(), [](const MarkerInfo& x, const MarkerInfo& y) { return x.seconds < y.seconds; });
+    const auto startsWith = [](const std::string& name, std::initializer_list<const char*> words) {
+        std::string lower;
+        for (char ch : name) lower += static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+        for (const char* word : words)
+            if (lower.rfind(word, 0) == 0) return true;
+        return false;
+    };
+    // What the pitched parts play in a section, each note by its track, its place from the section's
+    // start and its pitch: two sections with the same list are note for note alike.
+    const auto played = [&](double a, double b) {
+        std::vector<std::tuple<std::string, long, int>> notes;
+        for (const auto& t : tracks_) {
+            if (t.kind != "midi" || !transposesWithSong(t.id)) continue;
+            const double qa = quarterAt(t.clock, a), qb = quarterAt(t.clock, b);
+            for (const auto& r : clipsBetween({t.id}, a, b))
+                for (const auto& c : t.clips) {
+                    if (c.id != r.clip || c.muted || c.type != Clip::Type::Midi) continue;
+                    std::vector<ClipNote> heard;
+                    std::vector<ClipControl> controls;
+                    heardContent(c, heard, controls);
+                    for (const auto& n : heard) {
+                        const double at = c.start + n.start;
+                        if (at >= qa - 1e-6 && at < qb - 1e-6) notes.emplace_back(t.id, std::lround((at - qa) * 96.0), n.pitch);
+                    }
+                }
+        }
+        std::sort(notes.begin(), notes.end());
+        return notes;
+    };
+    std::vector<MarkerInfo> verses, choruses;
+    for (const auto& m : sorted) {
+        double a = 0.0, b = 0.0;
+        if (!sectionRange(m.id, a, b) || b - a < 1e-6) continue;
+        if (startsWith(m.name, {"verse"})) verses.push_back(m);
+        if (startsWith(m.name, {"chorus", "refrain", "hook"})) choruses.push_back(m);
+    }
+    if (verses.empty() && choruses.empty()) {
+        error = "No section is named for a verse or a chorus: name the markers Verse and Chorus";
+        return -1;
+    }
+    // Look first, so a song already set apart takes no undo step.
+    std::vector<SectionVariation> plan;
+    std::string ignored;
+    std::vector<std::tuple<std::string, long, int>> first;
+    for (size_t i = 0; i < verses.size(); ++i) {
+        const auto& m = verses[i];
+        if (simplerSectionDrums(m.id, ignored, false) > 0) plan.push_back({m.id, m.name, "simpleDrums"});
+        double a = 0.0, b = 0.0;
+        sectionRange(m.id, a, b);
+        const auto notes = played(a, b);
+        if (i == 0) first = notes;
+        else if (!notes.empty() && notes == first && turnSectionChords(m.id, ChordTurn::Up, {}, ignored, false) > 0)
+            plan.push_back({m.id, m.name, "turnedChords"});
+    }
+    if (choruses.size() >= 2) {
+        const auto& m = choruses.back();
+        if (breakBeforeSection(m.id, true, 0, ignored, true, false) > 0) plan.push_back({m.id, m.name, "stop"});
+        if (doubleSectionOctave(m.id, {}, ignored, false) > 0) plan.push_back({m.id, m.name, "doubled"});
+    }
+    if (plan.empty()) return 0;
+    EditScope editScope(*this, "Set sections apart");
+    for (const auto& p : plan) {
+        int n = 0;
+        if (p.change == "simpleDrums") n = simplerSectionDrums(p.marker, ignored);
+        else if (p.change == "turnedChords") n = turnSectionChords(p.marker, ChordTurn::Up, {}, ignored);
+        else if (p.change == "stop") n = breakBeforeSection(p.marker, true, 0, ignored, true);
+        else n = doubleSectionOctave(p.marker, {}, ignored);
+        if (n > 0) out.push_back(p);
+    }
+    return static_cast<int>(out.size());
+}
+
 int Session::arrangeBySectionNames(std::vector<SectionSitOut>& out, std::string& error) {
     out.clear();
     // The parts over the whole song.
@@ -979,7 +1056,7 @@ int Session::pickupIntoSection(const std::string& markerId, const std::string& t
     return static_cast<int>(notes.size());
 }
 
-int Session::breakBeforeSection(const std::string& markerId, bool wholeBar, int who, std::string& error, bool afterOne) {
+int Session::breakBeforeSection(const std::string& markerId, bool wholeBar, int who, std::string& error, bool afterOne, bool apply) {
     const MarkerInfo* marker = nullptr;
     for (const auto& m : markers_)
         if (m.id == markerId) marker = &m;
@@ -1010,6 +1087,7 @@ int Session::breakBeforeSection(const std::string& markerId, bool wholeBar, int 
         if (who == 0 || (who == 1) == drums) ids.push_back(t.id);
     }
     if (ids.empty() || clipsBetween(ids, from, at).empty()) return 0;  // nothing there: no undo step
+    if (!apply) return 1;
     EditScope editScope(*this, afterOne ? "Stop before a section" : "Break before a section");
     const int removed = clearTime(ids, from, at);
     if (removed < 0) error = "The break could not be made";
@@ -1271,7 +1349,7 @@ int Session::shapeSectionVelocities(double from, double at, double gainFrom, dou
     return changed;
 }
 
-int Session::doubleSectionOctave(const std::string& markerId, const std::vector<std::string>& trackIds, std::string& error) {
+int Session::doubleSectionOctave(const std::string& markerId, const std::vector<std::string>& trackIds, std::string& error, bool apply) {
     double from = 0.0, to = 0.0;
     if (!sectionRange(markerId, from, to) || to - from < 1e-6) {
         error = "No section starts at marker '" + markerId + "': it is unknown or nothing comes after it";
@@ -1337,6 +1415,7 @@ int Session::doubleSectionOctave(const std::string& markerId, const std::vector<
             if (doubled(heard, 0.0, c->length) > 0) touched.push_back(r);
         }
     if (touched.empty()) return 0;  // nothing to add: no undo step
+    if (!apply) return static_cast<int>(touched.size());
     EditScope editScope(*this, "Octave doubling");
     splitClipsAt(touched, {from, to});
     int changed = 0;
@@ -1356,7 +1435,8 @@ int Session::doubleSectionOctave(const std::string& markerId, const std::vector<
     return changed;
 }
 
-int Session::turnSectionChords(const std::string& markerId, ChordTurn turn, const std::vector<std::string>& trackIds, std::string& error) {
+int Session::turnSectionChords(const std::string& markerId, ChordTurn turn, const std::vector<std::string>& trackIds, std::string& error,
+                               bool apply) {
     double from = 0.0, to = 0.0;
     if (!sectionRange(markerId, from, to) || to - from < 1e-6) {
         error = "No section starts at marker '" + markerId + "': it is unknown or nothing comes after it";
@@ -1397,6 +1477,7 @@ int Session::turnSectionChords(const std::string& markerId, ChordTurn turn, cons
             if (!which.empty() && turnChords(notes, which, turn) > 0) touched.push_back(r);
         }
     if (touched.empty()) return 0;  // no chords there: no undo step
+    if (!apply) return static_cast<int>(touched.size());
     EditScope editScope(*this, "Section voicings");
     splitClipsAt(touched, {from, to});
     int changed = 0;
@@ -1983,7 +2064,7 @@ int Session::sectionDrumFeel(const std::string& markerId, bool halfTime, std::st
     return changed;
 }
 
-int Session::simplerSectionDrums(const std::string& markerId, std::string& error) {
+int Session::simplerSectionDrums(const std::string& markerId, std::string& error, bool apply) {
     double a = 0.0, b = 0.0;
     if (!sectionRange(markerId, a, b)) {
         error = "No section starts at marker '" + markerId + "'";
@@ -2028,6 +2109,7 @@ int Session::simplerSectionDrums(const std::string& markerId, std::string& error
         if (c && thins(*c, notes, controls)) toCut.push_back(r);
     }
     if (toCut.empty()) return 0;
+    if (!apply) return static_cast<int>(toCut.size());
     EditScope editScope(*this, "Simpler drums");
     splitClipsAt(toCut, {a, b});
     int changed = 0;

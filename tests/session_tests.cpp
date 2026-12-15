@@ -7002,3 +7002,68 @@ TEST_CASE("fills for every section leave a stop alone") {
     // Asked for by its marker, the fill is written all the same.
     CHECK(s.fillBeforeSections(chorus, "", 0, written, error) == 1);
 }
+
+TEST_CASE("the verses and the last chorus are set apart by their names in one undo step") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string kit = s.addTrack("trigger", "Kit");
+    const std::string clock = s.state().tracks.front().clock;
+    std::string error;
+    std::vector<Session::SectionVariation> rows;
+    std::vector<ClipNote> chords, beat;
+    for (int q = 0; q < 32; q += 4)
+        for (const int pitch : {60, 64, 67}) chords.push_back(ClipNote{double(q), 4.0, pitch, 0.8f});
+    for (int e = 0; e < 64; ++e) {
+        if (e % 2 == 0) beat.push_back(ClipNote{e * 0.5, 0.25, e % 4 == 0 ? 36 : 38, 0.8f});
+        beat.push_back(ClipNote{e * 0.5, 0.25, 42, 0.6f});
+    }
+    s.addMidiClip(keys, 0.0, 32.0, chords);
+    s.addMidiClip(kit, 0.0, 32.0, beat);
+    s.addMarker(0.0, "Intro");
+    CHECK(s.varySectionsByName(rows, error) == -1);  // nothing is named for a verse or a chorus
+    for (const auto& m : std::vector<MarkerInfo>(s.markers())) s.removeMarker(m.id);
+    const char* names[] = {"Verse", "Chorus", "Verse 2", "Chorus"};
+    std::vector<std::string> ids;
+    for (int i = 0; i < 4; ++i) ids.push_back(s.addMarker(s.secondsAt(clock, i * 8.0), names[i]));
+    const size_t steps = s.history().undo.size();
+
+    REQUIRE(s.varySectionsByName(rows, error) == 5);
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(s.history().undo.back() == "Set sections apart");
+    std::vector<std::pair<std::string, std::string>> made;
+    for (const auto& r : rows) made.emplace_back(r.marker, r.change);
+    CHECK(made == std::vector<std::pair<std::string, std::string>>{
+                      {ids[0], "simpleDrums"}, {ids[2], "simpleDrums"}, {ids[2], "turnedChords"}, {ids[3], "stop"}, {ids[3], "doubled"}});
+    // What is heard from a quarter on, by pitch.
+    auto heard = [&](const std::string& track, double from, double to) {
+        std::vector<int> pitches;
+        for (const auto& t : s.state().tracks)
+            if (t.id == track)
+                for (const auto& c : t.clips)
+                    for (const auto& n : c.notes) {
+                        if (n.start < c.offset - 1e-6 || n.start >= c.offset + c.length - 1e-6) continue;
+                        const double at = c.start + n.start - c.offset;
+                        if (at >= from - 1e-6 && at < to - 1e-6) pitches.push_back(n.pitch);
+                    }
+        std::sort(pitches.begin(), pitches.end());
+        return pitches;
+    };
+    CHECK(heard(kit, 0.0, 4.0) == std::vector<int>{36, 36, 38, 38});         // the first verse without its hats
+    CHECK(heard(kit, 8.0, 9.0).size() == 3);                                 // the chorus keeps them
+    CHECK(heard(keys, 0.0, 4.0) == std::vector<int>{60, 64, 67});
+    CHECK(heard(keys, 16.0, 20.0) == std::vector<int>{64, 67, 72});          // the second verse turned
+    CHECK(heard(keys, 20.0, 21.0) == std::vector<int>{64, 67, 72});          // beat one before the stop
+    CHECK(heard(keys, 21.0, 24.0).empty());
+    CHECK(heard(kit, 21.0, 24.0).empty());
+    CHECK(heard(keys, 24.0, 28.0) == std::vector<int>{60, 64, 67, 72, 76, 79});  // the last chorus doubled
+    CHECK(heard(keys, 8.0, 12.0) == std::vector<int>{60, 64, 67});           // the first chorus as it was
+
+    // Again: nothing is left to do, and no undo step is taken.
+    CHECK(s.varySectionsByName(rows, error) == 0);
+    CHECK(s.history().undo.size() == steps + 1);
+    s.undo();
+    CHECK(heard(keys, 16.0, 20.0) == std::vector<int>{60, 64, 67});
+}
