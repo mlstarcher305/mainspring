@@ -8388,6 +8388,46 @@ export const commands = [
   },
   {
     "namespace": "markers",
+    "verb": "break-down",
+    "method": "markers.breakDown",
+    "summary": "Thin a section to its drums, its drums and bass, or everything but the drums, in one step.",
+    "description": "A breakdown, a drum intro or a verse without the kit, set up with one call instead of one `markers.muteTrack` a track. `keep` says which parts go on playing in the section: `drums` (trigger tracks and tracks with a Drum Machine), `rhythm` (the drums and the bass, which is the MIDI track with the lowest notes there, as `markers.sketchSong` tells it), `noDrums` (every part but the drums) or `all` (every track plays again). The other tracks' clips are cut at the section's edges and the pieces inside are muted; clips of the kept tracks that were muted there come back. Nothing is removed. One undo step; none when the section is already so. Refused when the marker starts no section, when `drums` or `rhythm` is asked and no drum track plays there, or when nothing would be left playing.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The marker the section starts at."
+      },
+      {
+        "name": "keep",
+        "flag": "keep",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "enum": [
+          "drums",
+          "rhythm",
+          "noDrums",
+          "all"
+        ],
+        "description": "Which parts go on playing."
+      }
+    ],
+    "example": {
+      "name": "The chorus without its drums",
+      "argv": [
+        "markers",
+        "break-down",
+        "m1",
+        "noDrums"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
     "verb": "remove-section",
     "method": "markers.removeSection",
     "summary": "Take a section out: the stretch from a marker to the next one, with the marker.",

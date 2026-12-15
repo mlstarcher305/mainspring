@@ -1317,6 +1317,18 @@ private:
                         safe->owner_.host_.log(juce::String(error));
                 });
             }
+            // The usual ways to thin a section, each in one step.
+            playing.addSeparator();
+            const std::pair<const char*, const char*> thin[] = {{"Only the drums", "drums"},
+                                                                {"Drums and bass", "rhythm"},
+                                                                {"Everything but the drums", "noDrums"},
+                                                                {"Every track", "all"}};
+            for (const auto& [label, keep] : thin)
+                playing.addItem(label, [safe, marker, keep = std::string(keep)] {
+                    std::string error;
+                    if (safe && safe->owner_.host_.session().breakDownSection(marker.id, keep, error) < 0)
+                        safe->owner_.host_.log(juce::String(error));
+                });
             menu.addSubMenu("Tracks in this section", playing, open && section && any);
         }
         {

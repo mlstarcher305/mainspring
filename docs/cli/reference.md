@@ -3711,6 +3711,23 @@ Example, no drums in the chorus:
 signalbox markers mute-track m1 drums
 ```
 
+### signalbox markers break-down
+
+Thin a section to its drums, its drums and bass, or everything but the drums, in one step.
+
+```
+signalbox markers break-down <id> <keep>
+```
+
+- `<id>` (string): The marker the section starts at.
+- `<keep>` ("drums" | "rhythm" | "noDrums" | "all"): Which parts go on playing.
+
+Example, the chorus without its drums:
+
+```sh
+signalbox markers break-down m1 noDrums
+```
+
 ### signalbox markers remove-section
 
 Take a section out: the stretch from a marker to the next one, with the marker.

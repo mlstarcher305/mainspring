@@ -4221,6 +4221,19 @@ export type MarkersMuteTrackResult = {
     clips: number;
     marker: Marker;
 };
+/** Parameters of markers.breakDown. */
+export interface MarkersBreakDownParams {
+    /** The marker the section starts at. */
+    id: MarkerId;
+    /** Which parts go on playing. */
+    keep: "drums" | "rhythm" | "noDrums" | "all";
+}
+/** Result of markers.breakDown. */
+export type MarkersBreakDownResult = {
+    /** How many clips were muted or unmuted. */
+    clips: number;
+    marker: Marker;
+};
 /** Parameters of markers.removeSection. */
 export interface MarkersRemoveSectionParams {
     /** The marker the section starts at. */
@@ -6284,6 +6297,10 @@ export interface Methods {
         params: MarkersMuteTrackParams;
         result: MarkersMuteTrackResult;
     };
+    "markers.breakDown": {
+        params: MarkersBreakDownParams;
+        result: MarkersBreakDownResult;
+    };
     "markers.removeSection": {
         params: MarkersRemoveSectionParams;
         result: MarkersRemoveSectionResult;
@@ -8257,6 +8274,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         muteTrack: (params: MarkersMuteTrackParams) => Promise<MarkersMuteTrackResult>;
+        /**
+         * Thin a section to its drums, its drums and bass, or everything but the drums, in one step.
+         * A breakdown, a drum intro or a verse without the kit, set up with one call instead of one `markers.muteTrack` a track. `keep` says which parts go on playing in the section: `drums` (trigger tracks and tracks with a Drum Machine), `rhythm` (the drums and the bass, which is the MIDI track with the lowest notes there, as `markers.sketchSong` tells it), `noDrums` (every part but the drums) or `all` (every track plays again). The other tracks' clips are cut at the section's edges and the pieces inside are muted; clips of the kept tracks that were muted there come back. Nothing is removed. One undo step; none when the section is already so. Refused when the marker starts no section, when `drums` or `rhythm` is asked and no drum track plays there, or when nothing would be left playing.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        breakDown: (params: MarkersBreakDownParams) => Promise<MarkersBreakDownResult>;
         /**
          * Take a section out: the stretch from a marker to the next one, with the marker.
          * A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The stretch is taken out on every track and what came after moves earlier, as `project.deleteTime` does over that stretch (see it for what moves). The section's marker goes with it. One undo step. Refused when nothing comes after the marker.

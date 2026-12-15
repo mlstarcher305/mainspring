@@ -27685,6 +27685,165 @@
       ]
     },
     {
+      "name": "markers.breakDown",
+      "summary": "Thin a section to its drums, its drums and bass, or everything but the drums, in one step.",
+      "description": "A breakdown, a drum intro or a verse without the kit, set up with one call instead of one `markers.muteTrack` a track. `keep` says which parts go on playing in the section: `drums` (trigger tracks and tracks with a Drum Machine), `rhythm` (the drums and the bass, which is the MIDI track with the lowest notes there, as `markers.sketchSong` tells it), `noDrums` (every part but the drums) or `all` (every track plays again). The other tracks' clips are cut at the section's edges and the pieces inside are muted; clips of the kept tracks that were muted there come back. Nothing is removed. One undo step; none when the section is already so. Refused when the marker starts no section, when `drums` or `rhythm` is asked and no drum track plays there, or when nothing would be left playing.",
+      "params": [
+        {
+          "name": "id",
+          "description": "The marker the section starts at.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/MarkerId"
+          }
+        },
+        {
+          "name": "keep",
+          "description": "Which parts go on playing.",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "drums",
+              "rhythm",
+              "noDrums",
+              "all"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "clips",
+            "marker"
+          ],
+          "properties": {
+            "clips": {
+              "type": "integer",
+              "description": "How many clips were muted or unmuted."
+            },
+            "marker": {
+              "$ref": "#/components/schemas/Marker"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "The chorus without its drums",
+          "params": [
+            {
+              "name": "id",
+              "value": "m1"
+            },
+            {
+              "name": "keep",
+              "value": "noDrums"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "tracks.add",
+              "params": {
+                "kind": "trigger",
+                "name": "Kit",
+                "clock": "a"
+              }
+            },
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "t3",
+                "start": 0,
+                "length": 8,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 0.25,
+                    "pitch": 36
+                  }
+                ]
+              }
+            },
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 8,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 4,
+                    "pitch": 60
+                  }
+                ]
+              }
+            },
+            {
+              "method": "markers.add",
+              "params": {
+                "seconds": 2,
+                "name": "Chorus"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "clips": 1,
+              "marker": {
+                "id": "m1",
+                "name": "Chorus",
+                "seconds": 2,
+                "colour": null,
+                "end": null
+              }
+            }
+          },
+          "x-check": [
+            "/clips",
+            "/marker/name"
+          ]
+        },
+        {
+          "name": "An unknown marker is not found",
+          "params": [
+            {
+              "name": "id",
+              "value": "m9"
+            },
+            {
+              "name": "keep",
+              "value": "drums"
+            }
+          ],
+          "x-error": 1001
+        }
+      ]
+    },
+    {
       "name": "markers.removeSection",
       "summary": "Take a section out: the stretch from a marker to the next one, with the marker.",
       "description": "A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The stretch is taken out on every track and what came after moves earlier, as `project.deleteTime` does over that stretch (see it for what moves). The section's marker goes with it. One undo step. Refused when nothing comes after the marker.",

@@ -1606,6 +1606,14 @@ describe("markers.muteTrack", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "markers.muteTrack", { notAParam: 1 }, -32602)));
 });
 
+describe("markers.breakDown", () => {
+  test("example: The chorus without its drums", () => withServer([{"method":"tracks.add","params":{"kind":"trigger","name":"Kit","clock":"a"}},{"method":"clips.addMidi","params":{"track":"t3","start":0,"length":8,"notes":[{"start":0,"length":0.25,"pitch":36}]}},{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":8,"notes":[{"start":0,"length":4,"pitch":60}]}},{"method":"markers.add","params":{"seconds":2,"name":"Chorus"}}], (s) => expectResult(s, "markers.breakDown", {"id":"m1","keep":"noDrums"}, {"clips":1,"marker":{"id":"m1","name":"Chorus","seconds":2,"colour":null,"end":null}}, ["/clips","/marker/name"])));
+  test("emits clips.changed", () => withServer([{"method":"tracks.add","params":{"kind":"trigger","name":"Kit","clock":"a"}},{"method":"clips.addMidi","params":{"track":"t3","start":0,"length":8,"notes":[{"start":0,"length":0.25,"pitch":36}]}},{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":8,"notes":[{"start":0,"length":4,"pitch":60}]}},{"method":"markers.add","params":{"seconds":2,"name":"Chorus"}}], (s) => expectEvent(s, "markers.breakDown", {"id":"m1","keep":"noDrums"}, "clips.changed")));
+  test("example: An unknown marker is not found", () => withServer([], (s) => expectError(s, "markers.breakDown", {"id":"m9","keep":"drums"}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "markers.breakDown", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "markers.breakDown", { notAParam: 1 }, -32602)));
+});
+
 describe("markers.removeSection", () => {
   test("example: Take the verse out", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":16}},{"method":"markers.add","params":{"seconds":2,"name":"Verse"}},{"method":"markers.add","params":{"seconds":4,"name":"Chorus"}}], (s) => expectResult(s, "markers.removeSection", {"id":"m1"}, {"removed":"m1","from":2,"length":2}, ["/removed","/from","/length"])));
   test("emits markers.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":16}},{"method":"markers.add","params":{"seconds":2,"name":"Verse"}},{"method":"markers.add","params":{"seconds":4,"name":"Chorus"}}], (s) => expectEvent(s, "markers.removeSection", {"id":"m1"}, "markers.changed")));
