@@ -119,6 +119,19 @@ test('a section is transposed with its chords, drums stay, and one undo puts it 
     assert.deepEqual(state.keyChanges.map((k) => [k.quarter ?? k.at, k.root]), [[8, 2], [16, 0]]);
     await ok(s, 'project.undo', {});
     assert.equal((await ok(s, 'clocks.get', { clock: clock.id })).keyChanges?.length ?? 0, 0);
+
+    // With `toEnd` the lift stays: a third section moves too, and neither the chord nor the key comes back.
+    for (const t of [keys, kit]) await ok(s, 'clips.addMidi', { track: t.id, start: 16, length: 8, notes: [note(0)] });
+    await ok(s, 'markers.add', { seconds: 8, name: 'Outro' });
+    const lifted = await ok(s, 'markers.transposeSection', { id: chorus.id, semitones: 2, key: true, toEnd: true });
+    assert.equal(lifted.clips, 2);
+    assert.deepEqual(await pitches(keys.id), [60, 62, 62]);
+    assert.deepEqual(await pitches(kit.id), [60, 60, 60]);
+    const after = await ok(s, 'clocks.get', { clock: clock.id });
+    assert.deepEqual(after.chords.map((c) => [c.quarter ?? c.at, c.root]), [[0, 0], [8, 2]]);
+    assert.deepEqual(after.keyChanges.map((k) => [k.quarter ?? k.at, k.root]), [[8, 2]]);
+    await ok(s, 'project.undo', {});
+    assert.deepEqual(await pitches(keys.id), [60, 60, 60]);
   }));
 
 test('a section is made twice as long and half as long, and what follows moves', () =>

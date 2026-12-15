@@ -3786,12 +3786,13 @@ signalbox markers fill-sections m1
 Move one section up or down by semitones: its notes and its chords.
 
 ```
-signalbox markers transpose-section <id> <semitones> [--key]
+signalbox markers transpose-section <id> <semitones> [--key] [--to-end]
 ```
 
 - `<id>` (string): The marker the section starts at.
 - `<semitones>` (integer): How far to move, -24 to 24, not 0.
 - `--key` (boolean): Move the key too over the section, on every clock that has one: a key change at the section's start and one back at its end (the clock's own key when the section starts the song). The app's menu does. Default false.
+- `--to-end` (boolean): Move everything from the marker to the end of the song, not only its section. Default false.
 
 Example, the second half of a clip up a tone:
 

@@ -1333,6 +1333,14 @@ private:
                     if (safe && safe->owner_.host_.session().transposeSection(marker.id, by, error, true) < 0) safe->owner_.host_.log(juce::String(error));
                 });
             }
+            // The lift that stays: everything from here on, key and all.
+            transpose.addSeparator();
+            for (const auto& [label, by] : {std::pair<const char*, int>{"From here to the end, up a semitone", 1}, {"From here to the end, up a whole tone", 2}})
+                transpose.addItem(label, [safe, marker, by] {
+                    std::string error;
+                    if (safe && safe->owner_.host_.session().transposeSection(marker.id, by, error, true, true) < 0)
+                        safe->owner_.host_.log(juce::String(error));
+                });
             menu.addSubMenu("Transpose this section", transpose, open && section);
         }
         {

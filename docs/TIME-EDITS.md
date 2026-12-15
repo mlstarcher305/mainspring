@@ -201,6 +201,9 @@ Right-click a marker:
   over the section too: a key change at its start and one back at its end, so the Scale effect, the in-key
   note tools and the piano roll's tint follow the new key there. Over the API this is
   `markers.transposeSection {id, semitones, key?}`; there the key stays unless `key` is true.
+  The last two items of the submenu, **From here to the end, up a semitone** and **up a whole tone**, are
+  the key change that stays: everything from the marker to the end of the song moves, with the key, and
+  nothing is put back afterwards. Over the API that is `toEnd: true`.
 
 The last marker's section ends where the last clip ends. Each is one step to undo, and they move exactly
 what the time edits above move.

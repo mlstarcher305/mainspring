@@ -6471,3 +6471,46 @@ TEST_CASE("the song ends on its last section once more, fading out") {
     s.undo();
     CHECK(s.markers().size() == 3);
 }
+
+TEST_CASE("a key change from a section to the end of the song") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    std::string clock, error;
+    for (const auto& t : s.state().tracks)
+        if (t.id == keys) clock = t.clock;
+    REQUIRE(s.setClockKey(clock, 0, "major", error));
+    double end = 0.0;
+    REQUIRE(s.writeChords(clock, "C | F | G | Am | F | G", 0.0, end, error));
+    for (const double start : {0.0, 8.0, 16.0}) s.addMidiClip(keys, start, 8.0, {ClipNote{0.0, 1.0, 60, 0.8f}});
+    s.addMarker(0.0, "Verse");
+    const std::string chorus = s.addMarker(s.secondsAt(clock, 8.0), "Chorus");
+    s.addMarker(s.secondsAt(clock, 16.0), "Outro");
+
+    const size_t steps = s.history().undo.size();
+    REQUIRE_MESSAGE(s.transposeSection(chorus, 2, error, true, true) == 2, error);
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(s.history().undo.back() == "Key change to the end");
+    // The verse stays; the chorus and the outro are a tone up.
+    for (const auto& t : s.state().tracks)
+        if (t.id == keys)
+            for (const auto& c : t.clips) CHECK(c.notes.front().pitch == (c.start < 8.0 ? 60 : 62));
+    for (const auto& c : s.state().clocks) {
+        if (c.id != clock) continue;
+        // C F | D(G+2) B(Am+2) G(F+2) A(G+2), and no chord added after the last.
+        REQUIRE(c.chords.size() == 6);
+        const int roots[] = {0, 5, 9, 11, 7, 9};
+        for (size_t i = 0; i < 6; ++i) CHECK(c.chords[i].root == roots[i]);
+        // One key change, to D at the chorus, and none back.
+        REQUIRE(c.keyChanges.size() == 1);
+        CHECK(c.keyChanges[0].quarter == doctest::Approx(8.0));
+        CHECK(c.keyChanges[0].root == 2);
+        CHECK(c.keyAt(20.0).first == 2);
+        CHECK(c.keyAt(4.0).first == 0);
+    }
+    s.undo();
+    for (const auto& c : s.state().clocks)
+        if (c.id == clock) CHECK(c.keyChanges.empty());
+}
