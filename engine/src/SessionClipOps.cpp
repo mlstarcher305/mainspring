@@ -362,6 +362,33 @@ bool Session::keyFromClip(const std::string& trackId, const std::string& clipId,
     return setClockKey(clockId, root, minor ? "minor" : "major", error);
 }
 
+bool Session::keyFromParts(const std::string& clockId, std::string& error) {
+    const ClockModel* clock = findClockModel(clockId);
+    if (!clock) {
+        error = "No clock '" + clockId + "'";
+        return false;
+    }
+    std::vector<ClipNote> together;
+    for (const auto& t : tracks_) {
+        if (t.clock != clock->id || !transposesWithSong(t.id)) continue;
+        for (const auto& c : t.clips) {
+            if (c.type != Clip::Type::Midi || c.muted) continue;
+            std::vector<ClipNote> notes;
+            std::vector<ClipControl> controls;
+            heardContent(c, notes, controls);
+            together.insert(together.end(), notes.begin(), notes.end());
+        }
+    }
+    int root = 0;
+    bool minor = false;
+    if (!keyFromNotes(together, root, minor)) {
+        error = "Too few notes to tell a key: the parts need notes of three different names";
+        return false;
+    }
+    const std::string id = clock->id;
+    return setClockKey(id, root, minor ? "minor" : "major", error);
+}
+
 std::vector<std::string> Session::repeatClipUntil(const std::string& trackId, const std::string& clipId, double untilSeconds,
                                                    std::string& error) {
     const TrackModel* m = findModel(trackId);

@@ -1176,6 +1176,31 @@ export const commands = [
   },
   {
     "namespace": "clocks",
+    "verb": "key-from-parts",
+    "method": "clocks.keyFromParts",
+    "summary": "Guess a clock's key from what its parts play together and set it.",
+    "description": "The guess of `clocks.keyFromClip` made from every pitched part on the clock at once (MIDI clips that are not muted, on MIDI tracks without a drum rack, as they are heard with loops unrolled): how long each note name sounds across the parts is weighed against the usual weight of notes in every major and minor key, and the best fit becomes the clock's key, as `clocks.setKey` would set it. One part alone often says too little (a bass line on two notes, a riff on three); together the parts usually name the key. A relative major and minor share their notes, so check the guess by ear and set the other with `clocks.setKey` when it is wrong. One undo step. Refused when the parts hold notes of fewer than three different names. A good first call on a song that came in as MIDI without a key, before `clocks.chordsFromParts` and `clocks.chordNumerals`.",
+    "params": [
+      {
+        "name": "clock",
+        "flag": "clock",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clock's id."
+      }
+    ],
+    "example": {
+      "name": "A bass on E and A under a tune on the white keys reads as A minor",
+      "argv": [
+        "clocks",
+        "key-from-parts",
+        "a"
+      ]
+    }
+  },
+  {
+    "namespace": "clocks",
     "verb": "key-from-clip",
     "method": "clocks.keyFromClip",
     "summary": "Guess the key of a MIDI clip from its notes and make it the key of its track's clock.",

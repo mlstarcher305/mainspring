@@ -5284,3 +5284,46 @@ TEST_CASE("chords from the parts: the tracks together name the chords") {
     CHECK(s.chordsFromParts(clock, error) == 0);
     CHECK(!error.empty());
 }
+
+TEST_CASE("the key from the parts reads every pitched part of the clock together") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string bass = s.addTrack(TrackKind::Midi, "Bass");
+    const std::string lead = s.addTrack(TrackKind::Midi, "Lead");
+    const std::string kit = s.addTrack("trigger", "Kit");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == bass) clock = t.clock;
+    auto note = [](double start, double length, int pitch) {
+        ClipNote n;
+        n.start = start;
+        n.length = length;
+        n.pitch = pitch;
+        return n;
+    };
+    std::string error;
+    const size_t empty = s.history().undo.size();
+    CHECK_FALSE(s.keyFromParts(clock, error));
+    CHECK_FALSE(s.keyFromParts("nothing", error));
+    CHECK(s.history().undo.size() == empty);
+    // G and D in the bass, the G major scale above; the kit's notes (all C sharp) are not read.
+    s.addMidiClip(bass, 0.0, 8.0, {note(0, 6, 31), note(6, 2, 38)});
+    const int scale[] = {67, 69, 71, 72, 74, 76, 78, 79};
+    std::vector<ClipNote> tune;
+    for (int i = 0; i < 8; ++i) tune.push_back(note(i, 1, scale[i]));
+    s.addMidiClip(lead, 0.0, 8.0, tune);
+    s.addMidiClip(kit, 0.0, 8.0, {note(0, 8, 37), note(0, 8, 49)});
+    // A muted clip in another key is left out too.
+    const std::string off = s.addMidiClip(lead, 8.0, 8.0, {note(0, 8, 61), note(0, 8, 65), note(0, 8, 68)});
+    s.setClipMuted(lead, off, true);
+    const size_t steps = s.history().undo.size();
+    REQUIRE_MESSAGE(s.keyFromParts(clock, error), error);
+    CHECK(s.history().undo.size() == steps + 1);
+    for (const auto& c : s.state().clocks)
+        if (c.id == clock) {
+            CHECK(c.keyRoot == 7);
+            CHECK(c.keyScale == "major");
+        }
+}

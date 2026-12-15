@@ -543,6 +543,22 @@ Example, a bass note and two notes above it make a chord:
 signalbox clocks chords-from-parts b
 ```
 
+### signalbox clocks key-from-parts
+
+Guess a clock's key from what its parts play together and set it.
+
+```
+signalbox clocks key-from-parts <clock>
+```
+
+- `<clock>` (string): The clock's id.
+
+Example, a bass on E and A under a tune on the white keys reads as A minor:
+
+```sh
+signalbox clocks key-from-parts a
+```
+
 ### signalbox clocks key-from-clip
 
 Guess the key of a MIDI clip from its notes and make it the key of its track's clock.

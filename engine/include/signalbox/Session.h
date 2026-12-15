@@ -945,6 +945,11 @@ public:
     // keyFromNotes) and makes it the key of the track's clock. One undo step.
     // False with `error` when it is not a MIDI clip or holds too few notes.
     bool keyFromClip(const std::string& trackId, const std::string& clipId, std::string& error);
+    // The same guess from every pitched part of a clock together (the clips
+    // chordsFromParts reads), which is steadier than one clip: a bass line or
+    // a short riff alone often names too few notes. One undo step. False with
+    // `error` when there is no such clock or the parts hold too few notes.
+    bool keyFromParts(const std::string& clockId, std::string& error);
     // Puts each pitch of a MIDI clip on a track of its own: a copy of the
     // clip's track (sounds, settings and strip, no clips) per pitch, named
     // after the note, right below it, highest first, each with a clip in the

@@ -3718,6 +3718,168 @@
       "x-permission": "clocks"
     },
     {
+      "name": "clocks.keyFromParts",
+      "summary": "Guess a clock's key from what its parts play together and set it.",
+      "description": "The guess of `clocks.keyFromClip` made from every pitched part on the clock at once (MIDI clips that are not muted, on MIDI tracks without a drum rack, as they are heard with loops unrolled): how long each note name sounds across the parts is weighed against the usual weight of notes in every major and minor key, and the best fit becomes the clock's key, as `clocks.setKey` would set it. One part alone often says too little (a bass line on two notes, a riff on three); together the parts usually name the key. A relative major and minor share their notes, so check the guess by ear and set the other with `clocks.setKey` when it is wrong. One undo step. Refused when the parts hold notes of fewer than three different names. A good first call on a song that came in as MIDI without a key, before `clocks.chordsFromParts` and `clocks.chordNumerals`.",
+      "params": [
+        {
+          "name": "clock",
+          "description": "The clock's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClockId"
+          }
+        }
+      ],
+      "result": {
+        "name": "clock",
+        "schema": {
+          "$ref": "#/components/schemas/ClockState"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clocks.changed"
+      ],
+      "examples": [
+        {
+          "name": "A bass on E and A under a tune on the white keys reads as A minor",
+          "params": [
+            {
+              "name": "clock",
+              "value": "a"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "tracks.add",
+              "params": {
+                "kind": "midi",
+                "name": "Bass",
+                "clock": "a"
+              }
+            },
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 8,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 2,
+                    "pitch": 57
+                  },
+                  {
+                    "start": 2,
+                    "length": 1,
+                    "pitch": 59
+                  },
+                  {
+                    "start": 3,
+                    "length": 1,
+                    "pitch": 60
+                  },
+                  {
+                    "start": 4,
+                    "length": 1,
+                    "pitch": 62
+                  },
+                  {
+                    "start": 5,
+                    "length": 1,
+                    "pitch": 64
+                  },
+                  {
+                    "start": 6,
+                    "length": 0.5,
+                    "pitch": 65
+                  },
+                  {
+                    "start": 6.5,
+                    "length": 0.5,
+                    "pitch": 67
+                  },
+                  {
+                    "start": 7,
+                    "length": 1,
+                    "pitch": 69
+                  }
+                ]
+              }
+            },
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "t3",
+                "start": 0,
+                "length": 8,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 4,
+                    "pitch": 52
+                  },
+                  {
+                    "start": 4,
+                    "length": 4,
+                    "pitch": 45
+                  }
+                ]
+              }
+            }
+          ],
+          "result": {
+            "name": "clock",
+            "value": {
+              "id": "a",
+              "bpm": 120,
+              "meter": {
+                "numerator": 4,
+                "denominator": 4
+              },
+              "link": null,
+              "quarter": 0,
+              "bar": 1,
+              "beat": 1,
+              "key": {
+                "root": 9,
+                "scale": "minor",
+                "name": "A Minor"
+              }
+            }
+          },
+          "x-check": [
+            "/key/root",
+            "/key/scale"
+          ]
+        },
+        {
+          "name": "No parts, no key",
+          "params": [
+            {
+              "name": "clock",
+              "value": "b"
+            }
+          ],
+          "x-error": 1004
+        }
+      ],
+      "x-permission": "clocks"
+    },
+    {
       "name": "clocks.keyFromClip",
       "summary": "Guess the key of a MIDI clip from its notes and make it the key of its track's clock.",
       "description": "Weighs how long each note name sounds in the clip (as it is heard, loops unrolled) against the usual weight of notes in every major and minor key, and sets the best fit as the key of the clock the track follows, as `clocks.setKey` would. A relative major and minor share their notes, so the guess between those two leans on which notes are held longest: check it by ear and set the other with `clocks.setKey` when it is wrong. One undo step. Refused when the clip holds notes of fewer than three different names.",
