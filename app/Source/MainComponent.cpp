@@ -1675,7 +1675,8 @@ void MainComponent::finishSong() {
         api::CallContext ctx;
         const api::json done = api_->api().call("project.finish", api::json{{"listen", true}}, ctx);
         // What was done, in a line: "Finishing touches: fills, crashes, an ending".
-        const std::pair<const char*, const char*> words[] = {{"setApart", "sections set apart"}, {"fills", "fills"},      {"crashes", "crashes"},
+        const std::pair<const char*, const char*> words[] = {{"sounds", "instruments by name"}, {"effects", "effects by name"},
+                                                             {"setApart", "sections set apart"}, {"fills", "fills"},      {"crashes", "crashes"},
                                                              {"dynamics", "levels by section"},  {"ending", "an ending"}, {"pans", "tracks panned apart"},
                                                              {"levels", "a rough balance"}};
         juce::StringArray said;
