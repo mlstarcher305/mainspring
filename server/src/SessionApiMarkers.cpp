@@ -218,6 +218,19 @@ void SessionApi::bindMarkers() {
             if (notes && !sound)
                 add("noInstrument", t.name + " has notes but no instrument, so it makes no sound.", json{{"track", t.id}}, "slots.set");
             if (t.muted) add("mutedTrack", t.name + " has clips but is muted.", json{{"track", t.id}}, "tracks.update");
+            // A part whose notes are all hit equally hard sounds programmed: sixteen notes or more, one velocity.
+            int played = 0;
+            float softest = 1.0f, hardest = 0.0f;
+            for (const auto& c : t.clips) {
+                if (c.type != Clip::Type::Midi || c.muted || !c.pattern.empty()) continue;
+                for (const auto& n : c.notes) {
+                    ++played;
+                    softest = std::min(softest, n.velocity);
+                    hardest = std::max(hardest, n.velocity);
+                }
+            }
+            if (played >= 16 && hardest - softest < 0.02f)
+                add("flatDynamics", "Every note of " + t.name + " is played equally hard.", json{{"track", t.id}}, "clips.humanize");
         }
         if (withClips > 0 && !emptyNames.empty())
             add("emptyTracks", list(emptyNames) + (emptyNames.size() == 1 ? " has no clips." : " have no clips."), json{{"tracks", emptyIds}},
@@ -293,7 +306,7 @@ void SessionApi::bindMarkers() {
             if (session_.markers().empty()) {
                 if (bars >= 8)
                     add("noSections", "The song is " + std::to_string(bars) + " bars long and has no markers to name its sections.", json::object(),
-                        "markers.writeForm");
+                        "markers.fromClips");
             } else {
                 bool same = sections.size() >= 3;
                 for (size_t i = 0; i < sections.size(); ++i) {
@@ -305,7 +318,7 @@ void SessionApi::bindMarkers() {
                 }
                 if (same && sections.front().tracks.size() >= 2)
                     add("sameThroughout", "The same tracks play in every section, so nothing sets the sections apart.", json::object(),
-                        "markers.muteTrack");
+                        "markers.breakDown");
             }
         }
         if (findings.empty()) text = withClips == 0 ? "Nothing is on the timeline yet." : "Nothing stands out.";

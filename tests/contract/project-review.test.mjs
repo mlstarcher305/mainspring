@@ -105,3 +105,23 @@ test('the low end: no bass among three parts, then two parts crowding it', () =>
     assert.match(clash.text, /Pad and Lead both play mostly below C3/);
     assert.equal(clash.method, 'clips.foldNotes');
   }));
+
+test('a part whose notes are all hit equally hard is pointed out', () =>
+  withServer([], async (s) => {
+    const t = await ok(s, 'tracks.add', { kind: 'midi', name: 'Keys', clock: 'a' });
+    const notes = Array.from({ length: 16 }, (_, i) => ({ start: i * 0.5, length: 0.5, pitch: 60 + (i % 5), velocity: 0.8 }));
+    const clip = await ok(s, 'clips.addMidi', { track: t.id, start: 0, length: 8, notes: notes.slice(0, 15) });
+    let r = await ok(s, 'project.review', {});
+    assert.ok(!kinds(r).includes('flatDynamics'), 'fifteen notes are too few to tell');
+    await ok(s, 'clips.setNotes', { track: t.id, clip: clip.id, notes });
+    r = await ok(s, 'project.review', {});
+    const flat = r.findings.find((f) => f.kind === 'flatDynamics');
+    assert.equal(flat.track, t.id);
+    assert.equal(flat.method, 'clips.humanize');
+    assert.match(flat.text, /Every note of Keys is played equally hard/);
+    // One accent is enough to count as played.
+    notes[0].velocity = 1;
+    await ok(s, 'clips.setNotes', { track: t.id, clip: clip.id, notes });
+    r = await ok(s, 'project.review', {});
+    assert.ok(!kinds(r).includes('flatDynamics'));
+  }));
