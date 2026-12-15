@@ -319,22 +319,22 @@ imported by `main.js` (`import ... from './panel/x.js'`).
 
 ## Managing what's installed
 
-"Extensions" is the word for everything people add to Signalbox. ("Plugins"
-means third-party Audio Units, VST3s and CLAP plugins only; they have their own page in
-Settings.) **Settings > Extensions** shows all of it on one page, grouped by
-what it adds:
+"Extensions" is the word for what people add to change how Signalbox and its
+tracks work. Instruments and effects are plugins, whatever their format
+(Signalbox's own Faust and WebAssembly ones too), and have their own page:
+Settings > Plugins. **Settings > Extensions** shows the rest on one page,
+grouped by what it adds:
 
 | Group | What is in it |
 |---|---|
 | Extensions | Programs like this one: their state, an on/off switch, their panel, what they add (track types, outputs, views, themes, layouts) and the hardware they work with, what they may do, how to use them, and their recent output. Each row also shows the last thing the extension printed, so print a short line whenever something worth knowing happens ("Waiting for a MIDI track named Chords", "Arpeggiated 2 clips"). |
 | Track types | Track kinds (the bundled audio, MIDI and signal kinds, packages in `~/.signalbox/kinds`, kinds an extension registered) and the ready-made signal tracks extensions offer, such as the DMX extension's light types. A track type from an extension shows that extension's hardware. |
-| Sounds | Faust (`.dsp`) and WebAssembly (`.wasm`) instruments and effects: the starters that ship with the app and your own in `~/.signalbox/modules` (`instruments/` and `effects/` subfolders, or anywhere one level down). Those that are on appear in the slot menus. |
 | Themes and layouts | Built-in, yours (`~/.signalbox/themes`, `~/.signalbox/layouts`) and extensions'. |
 
 Each item can be turned on or off, reloaded, shown in Finder or removed, as
 far as that makes sense: built-in items can only be turned off, and things an
 extension registered go with the extension. Removing an extension forgets it
-and leaves its folder; removing a kind package or a sound moves its files to
+and leaves its folder; removing a kind package (or, on Settings > Plugins > Signalbox, a Faust or Wasm plugin) moves its files to
 `~/.signalbox/removed/` so they can be put back. While show-safe is on,
 nothing on the page can be switched, installed or removed. The examples that
 come with Signalbox are listed at the end, ready to install; they are copied

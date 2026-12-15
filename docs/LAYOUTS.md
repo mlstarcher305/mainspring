@@ -68,9 +68,9 @@ chain stacks its cards top to bottom there. In the bottom dock or a wide floatin
 to side-by-side columns.
 
 The library (view id `browser`, the left rail by default, key B) is one searchable place for
-everything you can put on a track: Favorites, Recent, Instruments (the built-in synth and click,
-Signalbox sounds, plugin instruments), Effects (Signalbox sounds and plugin effects), Folders and
-Tags. The search box matches names, makers, formats and tags, every word must match; Return or the
+everything you can put on a track: Favorites, Recent, Instruments (every instrument plugin in
+one list, Signalbox's own and AU, VST3 and CLAP alike), Effects (audio effect plugins and MIDI
+effects), Folders and Tags. The search box matches names, makers, formats and tags, every word must match; Return or the
 down arrow moves into the list. In a narrow rail the categories wrap as chips above the list; wider,
 they stand in a column on the left.
 

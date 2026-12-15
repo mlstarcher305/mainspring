@@ -16,8 +16,7 @@ namespace signalbox::app {
 
 // Settings > Extensions: everything that adds to Signalbox on this computer,
 // in one place. Extensions, track kinds, ready-made signal tracks (DMX
-// lights and other hardware), Faust and WebAssembly sounds, themes and
-// layouts each get a row with a plain description, where it came from, and
+// lights and other hardware), themes and layouts each get a row with a plain description, where it came from, and
 // a switch; the panel on the right shows what the selected item adds, what
 // it may do, where it lives, and buttons to reload, show in Finder or
 // remove it. Examples that ship with the app can be installed from here.
@@ -39,8 +38,11 @@ public:
     // True while show-safe locks editing.
     std::function<bool()> isShowSafe;
 
-    // Which group to show: "all", "extensions", "tracks", "sounds" or "looks".
+    // Which group to show: "all", "extensions", "tracks" or "looks".
     void setFilter(const juce::String& group);
+    // Shows only Signalbox's own plugins (Faust and Wasm instruments and
+    // effects), for Settings > Plugins > Signalbox. Otherwise they are left out.
+    void setSoundsOnly();
     // Selects an item by its library id ("extension:org.signalbox.dmx").
     void select(const std::string& id);
 
@@ -65,6 +67,7 @@ private:
     void timerCallback() override;
     void refresh(bool force = false);
     void rebuildRows();
+    bool soundsOnly_ = false;
     bool locked() const { return isShowSafe && isShowSafe(); }
     const nlohmann::json* selectedItem() const;
     const Example* selectedExample() const;

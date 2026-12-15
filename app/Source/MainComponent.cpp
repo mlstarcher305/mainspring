@@ -685,7 +685,6 @@ MainComponent::MainComponent() {
         dropItem(arrange_.selectedTrack(), -1, item, state_.transport.positionSeconds);
     };
     libraryHost.managePlugins = [this] { showSettings("plugins"); };
-    libraryHost.manageSounds = [this] { showSettings("extensions:sounds"); };
     library_ = std::make_unique<LibraryView>(std::move(libraryHost));
     // Folders: the file tree, until a fuller samples section replaces it.
     library_->addSection({"folders", "Folders",
@@ -1995,7 +1994,7 @@ std::vector<LibraryItem> MainComponent::moduleItems() const {
         if (item.midiEffect) item.instrument = false;
         item.about = juce::String(m.value("description", std::string()));
         // The kind of effect it is, where the module says, beside its name and found by search.
-        if (const auto category = m.value("category", std::string()); !category.empty()) item.detail = juce::String(category);
+        if (const auto category = m.value("category", std::string()); !category.empty()) item.detail = "Signalbox, " + juce::String(category);
         out.push_back(item);
     }
     return out;
@@ -2076,18 +2075,19 @@ void MainComponent::addModuleItems(juce::PopupMenu& menu, bool instruments, int 
         specs.push_back(item.spec);
     }
     menu.addSeparator();
-    menu.addItem("Manage sounds...", [safe = juce::Component::SafePointer<MainComponent>(this)] {
-        if (safe) safe->showSettings("extensions:sounds");
+    menu.addItem("Manage plugins...", [safe = juce::Component::SafePointer<MainComponent>(this)] {
+        if (safe) safe->showSettings("plugins:signalbox");
     });
 }
 
 void MainComponent::showInstrumentMenu(const std::string& trackId, juce::Component& target) {
     auto specs = std::make_shared<std::vector<SlotSpec>>();
     juce::PopupMenu m, plugins;
-    // The starter sounds come first and at the top level, so a new user finds
-    // a synth, a sampler and drums without opening a submenu.
-    m.addSectionHeader("Built-in");
-    m.addItem(1, "Basic synth");
+    // Every instrument is a plugin. Signalbox's own come first and at the top
+    // level, so a new user finds a synth, a sampler and drums without opening
+    // a submenu; AU, VST3 and CLAP follow in a submenu of their own.
+    m.addSectionHeader("Signalbox");
+    m.addItem(1, "Synth");
     {
         // The Drum Machine, on any MIDI track: pick its starting kit.
         juce::PopupMenu kits;
@@ -2098,7 +2098,7 @@ void MainComponent::showInstrumentMenu(const std::string& trackId, juce::Compone
     m.addItem(2, "Click");
     addModuleItems(m, true, 1000, *specs);
     addPluginItems(plugins, true, 1000, *specs);
-    m.addSubMenu("Plugin instruments", plugins);
+    m.addSubMenu("AU, VST3 and CLAP", plugins);
     m.addItem(3, "Faust file...");
     m.addSeparator();
     m.addItem(6, "Sampler: load a sample...");
@@ -2156,10 +2156,10 @@ void MainComponent::showEffectsMenu(const std::string& trackId, juce::Component&
         const auto& s = track->slots[static_cast<size_t>(slot)];
         juce::PopupMenu sub, plugins;
         // Each slot's item ids start at slot * 100000.
-        sub.addSectionHeader("Built-in");
+        sub.addSectionHeader("Signalbox");
         addModuleItems(sub, false, slot * 100000 + 1000, (*specs)[static_cast<size_t>(slot)]);
         addPluginItems(plugins, false, slot * 100000 + 1000, (*specs)[static_cast<size_t>(slot)]);
-        sub.addSubMenu("Plugin effects", plugins);
+        sub.addSubMenu("AU, VST3 and CLAP", plugins);
         sub.addItem(slot * 100000 + 1, "Faust file...");
         sub.addItem(slot * 100000 + 2, "Clear", !s.spec.empty());
         sub.addItem(slot * 100000 + 3, "Run in its own process (crash-safe)", s.spec.kind == "plugin", s.spec.sandbox);
@@ -2456,7 +2456,7 @@ void MainComponent::showTrackSlotMenu(const std::string& trackId, int slot, juce
     m.addSectionHeader("Built-in");
     addModuleItems(m, false, 1000, *specs);
     addPluginItems(plugins, false, 1000, *specs);
-    m.addSubMenu("Plugin effects", plugins);
+    m.addSubMenu("AU, VST3 and CLAP", plugins);
     m.addItem(1, "Faust file...");
     m.addSeparator();
     addRackItems(m, trackId, slot, false, [safe = juce::Component::SafePointer<MainComponent>(this), trackId, slot](const SlotSpec& spec) {
@@ -2549,7 +2549,7 @@ void MainComponent::showBusSlotMenu(const std::string& busId, int slot, juce::Co
     m.addSectionHeader("Built-in");
     addModuleItems(m, false, 1000, *specs);
     addPluginItems(plugins, false, 1000, *specs);
-    m.addSubMenu("Plugin effects", plugins);
+    m.addSubMenu("AU, VST3 and CLAP", plugins);
 #if SIGNALBOX_WITH_FAUST
     m.addItem(2, "Faust file...");
 #endif
@@ -2689,7 +2689,7 @@ void MainComponent::chooseRackDevice(bool instruments, juce::Component& target, 
         m.addItem(2, "Built-in click");
     }
     addPluginItems(plugins, instruments, 1000, *specs);
-    m.addSubMenu(instruments ? "Plugin instruments" : "Plugin effects", plugins);
+    m.addSubMenu("AU, VST3 and CLAP", plugins);
     addModuleItems(sounds, instruments, 1000, *specs);
     m.addSubMenu(instruments ? "Faust and Wasm instruments" : "Faust and Wasm effects", sounds);
 #if SIGNALBOX_WITH_FAUST
@@ -2746,8 +2746,8 @@ void MainComponent::showMidiFxMenu(const std::string& trackId, int index, juce::
 #endif
     if (modules.getNumItems() == 0) modules.addItem(-1, "None turned on", false);
     modules.addSeparator();
-    modules.addItem("Manage sounds...", [safe = juce::Component::SafePointer<MainComponent>(this)] {
-        if (safe) safe->showSettings("extensions:sounds");
+    modules.addItem("Manage plugins...", [safe = juce::Component::SafePointer<MainComponent>(this)] {
+        if (safe) safe->showSettings("plugins:signalbox");
     });
     m.addSubMenu("Wasm MIDI effects", modules);
     // Plugins that play MIDI out (AU MIDI FX, some VST3s) show with the effects.

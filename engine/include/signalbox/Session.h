@@ -616,6 +616,13 @@ public:
     // Plays a pad now (velocity 0..1), or releases a gated one (velocity 0).
     bool hitPad(const std::string& trackId, int slot, int pad, float velocity);
 
+    // ---- the instrument a new note track starts with. An instrument is a
+    // plugin in slot 0, not part of the track kind: a kind that holds notes
+    // and names no slot 0 gets this one (the built-in synth unless changed).
+    // An empty spec starts such tracks with no instrument.
+    const SlotSpec& defaultInstrument() const { return defaultInstrument_; }
+    void setDefaultInstrument(const SlotSpec& spec) { defaultInstrument_ = spec; }
+
     // ---- slots. Loading finishes later; a Slot event (or Error) reports it.
     // A slot at or past the end adds slots (up to kMaxSlots), empty ones
     // filling any gap.
@@ -2025,6 +2032,12 @@ private:
         bool valid = false;
     };
     TrackKinds kinds_;
+    SlotSpec defaultInstrument_ = [] {
+        SlotSpec s;
+        s.kind = "builtin";
+        s.name = "synth";
+        return s;
+    }();
     std::vector<PortInfo> ports_;
     std::vector<TrackTypeInfo> trackTypes_;
     std::map<std::string, PortRun> portRuns_;

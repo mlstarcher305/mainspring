@@ -239,19 +239,19 @@ LibraryView::LibraryView(Host host) : host_(std::move(host)) {
                 [this, pluginItems, moduleItems, presetItems] {
                     return std::make_unique<ItemsSection>(
                         [pluginItems, moduleItems, presetItems] {
-                            return std::vector<LibraryItemList::Group>{
-                                {"Built in",
-                                 {LibraryItem::builtin("synth", "Synth"),
-                                  LibraryItem::builtinDevice("drums", "Drum Machine", "Drum Machine", "boom", true, false),
-                                  LibraryItem::builtin("click", "Click")}},
-                                {"Signalbox sounds", moduleItems(true)},
-                                {"Plugins", pluginItems(true)},
-                                {"Presets", presetItems(true), true}};
+                            // Every instrument is a plugin, whatever its format: one
+                            // list by name, the maker and format beside each.
+                            std::vector<LibraryItem> all{LibraryItem::builtin("synth", "Synth"),
+                                                         LibraryItem::builtinDevice("drums", "Drum Machine", "Drum Machine", "boom", true, false),
+                                                         LibraryItem::builtin("click", "Click")};
+                            for (auto& i : moduleItems(true)) all.push_back(std::move(i));
+                            for (auto& i : pluginItems(true)) all.push_back(std::move(i));
+                            sortByName(all);
+                            return std::vector<LibraryItemList::Group>{{"", std::move(all)}, {"Presets", presetItems(true), true}};
                         },
                         "No instruments yet.", false,
                         [this](juce::PopupMenu& m) {
                             if (host_.managePlugins) m.addItem("Manage plugins...", host_.managePlugins);
-                            if (host_.manageSounds) m.addItem("Manage sounds...", host_.manageSounds);
                         });
                 },
                 30});
@@ -264,16 +264,17 @@ LibraryView::LibraryView(Host host) : host_(std::move(host)) {
                                 builtIn.push_back(LibraryItem::builtinDevice("builtin", juce::String(b.name), juce::String(b.title), {}, false, false));
                                 builtIn.back().about = juce::String(b.description);
                             }
-                            return std::vector<LibraryItemList::Group>{{"Built in", builtIn},
+                            // Every effect is a plugin, whatever its format.
+                            for (auto& i : moduleItems(false)) builtIn.push_back(std::move(i));
+                            for (auto& i : pluginItems(false)) builtIn.push_back(std::move(i));
+                            sortByName(builtIn);
+                            return std::vector<LibraryItemList::Group>{{"Audio effects", std::move(builtIn)},
                                                                        {"MIDI effects", midiEffectItems()},
-                                                                       {"Signalbox sounds", moduleItems(false)},
-                                                                       {"Plugins", pluginItems(false)},
                                                                        {"Presets", presetItems(false), true}};
                         },
-                        "No effects yet. Scan plugins in Settings, or turn on sounds in Settings > Extensions.", false,
+                        "No effects yet. Scan plugins or turn some on in Settings > Plugins.", false,
                         [this](juce::PopupMenu& m) {
                             if (host_.managePlugins) m.addItem("Manage plugins...", host_.managePlugins);
-                            if (host_.manageSounds) m.addItem("Manage sounds...", host_.manageSounds);
                         });
                 },
                 40});

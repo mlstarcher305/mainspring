@@ -1540,8 +1540,8 @@ public:
             // Removing deletes this row: do it after the click returns.
             juce::MessageManager::callAsync([s, trackId] { s->removeTrack(trackId); });
         };
-        instrument_.setTooltip("Choose the instrument: built-in, a plugin, or a Faust file");
-        effects_.setTooltip("Effects: plugins or live-coded Faust files, in four insert slots");
+        instrument_.setTooltip("Choose the instrument plugin: Signalbox's own, AU, VST3 or CLAP, or a Faust file");
+        effects_.setTooltip("Effect plugins on this track: Signalbox's own, AU, VST3 or CLAP, or live-coded Faust files");
         edit_.setTooltip("Open the plugin windows on this track");
         remove_.setTooltip("Remove this track");
         for (auto* b : {&instrument_, &effects_, &edit_, &remove_}) addAndMakeVisible(*b);

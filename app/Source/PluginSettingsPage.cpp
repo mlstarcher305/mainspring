@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "PluginSettingsPage.h"
 
+#include "ExtensionManager.h"
 #include "PluginCatalog.h"
 #include "Theme.h"
 
@@ -417,13 +418,23 @@ PluginSettingsPage::PluginSettingsPage(SettingsHost& host) : host_(host) {
     addChildComponent(*installed_);
     addChildComponent(*problems_);
     addChildComponent(*where_);
-    for (auto* b : {&installedTab_, &problemsTab_, &whereTab_}) {
+    if (host_.makeExtensionManager) signalbox_ = host_.makeExtensionManager();
+    if (auto* m = dynamic_cast<ExtensionManager*>(signalbox_.get())) {
+        m->setSoundsOnly();
+        addChildComponent(*signalbox_);
+    } else {
+        signalbox_.reset();
+    }
+    signalboxTab_.setTooltip("Instruments and effects that come with Signalbox, and Faust or WebAssembly ones you add");
+    signalboxTab_.setVisible(signalbox_ != nullptr);
+    for (auto* b : {&signalboxTab_, &installedTab_, &problemsTab_, &whereTab_}) {
         b->setRadioGroupId(9101);
         b->setClickingTogglesState(false);
         setRole(*b, "accent");
         addAndMakeVisible(b);
     }
     whereTab_.setButtonText("Formats and folders");
+    signalboxTab_.onClick = [this] { showSection("signalbox"); };
     installedTab_.onClick = [this] { showSection("installed"); };
     problemsTab_.onClick = [this] { showSection("problems"); };
     whereTab_.onClick = [this] { showSection("where"); };
@@ -452,7 +463,11 @@ PluginSettingsPage::PluginSettingsPage(SettingsHost& host) : host_(host) {
 PluginSettingsPage::~PluginSettingsPage() { host_.catalog->removeChangeListener(this); }
 
 void PluginSettingsPage::showSection(const juce::String& id) {
-    section_ = id == "problems" || id == "where" ? id : juce::String("installed");
+    section_ = id == "problems" || id == "where" || (id == "signalbox" && signalbox_) ? id : juce::String("installed");
+    if (signalbox_) signalbox_->setVisible(section_ == "signalbox");
+    // Scanning is about AU, VST3 and CLAP only.
+    for (auto* c : std::initializer_list<juce::Component*>{&scan_, &rescanAll_, &status_}) c->setVisible(section_ != "signalbox");
+    signalboxTab_.setToggleState(section_ == "signalbox", juce::dontSendNotification);
     installed_->setVisible(section_ == "installed");
     problems_->setVisible(section_ == "problems");
     where_->setVisible(section_ == "where");
@@ -464,7 +479,7 @@ void PluginSettingsPage::showSection(const juce::String& id) {
 void PluginSettingsPage::refreshHeader() {
     const int total = host_.scanner->list().getNumTypes();
     const int blocked = host_.scanner->list().getBlacklistedFiles().size();
-    installedTab_.setButtonText("Installed (" + juce::String(total) + ")");
+    installedTab_.setButtonText("AU, VST3 and CLAP (" + juce::String(total) + ")");
     problemsTab_.setButtonText(blocked > 0 ? "Problems (" + juce::String(blocked) + ")" : juce::String("Problems"));
     const bool scanning = host_.isScanning && host_.isScanning();
     scan_.setEnabled(!scanning);
@@ -497,15 +512,19 @@ void PluginSettingsPage::paint(juce::Graphics& g) {
     g.drawText("Plugins", 0, 0, getWidth(), 26, juce::Justification::centredLeft);
     g.setColour(T().textDim);
     g.setFont(T().font(T().fontSize));
-    g.drawFittedText("Audio Units, VST3 and CLAP plugins. Each is checked in its own helper process, so one that crashes cannot "
-                     "take Signalbox down. Later scans only look at new or changed plugins.",
+    g.drawFittedText("Instruments and effects in any format: Signalbox's own, Audio Units, VST3 and CLAP. Third-party plugins are "
+                     "checked in a helper process, so one that crashes cannot take Signalbox down.",
                      0, 28, getWidth(), 34, juce::Justification::topLeft, 2);
 }
 
 void PluginSettingsPage::resized() {
     auto r = getLocalBounds().withTrimmedTop(66);
     auto top = r.removeFromTop(30);
-    installedTab_.setBounds(top.removeFromLeft(130).reduced(0, 2));
+    if (signalbox_) {
+        signalboxTab_.setBounds(top.removeFromLeft(100).reduced(0, 2));
+        top.removeFromLeft(4);
+    }
+    installedTab_.setBounds(top.removeFromLeft(170).reduced(0, 2));
     top.removeFromLeft(4);
     problemsTab_.setBounds(top.removeFromLeft(110).reduced(0, 2));
     top.removeFromLeft(4);
@@ -513,6 +532,7 @@ void PluginSettingsPage::resized() {
     rescanAll_.setBounds(top.removeFromRight(140).reduced(0, 2));
     top.removeFromRight(6);
     scan_.setBounds(top.removeFromRight(160).reduced(0, 2));
+    if (signalbox_) signalbox_->setBounds(r.withTrimmedTop(4));
     status_.setBounds(r.removeFromTop(22));
     r.removeFromTop(4);
     for (auto* c : std::initializer_list<juce::Component*>{installed_.get(), problems_.get(), where_.get()}) c->setBounds(r);
