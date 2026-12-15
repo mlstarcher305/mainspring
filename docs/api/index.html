@@ -15257,12 +15257,12 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
 </section>
-<section class="m" id="markers.drumFeel"><h3>markers.drumFeel</h3><p class="sum">Put a section's drums in half time or double time, or thin them to the kick and snare.</p>
-<p class="desc">A half-time chorus or a double-time last verse without rewriting the beat. On each drum track (trigger tracks and tracks with a Drum Machine) the clips are cut at the section's edges, and what they play inside it is changed: `half` spreads it over twice the time, so the first half of each clip fills the clip and the backbeat lands half as often; `double` plays it twice, each time in half the time. A clip written as a pattern keeps its text and gets a cycle twice or half as long; other clips are unlinked and become plain notes. `simple` thins the drums instead: only the kick, rim, snare and clap (notes 35 to 40) and a crash (49, 57) stay, the hats, rides and toms go, and a clip written as a pattern becomes plain notes; a clip that would fall silent or has nothing to lose is left alone, and `clips` is 0 with no undo step when that is all of them. The tempo, the other tracks and the drums outside the section stay as they are. One undo step. Refused when the marker starts no section or no drum clip plays in it.</p>
+<section class="m" id="markers.drumFeel"><h3>markers.drumFeel</h3><p class="sum">Put a section's drums in half time or double time, thin them to the kick and snare, or move the hats to the ride.</p>
+<p class="desc">A half-time chorus or a double-time last verse without rewriting the beat. On each drum track (trigger tracks and tracks with a Drum Machine) the clips are cut at the section's edges, and what they play inside it is changed: `half` spreads it over twice the time, so the first half of each clip fills the clip and the backbeat lands half as often; `double` plays it twice, each time in half the time. A clip written as a pattern keeps its text and gets a cycle twice or half as long; other clips are unlinked and become plain notes. `simple` thins the drums instead: only the kick, rim, snare and clap (notes 35 to 40) and a crash (49, 57) stay, the hats, rides and toms go, and a clip written as a pattern becomes plain notes; a clip that would fall silent or has nothing to lose is left alone, and `clips` is 0 with no undo step when that is all of them. `ride` moves the closed and pedal hi-hats (notes 42 and 44) to the ride cymbal (51) and leaves the rest, which lifts a chorus the way a drummer's right hand does; `clips` is 0 with no undo step when no hi-hat plays there. The tempo, the other tracks and the drums outside the section stay as they are. One undo step. Refused when the marker starts no section or no drum clip plays in it.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>id</code> <span class="req">required</span></td><td><code>MarkerId</code></td><td>The marker the section starts at. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
-<tr><td><code>feel</code></td><td><code>&quot;half&quot; | &quot;double&quot; | &quot;simple&quot;</code></td><td>`half` (the default), `double` or `simple`. <span style="color:var(--muted)">(one of &quot;half&quot;, &quot;double&quot;, &quot;simple&quot;)</span></td></tr>
+<tr><td><code>feel</code></td><td><code>&quot;half&quot; | &quot;double&quot; | &quot;simple&quot; | &quot;ride&quot;</code></td><td>`half` (the default), `double`, `simple` or `ride`. <span style="color:var(--muted)">(one of &quot;half&quot;, &quot;double&quot;, &quot;simple&quot;, &quot;ride&quot;)</span></td></tr>
 </table>
 <div>Result: <code>{ /** How many drum clips were changed. */ clips: number; marker: Marker; }</code></div>
 <div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
@@ -15297,6 +15297,27 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;params&quot;: {
     &quot;id&quot;: &quot;m1&quot;,
     &quot;feel&quot;: &quot;simple&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;clips&quot;: 1,
+  &quot;marker&quot;: {
+    &quot;colour&quot;: null,
+    &quot;end&quot;: null,
+    &quot;id&quot;: &quot;m1&quot;,
+    &quot;name&quot;: &quot;Chorus&quot;,
+    &quot;seconds&quot;: 2
+  }
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A chorus with the hats on the ride <span style="font-weight:400">(after tracks.add, clips.addMidi, clips.addMidi, markers.add)</span></div>
+<pre>await ms.markers.drumFeel({ id: &quot;m1&quot;, feel: &quot;ride&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.drumFeel&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;m1&quot;,
+    &quot;feel&quot;: &quot;ride&quot;
   }
 }</pre></div><div><div class="lbl">Result</div><pre>{
   &quot;clips&quot;: 1,

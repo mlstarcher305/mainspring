@@ -1592,6 +1592,14 @@ private:
                     if (safe->owner_.host_.session().sectionDrumFeel(marker.id, half, error) < 0) safe->owner_.host_.log(juce::String(error));
                     safe->owner_.repaint();
                 });
+            levels.addItem("With the hats on the ride cymbal", [safe, marker] {
+                if (!safe) return;
+                std::string error;
+                const int clips = safe->owner_.host_.session().simplerSectionDrums(marker.id, error, true, true);
+                if (clips < 0) safe->owner_.host_.log(juce::String(error));
+                else if (clips == 0) safe->owner_.host_.log("No hi-hats play in this section");
+                safe->owner_.repaint();
+            });
             levels.addItem("With only the kick and snare", [safe, marker] {
                 if (!safe) return;
                 std::string error;

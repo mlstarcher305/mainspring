@@ -7067,3 +7067,43 @@ TEST_CASE("the verses and the last chorus are set apart by their names in one un
     s.undo();
     CHECK(heard(keys, 16.0, 20.0) == std::vector<int>{60, 64, 67});
 }
+
+TEST_CASE("a section's hi-hats move to the ride cymbal") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string kit = s.addTrack("trigger", "Kit");
+    const std::string clock = s.state().tracks.front().clock;
+    std::string error;
+    std::vector<ClipNote> beat;
+    for (int e = 0; e < 32; ++e) {
+        if (e % 2 == 0) beat.push_back(ClipNote{e * 0.5, 0.25, e % 4 == 0 ? 36 : 38, 0.8f});
+        beat.push_back(ClipNote{e * 0.5, 0.25, 42, 0.6f});
+    }
+    s.addMidiClip(kit, 0.0, 16.0, beat);
+    s.addMarker(0.0, "Verse");
+    const std::string chorus = s.addMarker(s.secondsAt(clock, 8.0), "Chorus");
+    const size_t steps = s.history().undo.size();
+    CHECK(s.simplerSectionDrums(chorus, error, false, true) == 1);  // a look changes nothing
+    CHECK(s.history().undo.size() == steps);
+
+    REQUIRE(s.simplerSectionDrums(chorus, error, true, true) == 1);
+    CHECK(s.history().undo.back() == "Ride cymbal");
+    const auto clips = s.state().tracks.front().clips;
+    REQUIRE(clips.size() == 2);
+    for (const auto& c : clips) {
+        int heard = 0, hats = 0, ride = 0;
+        for (const auto& n : c.notes)
+            if (n.start >= c.offset - 1e-6 && n.start < c.offset + c.length - 1e-6) {
+                ++heard;
+                hats += n.pitch == 42;
+                ride += n.pitch == 51;
+            }
+        CHECK(heard == 24);
+        CHECK(hats == (c.start < 4.0 ? 16 : 0));
+        CHECK(ride == (c.start < 4.0 ? 0 : 16));
+    }
+    CHECK(s.simplerSectionDrums(chorus, error, true, true) == 0);
+    CHECK(s.history().undo.size() == steps + 1);
+}

@@ -215,6 +215,8 @@ Right-click a marker:
   that keeps its pulse. A clip written as a pattern becomes plain notes in the section; a clip that
   would fall silent is left alone. Over the API this is the same method with `feel` `simple`, and
   `clips` is 0 when the drums there are already that thin.
+  **With the hats on the ride cymbal** goes the other way for a chorus: nothing is taken out, and the
+  closed hi-hats move to the ride (`feel` `ride`).
 - **Make this section** has **Twice as long** and **Half as long**. Twice as long repeats everything in
   the section straight after it and leaves the marker where it is, so the verse simply goes round again.
   Half as long takes the second half out; the cut sits on the bar line nearest the middle (by the first

@@ -120,6 +120,14 @@ test("a section's drums go to half time and double time", () =>
     assert.equal((await ok(s, 'project.history', {})).undo.at(-1), 'Simpler drums');
     assert.equal((await ok(s, 'markers.drumFeel', { id: verse.id, feel: 'simple' })).clips, 0);
     assert.equal((await ok(s, 'project.history', {})).undo.length, steps + 1);
+    // Ride: the hats of another clip move to the ride cymbal, the kick stays, and a second call finds no hats.
+    await ok(s, 'project.undo', {});
+    assert.equal((await ok(s, 'markers.drumFeel', { id: verse.id, feel: 'ride' })).clips, 1);
+    const pitches = (await ok(s, 'tracks.get', { track: top.id })).clips[0].notes.map((n) => n.pitch);
+    assert.deepEqual([...new Set(pitches)].sort(), [36, 51]);
+    assert.equal(pitches.length, 17);
+    assert.equal((await ok(s, 'project.history', {})).undo.at(-1), 'Ride cymbal');
+    assert.equal((await ok(s, 'markers.drumFeel', { id: verse.id, feel: 'ride' })).clips, 0);
     await ok(s, 'tracks.remove', { track: top.id });
 
     assert.equal((await s.rpc('markers.drumFeel', { id: 'nothing' })).error?.code, 1001);

@@ -571,7 +571,8 @@ void SessionApi::bindMarkers() {
         find(id);
         std::string error;
         const std::string feel = p.value("feel", std::string("half"));
-        const int clips = feel == "simple" ? session_.simplerSectionDrums(id, error) : session_.sectionDrumFeel(id, feel != "double", error);
+        const int clips = feel == "simple" || feel == "ride" ? session_.simplerSectionDrums(id, error, true, feel == "ride")
+                                                             : session_.sectionDrumFeel(id, feel != "double", error);
         if (clips < 0) throw ApiError(errc::InvalidValue, error);
         return json{{"clips", clips}, {"marker", markerJson(find(id))}};
     });

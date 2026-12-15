@@ -1172,7 +1172,9 @@ public:
     // clips changed (0 and no undo step when none), or -1 with `error` when
     // the marker starts no section or no drum clip plays in it.
     // With `apply` false nothing changes and the clips that would be thinned are counted.
-    int simplerSectionDrums(const std::string& markerId, std::string& error, bool apply = true);
+    // With `toRide` nothing is taken out: the closed and pedal hi-hats (42, 44) move to the ride cymbal (51)
+    // instead, the lift a chorus gets from a drummer's right hand (undo step "Ride cymbal").
+    int simplerSectionDrums(const std::string& markerId, std::string& error, bool apply = true, bool toRide = false);
     // Takes a section out with its marker (deleteTime over it). One undo step.
     bool deleteSection(const std::string& markerId, std::string& error);
     // Swaps a section with the one after it (`later`) or before it, with

@@ -2064,7 +2064,7 @@ int Session::sectionDrumFeel(const std::string& markerId, bool halfTime, std::st
     return changed;
 }
 
-int Session::simplerSectionDrums(const std::string& markerId, std::string& error, bool apply) {
+int Session::simplerSectionDrums(const std::string& markerId, std::string& error, bool apply, bool toRide) {
     double a = 0.0, b = 0.0;
     if (!sectionRange(markerId, a, b)) {
         error = "No section starts at marker '" + markerId + "'";
@@ -2091,6 +2091,15 @@ int Session::simplerSectionDrums(const std::string& markerId, std::string& error
     const auto thins = [&](const Clip& c, std::vector<ClipNote>& notes, std::vector<ClipControl>& controls) {
         std::vector<ClipNote> heard;
         heardContent(c, heard, controls);
+        if (toRide) {
+            // The closed and pedal hats move to the ride; everything else plays on.
+            bool moved = false;
+            for (ClipNote n : heard) {
+                if (n.pitch == 42 || n.pitch == 44) n.pitch = 51, moved = true;
+                notes.push_back(n);
+            }
+            return moved;
+        }
         for (const auto& n : heard)
             if (kept(n.pitch)) notes.push_back(n);
         return !notes.empty() && notes.size() < heard.size();
@@ -2110,7 +2119,7 @@ int Session::simplerSectionDrums(const std::string& markerId, std::string& error
     }
     if (toCut.empty()) return 0;
     if (!apply) return static_cast<int>(toCut.size());
-    EditScope editScope(*this, "Simpler drums");
+    EditScope editScope(*this, toRide ? "Ride cymbal" : "Simpler drums");
     splitClipsAt(toCut, {a, b});
     int changed = 0;
     for (const auto& r : drumClips()) {
