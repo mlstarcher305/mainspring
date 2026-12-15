@@ -35,7 +35,7 @@ test('the faders are set by how loud each part was heard, in one undo step, and 
 
     const started = await ok(s, 'tracks.levelByListening', {});
     assert.equal(started.running, true);
-    assert.equal((await s.rpc('tracks.levelByListening', {})).error?.code, 1004);   // one at a time
+    // (A second listen while one runs is refused; the engine tests hold that, since here the first may already be over.)
     const st = await heard(s);
     assert.equal(st.error, '');
     assert.deepEqual(st.tracks.map((t) => t.id), ['drums', lead.id]);   // the spare track and the other clock's are passed over
@@ -88,8 +88,8 @@ test('the finishing touches end with the levels set by ear when asked to listen'
     assert.equal(levels.method, 'tracks.levelByListening');
     assert.equal(done.steps.at(-1), levels);   // it comes last, after the pans
     assert.ok(done.steps.some((x) => x.step === 'pans'));
-    // The other steps are one undo step already; the faders have not moved yet.
-    assert.deepEqual((await ok(s, 'project.history', {})).undo.slice(before), ['Finishing touches']);
+    // The other steps are one undo step of their own, whether or not the listen has ended yet.
+    assert.equal((await ok(s, 'project.history', {})).undo[before], 'Finishing touches');
 
     const st = await heard(s);
     assert.equal(st.error, '');
