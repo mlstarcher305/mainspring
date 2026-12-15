@@ -2169,6 +2169,50 @@ export const tools = [
     }
   },
   {
+    "name": "tracks_levelByListening",
+    "method": "tracks.levelByListening",
+    "description": "Set the balance of the tracks by listening to the song.\n\n`tracks.roughLevels` guesses a balance from names and notes; this one hears it. The song is rendered in the background, faster than it plays and without a sound, and each track's loudness is measured before its fader over the stretches where it plays. When the render ends the faders (`gain`, as `tracks.update` sets it) are put so the parts sit as the rough levels mean them to, whatever each instrument's own loudness: drums in front, the `bass` and the `lead` just under them, the `support` further back, in the ratios 0.8, 0.7 and 0.5. The track that needs the most fader ends at 0.8 and the others come down under it. Tracks named in `tracks` only, or every track; muted tracks, tracks that stay silent, signal tracks and tracks without clips are left alone, and solo is ignored. The call returns at once with `running` true: ask `tracks.listening` until `finished`, which then lists what was heard and where each fader went. The faders move in one undo step (\"Levels by listening\") and `track.changed` is sent for each when the listen ends; a second listen of the same song moves nothing. In the app it is Set levels by listening on a track header's menu. Refused when fewer than two tracks have clips, and while an export or another listen runs.\n\nCan fail with: 1001 Not found; 1004 Invalid value.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tracks": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A track's id, such as \"drums\"."
+          },
+          "maxItems": 256,
+          "description": "The tracks to balance against each other. Default: every track."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "tracks_listening",
+    "method": "tracks.listening",
+    "description": "Get the progress and the result of the current or last listen for levels.\n\nWhat `tracks.levelByListening` is doing or did: `running` with its `progress` while the song is rendered, then `finished` with the `tracks` that were heard, each with its `role`, its `loudness` before the fader, the `gain` its fader was put at and whether that `changed` it. `error` says why a listen ended without a balance (fewer than two tracks made a sound).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "tracks_setInput",
     "method": "tracks.setInput",
     "description": "Choose a track's inputs.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Record from input 1): {\"track\":\"drums\",\"left\":0}",

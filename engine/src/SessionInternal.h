@@ -262,6 +262,29 @@ struct SessionExporter {
         Tap& operator=(const Tap&) = delete;
     };
 
+    // Listening instead of exporting (levelByListening): how loud each track
+    // is before its fader, over the blocks where it sounds at all.
+    struct Ear : MixTap {
+        struct Heard {
+            double sum = 0.0;  // of the mean squares of the blocks that count
+            int64_t blocks = 0;
+        };
+        std::vector<Heard> tracks;
+        void strip(int kind, int index, const float* const* audio, int, int n, int) override {
+            if (kind != 3 || index < 0 || index >= static_cast<int>(tracks.size()) || n <= 0) return;
+            double energy = 0.0;
+            for (int i = 0; i < n; ++i) energy += 0.5 * (double(audio[0][i]) * audio[0][i] + double(audio[1][i]) * audio[1][i]);
+            energy /= n;
+            if (energy < 1e-6) return;  // under -60 dB: the track rests here
+            tracks[static_cast<size_t>(index)].sum += energy;
+            ++tracks[static_cast<size_t>(index)].blocks;
+        }
+    };
+    std::unique_ptr<Ear> ear;
+    std::vector<std::string> earIds;   // the offline session's tracks, in the tap's order
+    std::vector<std::string> earOnly;  // the tracks to level; empty for all
+    Session::ListenStatus listen;
+
     ExportOptions options;
     ExportStatus status;
     std::unique_ptr<Session> offline;

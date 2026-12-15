@@ -1024,6 +1024,36 @@ Example, the keys step back behind the drums:
 signalbox tracks rough-levels
 ```
 
+### signalbox tracks level-by-listening
+
+Set the balance of the tracks by listening to the song.
+
+```
+signalbox tracks level-by-listening [--tracks <json>]
+```
+
+- `--tracks` (json): The tracks to balance against each other. Default: every track.
+
+Example, a listen begins:
+
+```sh
+signalbox tracks level-by-listening
+```
+
+### signalbox tracks listening
+
+Get the progress and the result of the current or last listen for levels.
+
+```
+signalbox tracks listening
+```
+
+Example, no listen yet:
+
+```sh
+signalbox tracks listening
+```
+
 ### signalbox tracks set-input
 
 Choose a track's inputs.

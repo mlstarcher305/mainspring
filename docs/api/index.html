@@ -101,6 +101,8 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#tracks.update">tracks.update</a>
 <a href="#tracks.spreadPans">tracks.spreadPans</a>
 <a href="#tracks.roughLevels">tracks.roughLevels</a>
+<a href="#tracks.levelByListening">tracks.levelByListening</a>
+<a href="#tracks.listening">tracks.listening</a>
 <a href="#tracks.setInput">tracks.setInput</a>
 <a href="#tracks.setMidiOutput">tracks.setMidiOutput</a>
 <a href="#tracks.playNote">tracks.playNote</a>
@@ -569,6 +571,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#type-PadEffect">PadEffect</a>
 <a href="#type-Preset">Preset</a>
 <a href="#type-RemoteSample">RemoteSample</a>
+<a href="#type-ListenStatus">ListenStatus</a>
 </nav><main>
 <h1 class="title">Signalbox API</h1><p class="lead">Control Signalbox from outside the app. Every call is JSON-RPC 2.0 over a WebSocket at ws://&lt;host&gt;:7400/api, and most calls can also be sent as OSC messages over UDP to port 7401. This file is the single source of truth: the server validates every request against it, and the TypeScript SDK, the reference docs and the contract tests are generated from it.</p>
 <h2 class="sec">Concepts</h2>
@@ -4420,6 +4423,59 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;method&quot;: &quot;tracks.roughLevels&quot;,
   &quot;params&quot;: {}
 }</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="tracks.levelByListening"><h3>tracks.levelByListening</h3><p class="sum">Set the balance of the tracks by listening to the song.</p>
+<p class="desc">`tracks.roughLevels` guesses a balance from names and notes; this one hears it. The song is rendered in the background, faster than it plays and without a sound, and each track's loudness is measured before its fader over the stretches where it plays. When the render ends the faders (`gain`, as `tracks.update` sets it) are put so the parts sit as the rough levels mean them to, whatever each instrument's own loudness: drums in front, the `bass` and the `lead` just under them, the `support` further back, in the ratios 0.8, 0.7 and 0.5. The track that needs the most fader ends at 0.8 and the others come down under it. Tracks named in `tracks` only, or every track; muted tracks, tracks that stay silent, signal tracks and tracks without clips are left alone, and solo is ignored. The call returns at once with `running` true: ask `tracks.listening` until `finished`, which then lists what was heard and where each fader went. The faders move in one undo step (&quot;Levels by listening&quot;) and `track.changed` is sent for each when the listen ends; a second listen of the same song moves nothing. In the app it is Set levels by listening on a track header's menu. Refused when fewer than two tracks have clips, and while an export or another listen runs.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>tracks</code></td><td><code>TrackId[]</code></td><td>The tracks to balance against each other. Default: every track. <span style="color:var(--muted)">(each 1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-ListenStatus">ListenStatus</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A listen begins <span style="font-weight:400">(after tracks.add, clips.addMidi, clips.addMidi)</span></div>
+<pre>await ms.tracks.levelByListening();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;tracks.levelByListening&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;running&quot;: true,
+  &quot;finished&quot;: false,
+  &quot;progress&quot;: 0,
+  &quot;error&quot;: &quot;&quot;,
+  &quot;tracks&quot;: []
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">With clips on fewer than two tracks it is refused</div>
+<pre>await ms.tracks.levelByListening();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;tracks.levelByListening&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="tracks.listening"><h3>tracks.listening</h3><p class="sum">Get the progress and the result of the current or last listen for levels.</p>
+<p class="desc">What `tracks.levelByListening` is doing or did: `running` with its `progress` while the song is rendered, then `finished` with the `tracks` that were heard, each with its `role`, its `loudness` before the fader, the `gain` its fader was put at and whether that `changed` it. `error` says why a listen ended without a balance (fewer than two tracks made a sound).</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<div>Result: <code><a href="#type-ListenStatus">ListenStatus</a></code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">No listen yet</div>
+<pre>await ms.tracks.listening();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;tracks.listening&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;running&quot;: false,
+  &quot;finished&quot;: false,
+  &quot;progress&quot;: 0,
+  &quot;error&quot;: &quot;&quot;,
+  &quot;tracks&quot;: []
+}</pre></div></div>
 </section>
 <section class="m" id="tracks.setInput"><h3>tracks.setInput</h3><p class="sum">Choose a track's inputs.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends track.changed</span></div>
@@ -21497,6 +21553,26 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   loudness?: number;
   /** The waveform, as samples.get returns it. */
   overview?: number[];
+};</pre></section>
+<section class="m" id="type-ListenStatus"><h3>ListenStatus</h3><p class="desc">Where a listen for levels stands (`tracks.levelByListening`).</p>
+<pre>type ListenStatus = {
+  running: boolean;
+  /** The last listen ended, with levels or an error. */
+  finished: boolean;
+  progress: number;
+  /** Empty unless the listen ended without a balance. */
+  error: string;
+  /** Filled when finished: every track that was heard, in track order. */
+  tracks: Array&lt;{
+    id: TrackId;
+    role: &quot;drums&quot; | &quot;bass&quot; | &quot;lead&quot; | &quot;support&quot;;
+    /** How loud the track is before its fader while it plays, in dB (RMS). */
+    loudness: number;
+    /** Where its fader was put. */
+    gain: number;
+    /** Whether that moved the fader. */
+    changed: boolean;
+  }&gt;;
 };</pre></section>
 <h2 class="sec">Error codes</h2><table><tr><th>Code</th><th>Name</th><th>Meaning</th></tr>
 <tr><td><code>1001</code></td><td>NotFound</td><td>Not found: Names the clock or track that does not exist.</td></tr>

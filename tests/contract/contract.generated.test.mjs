@@ -445,6 +445,17 @@ describe("tracks.roughLevels", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "tracks.roughLevels", { notAParam: 1 }, -32602)));
 });
 
+describe("tracks.levelByListening", () => {
+  test("example: A listen begins", () => withServer([{"method":"tracks.add","params":{"kind":"trigger","name":"Kit","clock":"a"}},{"method":"clips.addMidi","params":{"track":"t3","start":0,"length":4,"notes":[{"start":0,"length":1,"pitch":60,"velocity":0.8}]}},{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4,"notes":[{"start":0,"length":1,"pitch":72,"velocity":0.8}]}}], (s) => expectResult(s, "tracks.levelByListening", {}, {"running":true,"finished":false,"progress":0,"error":"","tracks":[]}, ["/running","/finished"])));
+  test("example: With clips on fewer than two tracks it is refused", () => withServer([], (s) => expectError(s, "tracks.levelByListening", {}, 1004)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "tracks.levelByListening", { notAParam: 1 }, -32602)));
+});
+
+describe("tracks.listening", () => {
+  test("example: No listen yet", () => withServer([], (s) => expectResult(s, "tracks.listening", {}, {"running":false,"finished":false,"progress":0,"error":"","tracks":[]}, ["/running"])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "tracks.listening", { notAParam: 1 }, -32602)));
+});
+
 describe("tracks.setInput", () => {
   test("example: Record from input 1", () => withServer([], (s) => expectResult(s, "tracks.setInput", {"track":"drums","left":0}, {"id":"drums","name":"drums","kind":"midi","clock":"a","gain":0.8,"pan":0,"muted":false,"solo":false,"armed":false,"monitor":"auto","input":{"left":0,"right":-1,"midi":false},"clips":[],"slots":[{"index":0,"kind":"builtin","name":"click","loaded":"click","loading":false,"error":"","bypassedForCpu":false},{"index":1,"kind":"","name":"","loaded":"","loading":false,"error":"","bypassedForCpu":false},{"index":2,"kind":"","name":"","loaded":"","loading":false,"error":"","bypassedForCpu":false},{"index":3,"kind":"","name":"","loaded":"","loading":false,"error":"","bypassedForCpu":false},{"index":4,"kind":"","name":"","loaded":"","loading":false,"error":"","bypassedForCpu":false}]}, ["/input"])));
   test("emits track.changed", () => withServer([], (s) => expectEvent(s, "tracks.setInput", {"track":"drums","left":0}, "track.changed")));

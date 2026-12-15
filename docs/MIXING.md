@@ -262,6 +262,31 @@ await sb.tracks.roughLevels({ tracks: ['keys', 'pad'] });
 `lead` or `support`); an empty list means they were already there. It refuses (1004) when fewer than two
 tracks have clips.
 
+### By ear
+
+**Set levels by listening**, the next item on the same menu, aims at the same balance and gets there by
+hearing the song. Signalbox renders it in the background, without a sound and faster than it plays, and
+measures how loud each track is before its fader over the stretches where it plays. When the render ends
+the faders move, in one undo step: a part ends up in front or further back by its role, as above, however
+loud or quiet its instrument happens to be. The track that needs the most fader goes to 0.8 and the
+others come down under it. Muted tracks, tracks that never sound, signal tracks and tracks without clips
+are left alone, and a solo does not get in the way. Listening to the same song again moves nothing.
+
+```js
+await sb.tracks.levelByListening({});                 // { running: true, ... } at once
+let heard;
+do { heard = await sb.tracks.listening({}); } while (!heard.finished);
+console.log(heard.tracks);   // [{ id, role: 'lead', loudness: -31.2, gain: 0.8, changed: true }, ...]
+```
+
+`tracks.levelByListening {tracks?}` starts the listen and returns its state; `tracks.listening {}` gives
+the progress and, once `finished`, every track that was heard with its `role`, its `loudness` in dB
+before the fader, the `gain` its fader was put at and whether that `changed` it. `track.changed` is sent
+for each fader that moves. It refuses (1004) when fewer than two tracks have clips and while an export or
+another listen runs; a listen that hears fewer than two tracks ends with an `error` and moves nothing.
+For agents: use this one once the tracks have their instruments, and `tracks.roughLevels` when there is
+nothing to hear yet.
+
 ## Meters and loudness
 
 `mixer.meters` gives every strip's peak (held, falling 20 dB a second) and RMS (about 300 ms) per channel

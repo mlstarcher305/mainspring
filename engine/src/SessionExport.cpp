@@ -99,6 +99,10 @@ bool Session::startExport(const ExportOptions& opts, std::string& error) {
         error = "an export is already running";
         return false;
     }
+    if (ex.listen.running) {
+        error = "the levels are being set by listening: wait for that to end";
+        return false;
+    }
     static const std::vector<std::string> formats = {"wav16", "wav24", "wav32f", "flac16", "flac24"};
     if (std::find(formats.begin(), formats.end(), opts.format) == formats.end()) {
         error = "format must be one of wav16, wav24, wav32f, flac16, flac24";
@@ -217,6 +221,10 @@ void Session::cancelExport() {
 
 void Session::exportIdle() {
     SessionExporter& ex = *exporter_;
+    if (ex.listen.running) {
+        listenIdle();
+        return;
+    }
     if (!ex.status.running || !ex.offline) return;
     Session& off = *ex.offline;
     off.idle();
@@ -325,6 +333,132 @@ void Session::exportIdle() {
     ex.status.files = files;
     ex.status.gainDb = error.empty() ? gainDb : 0.0;
     notify(SessionEvent::Kind::Export, {}, -1, error.empty() ? "finished" : error);
+}
+
+bool Session::levelByListening(const std::vector<std::string>& trackIds, std::string& error) {
+    SessionExporter& ex = *exporter_;
+    if (ex.status.running || ex.listen.running) {
+        error = ex.status.running ? "an export is running" : "already listening";
+        return false;
+    }
+    for (const auto& id : trackIds)
+        if (!findModel(id)) {
+            error = "no track '" + id + "'";
+            return false;
+        }
+    int withClips = 0;
+    double last = 0.0;
+    for (const auto& t : tracks_) {
+        if (t.holdsSignal || t.clips.empty()) continue;
+        for (const auto& c : t.clips) last = std::max(last, secondsAt(t.clock, c.start + c.length));
+        if (trackIds.empty() || std::find(trackIds.begin(), trackIds.end(), t.id) != trackIds.end()) ++withClips;
+    }
+    if (withClips < 2) {
+        error = "two tracks or more with clips are needed to balance";
+        return false;
+    }
+    // The project as it is, with nothing soloed: every part is heard on its own anyway.
+    nlohmann::json j = nlohmann::json::parse(toJson());
+    for (auto& t : j["tracks"]) t["solo"] = false;
+    auto off = std::make_unique<Session>();
+    off->loaders_ = loaders_;
+    off->prepare(sampleRate_, kExportBlock, 0, 2);
+    if (!off->loadJson(j.dump(), projectPath_, error)) return false;
+
+    ex.ear = std::make_unique<SessionExporter::Ear>();
+    ex.earIds.clear();
+    for (const auto& t : off->tracks_) ex.earIds.push_back(t.id);
+    ex.ear->tracks.assign(ex.earIds.size(), {});
+    ex.earOnly = trackIds;
+    ex.offline = std::move(off);
+    ex.rendering = false;
+    ex.rendered = 0;
+    ex.latency = 0;
+    // Half an hour of song says as much as the whole of a longer one.
+    ex.frames = static_cast<int64_t>(std::llround(std::min(last + 1.0, 1800.0) * sampleRate_));
+    ex.listen = {};
+    ex.listen.running = true;
+    return true;
+}
+
+Session::ListenStatus Session::listenStatus() const { return exporter_->listen; }
+
+void Session::listenIdle() {
+    SessionExporter& ex = *exporter_;
+    if (!ex.listen.running || !ex.offline) return;
+    Session& off = *ex.offline;
+    off.idle();
+    if (!ex.rendering) {
+        // Wait for slots that load in the background (Faust, plugins).
+        for (const auto& t : off.tracks_)
+            for (int n : t.loading)
+                if (n > 0) return;
+        off.engine().mixer().setTap(ex.ear.get());
+        off.locateSeconds(0.0);
+        off.play();
+        ex.rendering = true;
+    }
+    std::vector<float> l(kExportBlock), r(kExportBlock);
+    float* out[2] = {l.data(), r.data()};
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(30);
+    while (std::chrono::steady_clock::now() < deadline) {
+        OfflineRenderScope offline;
+        off.process(nullptr, 0, out, 2, kExportBlock);
+        ex.rendered += kExportBlock;
+        if (ex.rendered >= ex.frames) break;
+    }
+    ex.listen.progress = std::min(1.0, double(ex.rendered) / double(std::max<int64_t>(1, ex.frames)));
+    if (ex.rendered < ex.frames) return;
+
+    off.engine().mixer().setTap(nullptr);
+    ex.offline.reset();
+    ex.listen.running = false;
+    ex.listen.finished = true;
+    ex.listen.progress = 1.0;
+    // What each fader should be for its part, before any is held to the top of the scale.
+    struct Want {
+        HeardLevel level;
+        double gain = 0.0;
+        float now = 0.0f;
+    };
+    std::vector<Want> wants;
+    double top = 0.0;
+    for (const auto& t : state().tracks) {
+        if (t.holdsSignal || t.clips.empty() || t.muted) continue;
+        if (!ex.earOnly.empty() && std::find(ex.earOnly.begin(), ex.earOnly.end(), t.id) == ex.earOnly.end()) continue;
+        const auto at = std::find(ex.earIds.begin(), ex.earIds.end(), t.id);
+        if (at == ex.earIds.end()) continue;  // added since the listen began
+        const auto& heard = ex.ear->tracks[static_cast<size_t>(at - ex.earIds.begin())];
+        if (heard.blocks == 0) continue;  // it never sounded
+        const double rms = std::sqrt(heard.sum / double(heard.blocks));
+        Want w;
+        w.level.id = t.id;
+        w.level.role = balanceRole(t);
+        w.level.loudness = 20.0 * std::log10(rms);
+        w.gain = (w.level.role == "drums" ? 0.8 : w.level.role == "support" ? 0.5 : 0.7) / rms;
+        w.now = t.gain;
+        top = std::max(top, w.gain);
+        wants.push_back(w);
+    }
+    ex.ear.reset();
+    if (wants.size() < 2) {
+        ex.listen.error = "fewer than two tracks made a sound";
+        return;
+    }
+    bool any = false;
+    for (auto& w : wants) {
+        w.level.gain = static_cast<float>(std::clamp(w.gain * 0.8 / top, 0.05, 0.8));
+        w.level.gain = std::round(w.level.gain * 1000.0f) / 1000.0f;
+        w.level.changed = std::abs(w.level.gain - w.now) > 2e-3f;
+        any = any || w.level.changed;
+    }
+    if (any) {
+        beginEdit("Levels by listening");
+        for (const auto& w : wants)
+            if (w.level.changed) setGain(w.level.id, w.level.gain);
+        endEdit();
+    }
+    for (const auto& w : wants) ex.listen.tracks.push_back(w.level);
 }
 
 }  // namespace signalbox

@@ -1430,6 +1430,18 @@ void MainComponent::timerCallback() {
         }
     }
 
+    // A listen for levels (Set levels by listening), started here or over the API: say what it did.
+    if (const auto heard = session_->listenStatus(); heard.running) {
+        listenWatch_ = true;
+    } else if (listenWatch_) {
+        listenWatch_ = false;
+        int moved = 0;
+        for (const auto& t : heard.tracks) moved += t.changed ? 1 : 0;
+        if (!heard.error.empty()) log("Levels: " + juce::String(heard.error));
+        else log(moved == 0 ? juce::String("The tracks already sit where they were heard to belong")
+                            : "Set the level of " + juce::String(moved) + (moved == 1 ? " track" : " tracks") + " by listening");
+    }
+
     std::vector<std::string> ids;
     for (const auto& c : state_.clocks) ids.push_back(c.id);
     if (ids != clockIds_) {
