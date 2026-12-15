@@ -6259,6 +6259,55 @@ await ms.clips.applyRhythm({ track: "drums", clip: "nope", rhythm: {track: "drum
 // error 1001
 ```
 
+### clips.describe
+
+Say what a MIDI clip plays in a few facts: range, voices, grid, chords, key. For a script or an agent that wants to know what a clip plays without reading every note. It looks at the notes as they are heard (a looped clip unrolled over its length) and returns how many there are, how many bars the clip lasts, the lowest and highest pitch, how many notes sound together at most (`voices`: 1 is a single line), and `grid`: the coarsest of 4, 2, 1, 0.5, 0.25 and 0.125 quarters that every note starts on, or null when the notes fit none of them (played freely, swung or in triplets). For a pitched part it adds the chords the clip plays in order (as `clocks.chordsFromClip` would write them), the key its notes point to (null when they are too few to tell) and `outsideKey`: the percent of its note time outside the key of the track's clock at the clip's start, null when the clock has no key. A clip on a drum track has `drums` true and leaves those three out (empty, null, null). `text` says the same in a sentence or two. Read-only; it never changes anything.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+
+Result: `{ notes: number; bars: number; /** The lowest pitch as a MIDI note number; null without notes. */ low: number | null; high: number | null; /** The most notes sounding at once. */ voices: number; /** In quarters: 0.25 is sixteenths. */ grid: number | null; drums: boolean; chords: string[]; /** Such as `A minor`. */ key: string | null; outsideKey: number | null; text: string; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: not available.
+
+Example, A tune with a bass note under it (after clips.addMidi):
+
+```ts
+await ms.clips.describe({ track: "drums", clip: "c1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.describe",
+  "params": {
+    "track": "drums",
+    "clip": "c1"
+  }
+}
+```
+
+```json
+{
+  "bars": 2,
+  "chords": [],
+  "drums": false,
+  "grid": 0.5,
+  "high": 69,
+  "key": "A minor",
+  "low": 45,
+  "notes": 10,
+  "outsideKey": null,
+  "text": "drums: 10 notes over 2 bars, A2 to A4, up to 2 at once, starting on eighths. Its notes point to A minor.",
+  "voices": 2
+}
+```
+
 ### clips.rotate
 
 Rotate a MIDI clip's notes: all start later or earlier, and those pushed off one end come round to the other. Every note (or each of `notes`) starts `by` quarters later, or earlier when `by` is negative, and a note pushed past the end of the clip's content (its loop, when it loops) comes round to the front. The pattern keeps its length and its notes while its downbeat moves: a hat pattern turned by a sixteenth, a riff that starts on its second beat. A note that would pass the end is cut there. One undo step.

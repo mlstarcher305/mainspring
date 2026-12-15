@@ -5499,3 +5499,64 @@ TEST_CASE("a bass line in octaves: low on the beat, an octave up between the bea
         CHECK(line[i].length == doctest::Approx(0.4375));
     }
 }
+
+TEST_CASE("a clip in a few facts: range, voices, grid, chords and key") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    std::string clock, error;
+    for (const auto& t : s.state().tracks)
+        if (t.id == keys) clock = t.clock;
+    auto note = [](double start, double length, int pitch) {
+        ClipNote n;
+        n.start = start;
+        n.length = length;
+        n.pitch = pitch;
+        return n;
+    };
+    // C major then A minor, a bar each, with one F sharp passing on an eighth.
+    const std::string clip = s.addMidiClip(keys, 0.0, 8.0,
+                                           {note(0, 4, 48), note(0, 4, 52), note(0, 4, 55), note(3.5, 0.5, 66), note(4, 4, 45),
+                                            note(4, 4, 48), note(4, 4, 52)});
+    Session::ClipSummary d;
+    REQUIRE(s.describeClip(keys, clip, d, error));
+    CHECK(d.notes == 7);
+    CHECK(d.bars == doctest::Approx(2.0));
+    CHECK(d.low == 45);
+    CHECK(d.high == 66);
+    CHECK(d.voices == 4);
+    CHECK(d.grid == doctest::Approx(0.5));
+    CHECK(!d.drums);
+    REQUIRE(d.chords.size() == 2);
+    CHECK(d.chords[0] == "C");
+    CHECK(d.chords[1] == "Am");
+    CHECK(d.outside == -1);  // the clock has no key yet
+    CHECK(d.text.find("7 notes over 2 bars, A2 to F#4, up to 4 at once, starting on eighths.") != std::string::npos);
+    CHECK(d.text.find("It plays C, Am.") != std::string::npos);
+
+    REQUIRE(s.setClockKey(clock, 0, "major", error));
+    REQUIRE(s.describeClip(keys, clip, d, error));
+    CHECK(d.outside == 2);  // half a quarter of 24.5
+    CHECK(d.text.find("2 percent of its note time is outside C Major.") != std::string::npos);
+    const size_t steps = s.history().undo.size();
+    REQUIRE(s.describeClip(keys, clip, d, error));
+    CHECK(s.history().undo.size() == steps);
+
+    // A drum track: the facts about the rhythm, nothing about harmony.
+    const std::string kit = s.addTrack("trigger", "Kit");
+    const std::string beat = s.addMidiClip(kit, 0.0, 4.0, {note(0, 0.25, 36), note(1, 0.25, 38), note(2, 0.25, 36), note(3, 0.25, 38)});
+    REQUIRE(s.describeClip(kit, beat, d, error));
+    CHECK(d.drums);
+    CHECK(d.voices == 1);
+    CHECK(d.grid == doctest::Approx(1.0));
+    CHECK(d.chords.empty());
+    CHECK(d.keyRoot == -1);
+    // An empty clip, and a clip that is not there.
+    const std::string empty = s.addMidiClip(keys, 8.0, 4.0, {});
+    REQUIRE(s.describeClip(keys, empty, d, error));
+    CHECK(d.notes == 0);
+    CHECK(d.low == -1);
+    CHECK(!s.describeClip(keys, "nope", d, error));
+}

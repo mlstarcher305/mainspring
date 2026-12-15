@@ -362,6 +362,107 @@ bool Session::keyFromClip(const std::string& trackId, const std::string& clipId,
     return setClockKey(clockId, root, minor ? "minor" : "major", error);
 }
 
+bool Session::describeClip(const std::string& trackId, const std::string& clipId, ClipSummary& out, std::string& error) {
+    const TrackModel* m = findModel(trackId);
+    const Clip* clip = nullptr;
+    if (m)
+        for (const auto& c : m->clips)
+            if (c.id == clipId) clip = &c;
+    if (!clip || clip->type != Clip::Type::Midi) {
+        error = "No MIDI clip '" + clipId + "' on track '" + trackId + "'";
+        return false;
+    }
+    out = ClipSummary{};
+    std::vector<ClipNote> notes;
+    std::vector<ClipControl> controls;
+    heardContent(*clip, notes, controls);
+    const ClockModel* clock = findClockModel(m->clock);
+    const double bar = clock && clock->map ? clock->map->meterAt(clip->start).quartersPerBar() : 4.0;
+    out.bars = clip->length / bar;
+    out.notes = static_cast<int>(notes.size());
+    out.drums = !transposesWithSong(trackId);
+    const auto noteName = [](int pitch) {
+        return std::string(kNoteNames[static_cast<size_t>(((pitch % 12) + 12) % 12)]) + std::to_string(pitch / 12 - 1);
+    };
+    const auto number = [](double v) {
+        const double r = std::round(v * 100.0) / 100.0;
+        std::string t = std::to_string(r);
+        t.erase(t.find_last_not_of('0') + 1);
+        if (!t.empty() && t.back() == '.') t.pop_back();
+        return t;
+    };
+    const std::string name = clip->name.empty() ? std::string("The clip") : clip->name;
+    out.text = name + ": " + std::to_string(out.notes) + (out.notes == 1 ? " note over " : " notes over ") + number(out.bars) +
+               (std::abs(out.bars - 1.0) < 1e-9 ? " bar" : " bars");
+    if (notes.empty()) {
+        out.text += ".";
+        return true;
+    }
+    // Range, and how many notes sound together at most (ends before starts where they touch).
+    std::vector<std::pair<double, int>> edges;
+    for (const auto& n : notes) {
+        out.low = out.low < 0 ? n.pitch : std::min(out.low, n.pitch);
+        out.high = std::max(out.high, n.pitch);
+        edges.emplace_back(n.start, 1);
+        edges.emplace_back(n.start + std::max(n.length, 1e-3) - 1e-6, -1);
+    }
+    std::sort(edges.begin(), edges.end());
+    int sounding = 0;
+    for (const auto& e : edges) out.voices = std::max(out.voices, sounding += e.second);
+    for (const double grid : {4.0, 2.0, 1.0, 0.5, 0.25, 0.125}) {
+        bool fits = true;
+        for (const auto& n : notes) fits = fits && std::abs(n.start / grid - std::round(n.start / grid)) * grid < 0.02;
+        if (fits) {
+            out.grid = grid;
+            break;
+        }
+    }
+    out.text += out.low == out.high ? ", all on " + noteName(out.low) : ", " + noteName(out.low) + " to " + noteName(out.high);
+    out.text += out.voices <= 1 ? ", one note at a time" : ", up to " + std::to_string(out.voices) + " at once";
+    const char* grids[] = {"bar lines", "half notes", "quarters", "eighths", "sixteenths", "thirty-seconds"};
+    int g = -1;
+    for (int i = 0; i < 6; ++i)
+        if (std::abs(out.grid - 4.0 / static_cast<double>(1 << i)) < 1e-9) g = i;
+    out.text += g >= 0 ? std::string(", starting on ") + grids[g] + "." : std::string(", off the grid.");
+    if (out.drums) return true;
+    for (const auto& c : chordsFromNotes(notes)) out.chords.push_back(chordName(c.root, c.type, c.bass));
+    if (!out.chords.empty()) {
+        out.text += " It plays ";
+        for (size_t i = 0; i < out.chords.size() && i < 16; ++i) out.text += (i == 0 ? "" : ", ") + out.chords[i];
+        out.text += out.chords.size() > 16 ? " and more." : ".";
+    }
+    bool minor = false;
+    int root = 0;
+    if (keyFromNotes(notes, root, minor)) {
+        out.keyRoot = root;
+        out.keyMinor = minor;
+        out.text += std::string(" Its notes point to ") + kNoteNames[static_cast<size_t>(root)] + (minor ? " minor." : " major.");
+    }
+    if (clock) {
+        int keyRoot = clock->keyRoot;
+        const std::string* scale = &clock->keyScale;
+        for (const auto& k : clock->keyChanges)
+            if (k.quarter <= clip->start + 1e-9) {
+                keyRoot = k.root;
+                scale = &k.scale;
+            }
+        if (const ScaleDef* key = scale->empty() ? nullptr : findScale(*scale)) {
+            double in = 0.0, all = 0.0;
+            for (const auto& n : notes) {
+                all += n.length;
+                if (key->mask & (1u << (((n.pitch - keyRoot) % 12 + 12) % 12))) in += n.length;
+            }
+            if (all > 0.0) {
+                out.outside = static_cast<int>(std::lround(100.0 * (all - in) / all));
+                const std::string keyName = std::string(kNoteNames[static_cast<size_t>(((keyRoot % 12) + 12) % 12)]) + " " + key->name;
+                out.text += out.outside == 0 ? " Every note is in " + keyName + "."
+                                             : " " + std::to_string(out.outside) + " percent of its note time is outside " + keyName + ".";
+            }
+        }
+    }
+    return true;
+}
+
 int Session::clipInRhythm(const std::string& trackId, const std::string& clipId, const std::string& rhythmTrack,
                           const std::string& rhythmClip, std::string& error) {
     auto midiClip = [&](const std::string& t, const std::string& id) -> const Clip* {

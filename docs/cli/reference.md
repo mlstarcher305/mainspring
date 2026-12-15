@@ -1295,6 +1295,23 @@ Example, a held third played where the other clip's kick falls:
 signalbox clips apply-rhythm drums c1 '{"track":"bells","clip":"c2"}'
 ```
 
+### signalbox clips describe
+
+Say what a MIDI clip plays in a few facts: range, voices, grid, chords, key.
+
+```
+signalbox clips describe <track> <clip>
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+
+Example, a tune with a bass note under it:
+
+```sh
+signalbox clips describe drums c1
+```
+
 ### signalbox clips rotate
 
 Rotate a MIDI clip's notes: all start later or earlier, and those pushed off one end come round to the other.

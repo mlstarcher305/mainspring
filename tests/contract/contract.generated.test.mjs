@@ -558,6 +558,12 @@ describe("clips.applyRhythm", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.applyRhythm", { notAParam: 1 }, -32602)));
 });
 
+describe("clips.describe", () => {
+  test("example: A tune with a bass note under it", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":8,"notes":[{"start":0,"length":2,"pitch":57},{"start":2,"length":1,"pitch":59},{"start":3,"length":1,"pitch":60},{"start":4,"length":1,"pitch":62},{"start":5,"length":1,"pitch":64},{"start":6,"length":0.5,"pitch":65},{"start":6.5,"length":0.5,"pitch":67},{"start":7,"length":1,"pitch":69},{"start":0,"length":4,"pitch":52},{"start":4,"length":4,"pitch":45}]}}], (s) => expectResult(s, "clips.describe", {"track":"drums","clip":"c1"}, {"bars":2,"chords":[],"drums":false,"grid":0.5,"high":69,"key":"A minor","low":45,"notes":10,"outsideKey":null,"text":"drums: 10 notes over 2 bars, A2 to A4, up to 2 at once, starting on eighths. Its notes point to A minor.","voices":2}, [])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.describe", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.describe", { notAParam: 1 }, -32602)));
+});
+
 describe("clips.rotate", () => {
   test("example: A pattern turned one quarter later", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4,"notes":[{"start":0,"length":0.5,"pitch":36,"velocity":0.8},{"start":3,"length":0.5,"pitch":38,"velocity":0.8}]}}], (s) => expectResult(s, "clips.rotate", {"track":"drums","clip":"c1","by":1}, {"moved":2,"clip":{"id":"c1","type":"midi","name":"drums","start":0,"length":4,"notes":[{"start":1,"length":0.5,"pitch":36,"velocity":0.8},{"start":0,"length":0.5,"pitch":38,"velocity":0.8}]}}, ["/moved","/clip/notes/0/start","/clip/notes/1/start"])));
   test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4,"notes":[{"start":0,"length":0.5,"pitch":36,"velocity":0.8},{"start":3,"length":0.5,"pitch":38,"velocity":0.8}]}}], (s) => expectEvent(s, "clips.rotate", {"track":"drums","clip":"c1","by":1}, "clips.changed")));

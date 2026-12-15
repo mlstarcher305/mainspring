@@ -1802,7 +1802,7 @@
     {
       "name": "clocks.chordNumerals",
       "summary": "Read a clock's chords as Roman numerals in its key.",
-      "description": "What each chord on the chord lane is in the key at its place: G7 in C major is `V7`, A minor `vi`, Bb `bVII`. Numerals say how a progression works whatever key it is in, which is what an agent needs to compare it with another, continue it or explain it. The numeral counts the steps of the key's own scale when it has seven notes (in A minor, C is `III`) and of the major scale otherwise; small letters mean a minor third; `\u00b0` is diminished and `\u00f8` half diminished. `inKey` says whether every tone of the chord is a note of the scale. A chord where the clock has no key has `numeral`, `inKey` and `key` null. `text` is the numerals in order, one space apart. Read-only.",
+      "description": "What each chord on the chord lane is in the key at its place: G7 in C major is `V7`, A minor `vi`, Bb `bVII`. Numerals say how a progression works whatever key it is in, which is what an agent needs to compare it with another, continue it or explain it. The numeral counts the steps of the key's own scale when it has seven notes (in A minor, C is `III`) and of the major scale otherwise; small letters mean a minor third; `°` is diminished and `ø` half diminished. `inKey` says whether every tone of the chord is a note of the scale. A chord where the clock has no key has `numeral`, `inKey` and `key` null. `text` is the numerals in order, one space apart. Read-only.",
       "params": [
         {
           "name": "clock",
@@ -10613,6 +10613,213 @@
       ]
     },
     {
+      "name": "clips.describe",
+      "summary": "Say what a MIDI clip plays in a few facts: range, voices, grid, chords, key.",
+      "description": "For a script or an agent that wants to know what a clip plays without reading every note. It looks at the notes as they are heard (a looped clip unrolled over its length) and returns how many there are, how many bars the clip lasts, the lowest and highest pitch, how many notes sound together at most (`voices`: 1 is a single line), and `grid`: the coarsest of 4, 2, 1, 0.5, 0.25 and 0.125 quarters that every note starts on, or null when the notes fit none of them (played freely, swung or in triplets). For a pitched part it adds the chords the clip plays in order (as `clocks.chordsFromClip` would write them), the key its notes point to (null when they are too few to tell) and `outsideKey`: the percent of its note time outside the key of the track's clock at the clip's start, null when the clock has no key. A clip on a drum track has `drums` true and leaves those three out (empty, null, null). `text` says the same in a sentence or two. Read-only; it never changes anything.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "notes",
+            "bars",
+            "low",
+            "high",
+            "voices",
+            "grid",
+            "drums",
+            "chords",
+            "key",
+            "outsideKey",
+            "text"
+          ],
+          "properties": {
+            "notes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "bars": {
+              "type": "number"
+            },
+            "low": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "The lowest pitch as a MIDI note number; null without notes."
+            },
+            "high": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "voices": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "The most notes sounding at once."
+            },
+            "grid": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "In quarters: 0.25 is sixteenths."
+            },
+            "drums": {
+              "type": "boolean"
+            },
+            "chords": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "key": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Such as `A minor`."
+            },
+            "outsideKey": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 100
+            },
+            "text": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": null,
+      "examples": [
+        {
+          "name": "A tune with a bass note under it",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 8,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 2,
+                    "pitch": 57
+                  },
+                  {
+                    "start": 2,
+                    "length": 1,
+                    "pitch": 59
+                  },
+                  {
+                    "start": 3,
+                    "length": 1,
+                    "pitch": 60
+                  },
+                  {
+                    "start": 4,
+                    "length": 1,
+                    "pitch": 62
+                  },
+                  {
+                    "start": 5,
+                    "length": 1,
+                    "pitch": 64
+                  },
+                  {
+                    "start": 6,
+                    "length": 0.5,
+                    "pitch": 65
+                  },
+                  {
+                    "start": 6.5,
+                    "length": 0.5,
+                    "pitch": 67
+                  },
+                  {
+                    "start": 7,
+                    "length": 1,
+                    "pitch": 69
+                  },
+                  {
+                    "start": 0,
+                    "length": 4,
+                    "pitch": 52
+                  },
+                  {
+                    "start": 4,
+                    "length": 4,
+                    "pitch": 45
+                  }
+                ]
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "bars": 2,
+              "chords": [],
+              "drums": false,
+              "grid": 0.5,
+              "high": 69,
+              "key": "A minor",
+              "low": 45,
+              "notes": 10,
+              "outsideKey": null,
+              "text": "drums: 10 notes over 2 bars, A2 to A4, up to 2 at once, starting on eighths. Its notes point to A minor.",
+              "voices": 2
+            }
+          }
+        }
+      ],
+      "x-permission": "clips"
+    },
+    {
       "name": "clips.rotate",
       "summary": "Rotate a MIDI clip's notes: all start later or earlier, and those pushed off one end come round to the other.",
       "description": "Every note (or each of `notes`) starts `by` quarters later, or earlier when `by` is negative, and a note pushed past the end of the clip's content (its loop, when it loops) comes round to the front. The pattern keeps its length and its notes while its downbeat moves: a hat pattern turned by a sixteenth, a riff that starts on its second beat. A note that would pass the end is cut there. One undo step.",
@@ -16559,7 +16766,7 @@
             },
             {
               "name": "length",
-              "value": 1e-07
+              "value": 1e-7
             }
           ],
           "x-setup": [

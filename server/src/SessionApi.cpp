@@ -742,6 +742,25 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
             throw ApiError(errc::InvalidValue, error, json{{"clock", c.id}});
         return json{{"clock", c.id}, {"clips", clips}, {"notes", notes}};
     });
+    api_.on("clips.describe", [this](const json& p, CallContext&) {
+        const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
+        clipById(t, c);
+        Session::ClipSummary d;
+        std::string error;
+        if (!session_.describeClip(t, c, d, error)) throw ApiError(errc::InvalidValue, error, json{{"track", t}, {"clip", c}});
+        static const char* names[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+        return json{{"notes", d.notes},
+                    {"bars", d.bars},
+                    {"low", d.low < 0 ? json(nullptr) : json(d.low)},
+                    {"high", d.high < 0 ? json(nullptr) : json(d.high)},
+                    {"voices", d.voices},
+                    {"grid", d.grid > 0.0 ? json(d.grid) : json(nullptr)},
+                    {"drums", d.drums},
+                    {"chords", d.chords},
+                    {"key", d.keyRoot < 0 ? json(nullptr) : json(std::string(names[d.keyRoot]) + (d.keyMinor ? " minor" : " major"))},
+                    {"outsideKey", d.outside < 0 ? json(nullptr) : json(d.outside)},
+                    {"text", d.text}};
+    });
     api_.on("clocks.keyFromClip", [this](const json& p, CallContext&) {
         const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
         clipById(t, c);
