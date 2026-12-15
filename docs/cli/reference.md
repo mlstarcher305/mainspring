@@ -1062,10 +1062,11 @@ signalbox tracks rough-levels
 Set the balance of the tracks by listening to the song.
 
 ```
-signalbox tracks level-by-listening [--tracks <json>]
+signalbox tracks level-by-listening [--tracks <json>] [--marker <string>]
 ```
 
 - `--tracks` (json): The tracks to balance against each other. Default: every track.
+- `--marker` (string): Listen to this marker's section only (to its end marker, the next marker or the end of the song). The tracks with clips there are balanced as they sound in it. Default: the whole song.
 
 Example, a listen begins:
 

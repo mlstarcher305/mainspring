@@ -588,7 +588,9 @@ public:
         double peak = -144.0;            // dB, the mix's loudest moment at the new faders, as estimated
         int serial = 0;                  // goes up when a listen starts and when it ends
     };
-    bool levelByListening(const std::vector<std::string>& trackIds, std::string& error);
+    // With a marker only its section is heard: the tracks sounding there are balanced
+    // against each other as they are in it (a chorus says more than the whole song).
+    bool levelByListening(const std::vector<std::string>& trackIds, std::string& error, const std::string& markerId = {});
     ListenStatus listenStatus() const;
     bool setMuted(const std::string& id, bool muted);
     bool setSolo(const std::string& id, bool solo);

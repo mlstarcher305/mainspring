@@ -7389,6 +7389,57 @@ TEST_CASE("levels by listening put a quiet part and a loud one where their roles
         if (t.id == keys) CHECK(t.gain != doctest::Approx(k.gain));
 }
 
+TEST_CASE("levels by listening to one section balance the tracks that play there and leave the rest") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string lead = s.addTrack(TrackKind::Midi, "Lead");
+    const std::string pad = s.addTrack(TrackKind::Midi, "Pad");
+    const std::string clock = s.state().tracks.front().clock;
+    // A verse with keys and a pad, then a chorus where the keys play on and a soft lead joins.
+    s.addMidiClip(keys, 0.0, 16.0, {ClipNote{0.0, 8.0, 60, 0.9f}, ClipNote{8.0, 8.0, 64, 0.9f}});
+    s.addMidiClip(pad, 0.0, 8.0, {ClipNote{0.0, 8.0, 55, 0.5f}});
+    s.addMidiClip(lead, 8.0, 8.0, {ClipNote{0.0, 4.0, 72, 0.2f}, ClipNote{4.0, 4.0, 76, 0.2f}});
+    const std::string verse = s.addMarker(0.0, "Verse");
+    const std::string chorus = s.addMarker(s.secondsAt(clock, 8.0), "Chorus");
+    std::string error;
+    CHECK_FALSE(s.levelByListening({}, error, "nope"));
+    // A section where one track alone plays is nothing to balance.
+    const std::string after = s.addMarker(s.secondsAt(clock, 16.0), "After");
+    CHECK_FALSE(s.levelByListening({}, error, after));
+    s.removeMarker(after);
+    float padGain = 0.0f;
+    for (const auto& t : s.state().tracks)
+        if (t.id == pad) padGain = t.gain;
+
+    error.clear();
+    REQUIRE_MESSAGE(s.levelByListening({}, error, chorus), error);
+    for (int i = 0; i < 4000 && s.listenStatus().running; ++i) s.idle();
+    const auto status = s.listenStatus();
+    REQUIRE(status.finished);
+    CHECK(status.error.empty());
+    REQUIRE(status.tracks.size() == 2);  // the pad rests in the chorus
+    CHECK(status.tracks[0].id == keys);
+    CHECK(status.tracks[1].id == lead);
+    CHECK(status.tracks[1].gain == doctest::Approx(0.8f));
+    CHECK(status.tracks[0].gain < 0.6f);
+    for (const auto& t : s.state().tracks)
+        if (t.id == pad) CHECK(t.gain == doctest::Approx(padGain));
+    CHECK(s.history().undo.back() == "Levels by listening");
+
+    // The verse hears the keys and the pad, and the lead, which waits for the chorus, stays where it was put.
+    REQUIRE_MESSAGE(s.levelByListening({}, error, verse), error);
+    for (int i = 0; i < 4000 && s.listenStatus().running; ++i) s.idle();
+    const auto second = s.listenStatus();
+    REQUIRE(second.tracks.size() == 2);
+    CHECK(second.tracks[0].id == keys);
+    CHECK(second.tracks[1].id == pad);
+    for (const auto& t : s.state().tracks)
+        if (t.id == lead) CHECK(t.gain == doctest::Approx(0.8f));
+}
+
 TEST_CASE("levels by listening bring every fader down together when the parts would clip") {
     using namespace signalbox;
     Session s;

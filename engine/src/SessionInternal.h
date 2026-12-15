@@ -289,6 +289,7 @@ struct SessionExporter {
     std::unique_ptr<Ear> ear;
     std::vector<std::string> earIds;   // the offline session's tracks, in the tap's order
     std::vector<std::string> earOnly;  // the tracks to level; empty for all
+    double earFrom = 0.0;              // seconds, where the listen starts
     Session::ListenStatus listen;
 
     ExportOptions options;

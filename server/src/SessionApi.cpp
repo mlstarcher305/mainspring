@@ -1075,7 +1075,13 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
                 ids.push_back(id.get<std::string>());
             }
         std::string error;
-        if (!session_.levelByListening(ids, error)) throw ApiError(errc::InvalidValue, error);
+        const std::string marker = p.value("marker", std::string());
+        if (!marker.empty()) {
+            bool found = false;
+            for (const auto& m : session_.markers()) found = found || m.id == marker;
+            if (!found) throw ApiError(errc::NotFound, "no marker '" + marker + "'");
+        }
+        if (!session_.levelByListening(ids, error, marker)) throw ApiError(errc::InvalidValue, error);
         return listenJson(session_.listenStatus());
     });
     api_.on("tracks.listening", [this, listenJson](const json&, CallContext&) { return listenJson(session_.listenStatus()); });

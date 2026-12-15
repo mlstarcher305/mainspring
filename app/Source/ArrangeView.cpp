@@ -1439,6 +1439,13 @@ private:
             }
             juce::ignoreUnused(any);
             menu.addSubMenu("Tracks in this section", playing, open && section);
+            // The balance by ear, heard in this section alone.
+            menu.addItem("Set levels by listening to this section", open && section, false, [safe, marker] {
+                if (!safe) return;
+                std::string error;
+                if (safe->owner_.host_.session().levelByListening({}, error, marker.id)) safe->owner_.host_.log("Listening to the section: the faders move when it has been heard");
+                else safe->owner_.host_.log("Levels: " + juce::String(error));
+            });
         }
         {
             // A fade over the section, written as volume automation on what reaches the mix outputs.
