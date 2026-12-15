@@ -334,9 +334,13 @@ void SessionApi::bindMarkers() {
                             json{{"marker", s.marker.empty() ? json(nullptr) : json(s.marker)}}, "markers.fillSections");
                     same = same && s.tracks == sections.front().tracks && !s.tracks.empty();
                 }
-                if (same && sections.front().tracks.size() >= 2)
+                if (same && sections.front().tracks.size() >= 2) {
+                    // Names such as Intro and Verse say which parts could sit out; without them it is a choice per section.
+                    bool named = false;
+                    for (const auto& s : sections) named = named || Session::sectionNameSitsOut(s.name);
                     add("sameThroughout", "The same tracks play in every section, so nothing sets the sections apart.", json::object(),
-                        "markers.breakDown");
+                        named ? "markers.arrangeByName" : "markers.breakDown");
+                }
             }
         }
         if (findings.empty()) text = withClips == 0 ? "Nothing is on the timeline yet." : "Nothing stands out.";

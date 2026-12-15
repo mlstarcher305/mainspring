@@ -1202,6 +1202,8 @@ public:
         std::vector<std::string> tracks;
     };
     int arrangeBySectionNames(std::vector<SectionSitOut>& out, std::string& error);
+    // Whether arrangeBySectionNames has a rule for a section of this name.
+    static bool sectionNameSitsOut(const std::string& name);
     // Moves the whole song to another key: every clock's key, key changes and
     // chords, and the notes of every MIDI clip on `trackIds`, by `semitones`
     // (-24 to 24, not 0). With no tracks named, every track that

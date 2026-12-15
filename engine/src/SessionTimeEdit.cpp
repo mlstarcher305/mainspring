@@ -329,6 +329,26 @@ std::vector<std::string> Session::sketchSong(const std::string& markerId, std::s
     return ids;
 }
 
+namespace {
+// Which parts a section's name sends out, by the word the name starts with.
+struct SitOutRule {
+    const char* word;
+    bool noDrums, noBass, noLead;
+};
+constexpr SitOutRule kSitOutRules[] = {{"intro", true, true, false},  {"verse", false, false, true}, {"breakdown", true, false, true},
+                                       {"bridge", true, false, true}, {"break", true, false, true},  {"build", false, true, false},
+                                       {"pre", false, true, false},   {"outro", true, false, false}, {"ending", true, false, false}};
+const SitOutRule* sitOutRule(const std::string& name) {
+    std::string lower;
+    for (char ch : name) lower += static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    for (const auto& r : kSitOutRules)
+        if (lower.rfind(r.word, 0) == 0) return &r;
+    return nullptr;
+}
+}  // namespace
+
+bool Session::sectionNameSitsOut(const std::string& name) { return sitOutRule(name) != nullptr; }
+
 int Session::arrangeBySectionNames(std::vector<SectionSitOut>& out, std::string& error) {
     out.clear();
     // The parts over the whole song.
@@ -362,13 +382,6 @@ int Session::arrangeBySectionNames(std::vector<SectionSitOut>& out, std::string&
         return -1;
     }
     if (lead == bass || pitched < (bass.empty() ? 2 : 3)) lead.clear();
-    struct Rule {
-        const char* word;
-        bool noDrums, noBass, noLead;
-    };
-    static constexpr Rule kRules[] = {{"intro", true, true, false},     {"verse", false, false, true}, {"breakdown", true, false, true},
-                                      {"bridge", true, false, true},    {"break", true, false, true},  {"build", false, true, false},
-                                      {"pre", false, true, false},      {"outro", true, false, false}, {"ending", true, false, false}};
     struct Planned {
         MarkerInfo marker;
         std::vector<std::string> tracks;
@@ -381,11 +394,7 @@ int Session::arrangeBySectionNames(std::vector<SectionSitOut>& out, std::string&
         double a = 0.0, b = 0.0;
         if (m.name.empty() || !sectionRange(m.id, a, b) || b - a < 1e-6) continue;
         anyNamed = true;
-        std::string lower;
-        for (char ch : m.name) lower += static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
-        const Rule* rule = nullptr;
-        for (const auto& r : kRules)
-            if (!rule && lower.rfind(r.word, 0) == 0) rule = &r;
+        const SitOutRule* rule = sitOutRule(m.name);
         if (!rule) continue;
         // What still sounds in the section, and which of it the name sends out.
         std::vector<std::string> here, leaving;
