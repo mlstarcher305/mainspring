@@ -1183,6 +1183,91 @@ int Session::shapeSectionVelocities(double from, double at, double gainFrom, dou
     return changed;
 }
 
+int Session::doubleSectionOctave(const std::string& markerId, const std::vector<std::string>& trackIds, std::string& error) {
+    double from = 0.0, to = 0.0;
+    if (!sectionRange(markerId, from, to) || to - from < 1e-6) {
+        error = "No section starts at marker '" + markerId + "': it is unknown or nothing comes after it";
+        return -1;
+    }
+    auto notesClip = [&](const ClipRef& r) -> const Clip* {
+        const TrackModel* m = findModel(r.track);
+        if (!m) return nullptr;
+        for (const auto& c : m->clips)
+            if (c.id == r.clip) return c.type == Clip::Type::Midi && c.pattern.empty() && !c.notes.empty() ? &c : nullptr;
+        return nullptr;
+    };
+    // The parts to thicken: those asked for, or every pitched part that is not down in the bass.
+    std::vector<std::string> ids;
+    for (const auto& id : trackIds) {
+        const TrackModel* m = findModel(id);
+        if (!m || m->kind != "midi" || !transposesWithSong(id)) {
+            error = "Track '" + id + "' has no pitched notes to double";
+            return -1;
+        }
+        ids.push_back(id);
+    }
+    if (ids.empty())
+        for (const auto& t : tracks_) {
+            if (t.kind != "midi" || !transposesWithSong(t.id)) continue;
+            double sum = 0.0;
+            int count = 0;
+            for (const auto& r : clipsBetween({t.id}, from, to))
+                if (const Clip* c = notesClip(r)) {
+                    std::vector<ClipNote> heard;
+                    std::vector<ClipControl> controls;
+                    heardContent(*c, heard, controls);
+                    for (const auto& n : heard) sum += n.pitch, ++count;
+                }
+            if (count > 0 && sum / count >= 48.0) ids.push_back(t.id);
+        }
+    // A note is doubled when nothing sounds an octave above it at the same moment and it is not
+    // itself the upper note of such a pair, so a second run adds nothing.
+    const auto doubled = [](std::vector<ClipNote>& notes, double lo, double hi) {
+        std::vector<ClipNote> added;
+        const auto has = [&](const ClipNote& n, int pitch) {
+            for (const auto& o : notes)
+                if (o.pitch == pitch && std::abs(o.start - n.start) < 1e-6) return true;
+            return false;
+        };
+        for (const auto& n : notes) {
+            if (n.start < lo - 1e-6 || n.start >= hi - 1e-6 || n.pitch + 12 > 127) continue;
+            if (has(n, n.pitch + 12) || has(n, n.pitch - 12)) continue;
+            ClipNote up = n;
+            up.pitch = n.pitch + 12;
+            up.velocity = std::clamp(n.velocity * 0.8f, 0.02f, 1.0f);
+            added.push_back(up);
+        }
+        notes.insert(notes.end(), added.begin(), added.end());
+        return static_cast<int>(added.size());
+    };
+    std::vector<ClipRef> touched;
+    for (const auto& r : clipsBetween(ids, from, to))
+        if (const Clip* c = notesClip(r)) {
+            std::vector<ClipNote> heard;
+            std::vector<ClipControl> controls;
+            heardContent(*c, heard, controls);
+            if (doubled(heard, 0.0, c->length) > 0) touched.push_back(r);
+        }
+    if (touched.empty()) return 0;  // nothing to add: no undo step
+    EditScope editScope(*this, "Octave doubling");
+    splitClipsAt(touched, {from, to});
+    int changed = 0;
+    for (const auto& r : clipsBetween(ids, from, to)) {
+        const Clip* c = notesClip(r);
+        const TrackModel* m = findModel(r.track);
+        if (!c || !m) continue;
+        const double qa = quarterAt(m->clock, from), qb = quarterAt(m->clock, to);
+        const double start = c->start, offset = c->offset, end = clipEndQuarter(*m, *c);
+        if (start < qa - 1e-4 || end > qb + 1e-4 || !(qb > qa)) continue;
+        if (c->loopLength > 0.0) continue;  // a looped clip's notes are not one to one with what is heard
+        if (!c->link.empty()) unlinkClips({r});
+        const int n = editClipNotes(r.track, r.clip, "Octave doubling",
+                                    [&](std::vector<ClipNote>& notes) { return doubled(notes, offset, offset + (end - start)); });
+        if (n > 0) changed += n;
+    }
+    return changed;
+}
+
 bool Session::resizeSection(const std::string& markerId, bool longer, std::string& error) {
     double from = 0.0, to = 0.0;
     if (!sectionRange(markerId, from, to) || to - from < 1e-6) {

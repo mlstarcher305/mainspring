@@ -4140,6 +4140,23 @@ Example, the verse plays softer:
 signalbox markers scale-velocities m1 0.8
 ```
 
+### signalbox markers double-octave
+
+Double a section's parts an octave up.
+
+```
+signalbox markers double-octave <id> [--tracks <json>]
+```
+
+- `<id>` (string): The marker the section starts at.
+- `--tracks` (json): Only these tracks are doubled. Left out, every pitched MIDI track whose notes in the section average C3 (48) or higher, so the bass stays single.
+
+Example, the verse's notes get their octave above:
+
+```sh
+signalbox markers double-octave m1
+```
+
 ### signalbox markers sketch-song
 
 Turn one section into the sketch of a whole song.

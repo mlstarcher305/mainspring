@@ -1243,6 +1243,16 @@ public:
     // the notes changed, 0 when none play there (no undo step), or -1 with
     // `error`.
     int sectionDynamics(const std::string& markerId, double factor, std::string& error);
+    // A bigger section without new parts: on the tracks named (or, with none,
+    // every pitched MIDI track whose notes there average middle range or
+    // higher, so the bass stays single) each note in the section gets a copy
+    // an octave above, a little softer. A note that already has its octave
+    // above, or is itself the upper note of such a pair, is left, so a second
+    // run adds nothing. Clips are cut at the section's edges and unlinked;
+    // pattern and looped clips stay. One undo step, "Octave doubling". Returns
+    // the notes added, 0 when none (no undo step), or -1 with `error` when
+    // the marker starts no section or a named track is not a pitched one.
+    int doubleSectionOctave(const std::string& markerId, const std::vector<std::string>& trackIds, std::string& error);
     // Turns one section, a loop with every part playing, into the sketch of
     // a song: five copies follow it and the six sections are named Intro,
     // Verse, Chorus, Breakdown, Chorus and Outro, with parts sitting out

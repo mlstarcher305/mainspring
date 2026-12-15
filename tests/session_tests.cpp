@@ -6812,3 +6812,62 @@ TEST_CASE("a section's drums thin to the kick and snare, a pattern clip too") {
                 }
     (void)last;
 }
+
+TEST_CASE("a section's parts are doubled an octave up, the bass and the drums left single") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string bass = s.addTrack(TrackKind::Midi, "Bass");
+    const std::string kit = s.addTrack("trigger", "Kit");
+    const std::string clock = s.state().tracks.front().clock;
+    std::string error;
+    std::vector<ClipNote> chords, low, hits;
+    for (int q = 0; q < 16; q += 4) {
+        chords.push_back(ClipNote{double(q), 4.0, 60, 0.8f});
+        chords.push_back(ClipNote{double(q), 4.0, 64, 0.8f});
+        low.push_back(ClipNote{double(q), 4.0, 36, 0.8f});
+        hits.push_back(ClipNote{double(q), 0.25, 36, 0.8f});
+    }
+    s.addMidiClip(keys, 0.0, 16.0, chords);
+    s.addMidiClip(bass, 0.0, 16.0, low);
+    s.addMidiClip(kit, 0.0, 16.0, hits);
+    s.addMarker(0.0, "Verse");
+    const std::string chorus = s.addMarker(s.secondsAt(clock, 8.0), "Chorus");
+    CHECK(s.doubleSectionOctave("nothing", {}, error) == -1);
+    CHECK(s.doubleSectionOctave(chorus, {kit}, error) == -1);
+    const size_t steps = s.history().undo.size();
+
+    REQUIRE(s.doubleSectionOctave(chorus, {}, error) == 4);
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(s.history().undo.back() == "Octave doubling");
+    for (const auto& t : s.state().tracks) {
+        if (t.id != keys) {
+            CHECK(t.clips.size() == 1);
+            continue;
+        }
+        REQUIRE(t.clips.size() == 2);
+        for (const auto& c : t.clips) {
+            int heard = 0, high = 0;
+            for (const auto& n : c.notes)
+                if (n.start >= c.offset - 1e-6 && n.start < c.offset + c.length - 1e-6) {
+                    ++heard;
+                    if (n.pitch >= 72) {
+                        ++high;
+                        CHECK(n.velocity == doctest::Approx(0.64f));
+                    }
+                }
+            CHECK(heard == (c.start < 4.0 ? 4 : 8));
+            CHECK(high == (c.start < 4.0 ? 0 : 4));
+        }
+    }
+    // A second run finds every note paired and takes no undo step.
+    CHECK(s.doubleSectionOctave(chorus, {}, error) == 0);
+    CHECK(s.history().undo.size() == steps + 1);
+    // The bass only when it is asked for by name.
+    CHECK(s.doubleSectionOctave(chorus, {bass}, error) == 2);
+    s.undo();
+    s.undo();
+    for (const auto& t : s.state().tracks) CHECK(t.clips.size() == 1);
+}

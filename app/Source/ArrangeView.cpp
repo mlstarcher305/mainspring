@@ -1557,6 +1557,15 @@ private:
                     else safe->owner_.host_.log(juce::String(notes) + (factor < 1.0 ? " notes play softer" : " notes play louder"));
                     safe->owner_.repaint();
                 });
+            levels.addItem("With the parts doubled an octave up", [safe, marker] {
+                if (!safe) return;
+                std::string error;
+                const int notes = safe->owner_.host_.session().doubleSectionOctave(marker.id, {}, error);
+                if (notes < 0) safe->owner_.host_.log(juce::String(error));
+                else if (notes == 0) safe->owner_.host_.log("Nothing here is left to double");
+                else safe->owner_.host_.log(juce::String(notes) + " notes doubled an octave up");
+                safe->owner_.repaint();
+            });
             // The drums at half or twice their pace while the tempo and the other parts stay.
             levels.addSeparator();
             for (const bool half : {true, false})

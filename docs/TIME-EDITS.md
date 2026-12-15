@@ -194,6 +194,10 @@ Right-click a marker:
   they are (**Fade this section** and gain lanes are for those). Over the API this is
   `markers.scaleVelocities` with the marker's `id` and a `factor` from 0.25 to 2; it returns how many
   `notes` changed.
+  **With the parts doubled an octave up** makes the section bigger without a new track: every note of
+  the pitched parts there (the bass left out) gets a copy an octave above, a little softer. Notes that
+  already have their octave are left, so choosing it twice changes nothing more. Over the API this is
+  `markers.doubleOctave` with the marker's `id` and, to pick the parts yourself, `tracks`.
   Under those, **With the drums in half time** and **With the drums in double time** change the pace of
   the drums alone: the tempo and the other parts stay. Half time spreads what each drum clip plays in the
   section over twice the time, so the backbeat lands half as often (a heavy chorus, a breakdown); double

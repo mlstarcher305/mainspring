@@ -9291,6 +9291,39 @@ export const commands = [
   },
   {
     "namespace": "markers",
+    "verb": "double-octave",
+    "method": "markers.doubleOctave",
+    "summary": "Double a section's parts an octave up.",
+    "description": "A chorus that should sound bigger than the verse before it, without adding a track: every note the chosen parts play in the section gets a copy an octave above, at four fifths of its velocity. A note that already has its octave above at the same moment, or is itself the upper note of such a pair, is left alone, so calling again adds nothing. Clips are cut at the section's edges and unlinked; clips written as a pattern and looped clips stay as they are. One undo step. `notes` is how many were added: 0 when there was nothing to double, and then no undo step is taken. Refused when the marker starts no section or a named track is a drum track or holds no MIDI.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The marker the section starts at."
+      },
+      {
+        "name": "tracks",
+        "flag": "tracks",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Only these tracks are doubled. Left out, every pitched MIDI track whose notes in the section average C3 (48) or higher, so the bass stays single."
+      }
+    ],
+    "example": {
+      "name": "The verse's notes get their octave above",
+      "argv": [
+        "markers",
+        "double-octave",
+        "m1"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
     "verb": "sketch-song",
     "method": "markers.sketchSong",
     "summary": "Turn one section into the sketch of a whole song.",
