@@ -5228,7 +5228,7 @@ await ms.clips.fromChords({ track: "drums" });
 
 ### clips.partsFromChords
 
-Write a part from a clock's chords on every empty track that follows it. A chord chart to a playable sketch in one call, and one undo step. Among the tracks that follow the clock and hold MIDI clips, each one with no clip in the stretch gets a part: the track with `bass` in its name a bass line of roots and fifths (`bassFifths`), up to three other pitched tracks block `chords`, an `arpeggio` and a `melody` sketch (a name picks which: Pad, Keys, Piano, Organ or Strings for the chords; Arp, Pluck, Guitar, Harp or Kalimba for the arpeggio; Lead, Melody, Flute or Voice for the melody; the rest are handed out in track order), and the first drum track (a trigger track, a MIDI track with the Drum Machine, or one with Drum, Kit, Perc or Beat in its name) a stock beat as a pattern clip (`beat`; the Backbeat unless `beat` names another). A track that already has a clip in the stretch is left alone, so calling it again fills only what is still empty. The parts are those of `clips.fromChords`; the clips are ordinary clips to edit afterwards.
+Write a part from a clock's chords on every empty track that follows it. A chord chart to a playable sketch in one call, and one undo step. Among the tracks that follow the clock and hold MIDI clips, each one with no clip in the stretch gets a part: the track with `bass` in its name a bass line of roots and fifths (`bassFifths`), the other pitched tracks a part each by name (Keys, Piano or Chords block `chords`, or a Pad, Organ, Strings or Choir when no such track is there; Arp, Pluck, Harp or Kalimba an `arpeggio`; Lead, Melody, Flute or Voice a `melody` sketch; Guitar, Strum, Ukulele or Banjo strummed chords (`strum`); a Pad, Organ, Strings or Choir beside a chord track a slow `line`), and up to three tracks whose names say nothing the chords, arpeggio and melody still free, in track order, and the first drum track (a trigger track, a MIDI track with the Drum Machine, or one with Drum, Kit, Perc or Beat in its name) a stock beat as a pattern clip (`beat`; the Backbeat unless `beat` names another). A track that already has a clip in the stretch is left alone, so calling it again fills only what is still empty. The parts are those of `clips.fromChords`; the clips are ordinary clips to edit afterwards.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -5237,7 +5237,7 @@ Write a part from a clock's chords on every empty track that follows it. A chord
 | `to` | `number` | no | Where they end. Default: the end of the bar the last chord starts in. (≥ 0, ≤ 1000000) |
 | `beat` | `string` | no | The stock beat for the drum track, by name in any case: Four on the floor, Backbeat, Half-time, Boom bap, Shuffle, Breakbeat, Trap, Bossa nova, One drop, Disco, Dembow, Motown, Two-step, Twelve-eight or Ride swing. Default: Backbeat. An unknown name is refused and the error lists the names. (1 to 40 characters) |
 
-Result: `{ clock: ClockId; /** What was written, one entry per track. */ clips: Array<{ track: TrackId; part: "chords" | "arpeggio" | "melody" | "bassFifths" | "beat"; clip: Clip; }>; }`
+Result: `{ clock: ClockId; /** What was written, one entry per track. */ clips: Array<{ track: TrackId; part: "chords" | "arpeggio" | "melody" | "strum" | "line" | "bassFifths" | "beat"; clip: Clip; }>; }`
 
 Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
@@ -10100,11 +10100,11 @@ await ms.project.describe();
 
 ### project.review
 
-List what stands out in the project: silent parts, missing key or chords, notes outside the key. A second pair of ears for a script or an agent between edits. Each finding has a `kind`, a line of `text`, the ids it is about and the `method` that usually deals with it (null when there is none): `noInstrument` (a track has notes and nothing in its first slot), `mutedTrack` (a muted track holds clips), `emptyTracks` (tracks without clips beside tracks with them), `noKey` and `noChords` (a clock's pitched parts play and it has no key, or no chord, written), `outOfKey` (a pitched track spends a fifth or more of its notes' time outside the clock's key; `percent` says how much; not reported on clocks with key changes), `noBass` and `lowClash` (on a clock with three or more pitched parts, none of them plays mostly below C3, or two or more do; `tracks` names the ones that crowd the low end and `clips.foldNotes` moves one up), `noSections` (eight bars or more and no marker), `emptySection` (nothing plays in a section that is not the last) and `sameThroughout` (three or more sections with the same two or more tracks playing in each). `text` is the findings as a list, or "Nothing stands out.". They are things to look at, not errors: a blues is out of its key on purpose. Read-only; it never changes anything. See `project.describe` for what the project holds.
+List what stands out in the project: silent parts, missing key or chords, notes outside the key. A second pair of ears for a script or an agent between edits. Each finding has a `kind`, a line of `text`, the ids it is about and the `method` that usually deals with it (null when there is none): `noInstrument` (a track has notes and nothing in its first slot), `mutedTrack` (a muted track holds clips), `emptyTracks` (tracks without clips beside tracks with them), `noKey` and `noChords` (a clock's pitched parts play and it has no key, or no chord, written), `outOfKey` (a pitched track spends a fifth or more of its notes' time outside the clock's key; `percent` says how much; not reported on clocks with key changes), `noBass` and `lowClash` (on a clock with three or more pitched parts, none of them plays mostly below C3, or two or more do; `tracks` names the ones that crowd the low end and `clips.foldNotes` moves one up), `flatDynamics` (a track's sixteen or more notes, outside clips written as a pattern, all have one velocity; `clips.humanize` or `clips.setVelocities` gives them life), `noSections` (eight bars or more and no marker; `markers.fromClips` finds the sections where the tracks change and `markers.writeForm` writes them from text), `emptySection` (nothing plays in a section that is not the last) and `sameThroughout` (three or more sections with the same two or more tracks playing in each), which `markers.breakDown` deals with. `text` is the findings as a list, or "Nothing stands out.". They are things to look at, not errors: a blues is out of its key on purpose. Read-only; it never changes anything. See `project.describe` for what the project holds.
 
 No parameters.
 
-Result: `{ findings: Array<{ kind: "noInstrument" | "mutedTrack" | "emptyTracks" | "noKey" | "noChords" | "outOfKey" | "noBass" | "lowClash" | "noSections" | "emptySection" | "sameThroughout"; text: string; /** The method that usually deals with it. */ method: string | null; track?: TrackId; tracks?: TrackId[]; clock?: ClockId; marker?: string | null; percent?: number; }>; text: string; }`
+Result: `{ findings: Array<{ kind: "noInstrument" | "mutedTrack" | "emptyTracks" | "noKey" | "noChords" | "outOfKey" | "noBass" | "lowClash" | "flatDynamics" | "noSections" | "emptySection" | "sameThroughout"; text: string; /** The method that usually deals with it. */ method: string | null; track?: TrackId; tracks?: TrackId[]; clock?: ClockId; marker?: string | null; percent?: number; }>; text: string; }`
 
 OSC: not available.
 
@@ -14345,6 +14345,105 @@ await ms.clips.toTracksByPitch({ track: "drums", clip: "c1" });
 // error 1004
 ```
 
+### clips.callAndAnswer
+
+Split a part into a call and an answer on two tracks. A copy of the clip's track is made right below it, with its sounds, settings and mix strip and without its clips, named after the track (`Lead answer`). The two then trade phrases of `bars` bars, counted from the clip's start: the clip keeps what it plays in the first, third and fifth phrase, and the new track gets a clip in the same place with the phrases between. Both hold the notes as they were heard (loops unrolled; a linked clip is unlinked and a clip written as a pattern becomes plain notes). Give the new track another instrument, an octave (`tracks.transpose`) or a place in the stereo field and one line becomes a conversation. Refused when `bars` is not 1, 2 or 4 or when one side would be left with no notes. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `bars` | `1 \| 2 \| 4` | no | How long each phrase is: 1 (the default), 2 or 4 bars. (one of 1, 2, 4) |
+
+Result: `{ /** The new track, which plays the answers. */ track: TrackId; /** Its clip. */ clip: Clip; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `tracks.changed`, `clips.changed`
+
+Example, Two bars become a bar each (after clips.addMidi):
+
+```ts
+await ms.clips.callAndAnswer({ track: "drums", clip: "c1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.callAndAnswer",
+  "params": {
+    "track": "drums",
+    "clip": "c1"
+  }
+}
+```
+
+```json
+{
+  "clip": {
+    "id": "c2",
+    "lane": 0,
+    "length": 8,
+    "muted": false,
+    "name": "drums answer",
+    "notes": [
+      {
+        "length": 0.5,
+        "pitch": 64,
+        "start": 4,
+        "velocity": 0.8
+      },
+      {
+        "length": 0.5,
+        "pitch": 65,
+        "start": 5,
+        "velocity": 0.8
+      },
+      {
+        "length": 0.5,
+        "pitch": 66,
+        "start": 6,
+        "velocity": 0.8
+      },
+      {
+        "length": 0.5,
+        "pitch": 67,
+        "start": 7,
+        "velocity": 0.8
+      }
+    ],
+    "start": 0,
+    "type": "midi"
+  },
+  "track": "t3"
+}
+```
+
+Example, One bar is nothing to trade (after clips.addMidi):
+
+```ts
+await ms.clips.callAndAnswer({ track: "drums", clip: "c1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.callAndAnswer",
+  "params": {
+    "track": "drums",
+    "clip": "c1"
+  }
+}
+```
+
+```json
+// error 1004
+```
+
 ### clips.fromLooper
 
 Keep a Looper's loop as an audio clip. Writes what the built-in Looper in a track's slot holds to a WAV file in the project's audio folder and adds it as an audio clip: on toTrack, or on the looper's own track when that is an audio track, or else on a new audio track beside it. The clip starts at start, or at the bar line at or before the playhead, is as long as the loop and follows the tempo from the tempo it was looped at. The looper keeps its loop and goes on playing; stop or clear it yourself (its mode and clear parameters). Refused while the loop's first pass is still being recorded. One undo step. See docs/LOOPER.md.
@@ -16255,6 +16354,76 @@ await ms.markers.breakDown({ id: "m9", keep: "drums" });
   "params": {
     "id": "m9",
     "keep": "drums"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### markers.drumFeel
+
+Put a section's drums in half time or double time. A half-time chorus or a double-time last verse without rewriting the beat. On each drum track (trigger tracks and tracks with a Drum Machine) the clips are cut at the section's edges, and what they play inside it is changed: `half` spreads it over twice the time, so the first half of each clip fills the clip and the backbeat lands half as often; `double` plays it twice, each time in half the time. A clip written as a pattern keeps its text and gets a cycle twice or half as long; other clips are unlinked and become plain notes. The tempo, the other tracks and the drums outside the section stay as they are. One undo step. Refused when the marker starts no section or no drum clip plays in it.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `MarkerId` | yes | The marker the section starts at. (1 to 64 characters) |
+| `feel` | `"half" \| "double"` | no | `half` (the default) or `double`. (one of "half", "double") |
+
+Result: `{ /** How many drum clips were changed. */ clips: number; marker: Marker; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, The chorus in half time (after tracks.add, clips.addMidi, clips.addMidi, markers.add):
+
+```ts
+await ms.markers.drumFeel({ id: "m1", feel: "half" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.drumFeel",
+  "params": {
+    "id": "m1",
+    "feel": "half"
+  }
+}
+```
+
+```json
+{
+  "clips": 1,
+  "marker": {
+    "id": "m1",
+    "name": "Chorus",
+    "seconds": 2,
+    "colour": null,
+    "end": null
+  }
+}
+```
+
+Example, An unknown marker is not found:
+
+```ts
+await ms.markers.drumFeel({ id: "m9", feel: "half" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.drumFeel",
+  "params": {
+    "id": "m9",
+    "feel": "half"
   }
 }
 ```

@@ -1330,7 +1330,23 @@ private:
                     if (safe && safe->owner_.host_.session().breakDownSection(marker.id, keep, error) < 0)
                         safe->owner_.host_.log(juce::String(error));
                 });
-            menu.addSubMenu("Tracks in this section", playing, open && section && any);
+            // The tracks with nothing here get a part from the chords under the section.
+            if (!owner_.state_.clocks.empty()) {
+                const std::string clockId = owner_.state_.clocks.front().id;
+                playing.addSeparator();
+                playing.addItem("Write a part on every empty track", !owner_.state_.clocks.front().chords.empty(), false,
+                                [safe, marker, clockId, sectionFrom, sectionTo] {
+                                    if (!safe) return;
+                                    auto& session = safe->owner_.host_.session();
+                                    std::string error;
+                                    const auto written = session.partsFromChords(clockId, session.quarterAt(clockId, sectionFrom),
+                                                                                 session.quarterAt(clockId, sectionTo), error);
+                                    if (written.empty()) safe->owner_.host_.log("Parts from the chords: " + juce::String(error));
+                                    else safe->owner_.host_.log("Wrote a part on " + juce::String(static_cast<int>(written.size())) + (written.size() == 1 ? " track" : " tracks"));
+                                });
+            }
+            juce::ignoreUnused(any);
+            menu.addSubMenu("Tracks in this section", playing, open && section);
         }
         {
             // A fade over the section, written as volume automation on what reaches the mix outputs.
@@ -1452,6 +1468,15 @@ private:
                     if (notes < 0) safe->owner_.host_.log(juce::String(error));
                     else if (notes == 0) safe->owner_.host_.log("No notes play in this section");
                     else safe->owner_.host_.log(juce::String(notes) + (factor < 1.0 ? " notes play softer" : " notes play louder"));
+                    safe->owner_.repaint();
+                });
+            // The drums at half or twice their pace while the tempo and the other parts stay.
+            levels.addSeparator();
+            for (const bool half : {true, false})
+                levels.addItem(half ? "With the drums in half time" : "With the drums in double time", [safe, marker, half] {
+                    if (!safe) return;
+                    std::string error;
+                    if (safe->owner_.host_.session().sectionDrumFeel(marker.id, half, error) < 0) safe->owner_.host_.log(juce::String(error));
                     safe->owner_.repaint();
                 });
             menu.addSubMenu("Play this section", levels, open && section);
@@ -2624,6 +2649,14 @@ private:
             m.addItem(23, "Write its chords to the chord lane");
             m.addItem(24, "Set the key from its notes");
             m.addItem(36, "Put each pitch on a track of its own");
+            {
+                // The part split over this track and a copy of it, trading phrases (ids 1380..1382).
+                juce::PopupMenu trade;
+                trade.addItem(1380, "Trading bar for bar");
+                trade.addItem(1381, "Trading two bars each");
+                trade.addItem(1382, "Trading four bars each");
+                m.addSubMenu("Split into a call and an answer", trade);
+            }
             m.addItem(37, "Copy its rhythm");
             m.addItem(38, "Play in the copied rhythm",
                       !owner_.rhythmClip_.empty() && !(owner_.rhythmTrack_ == info_.id && owner_.rhythmClip_ == c.id));
@@ -2853,6 +2886,11 @@ private:
                 std::string error;
                 if (s.clipInRhythm(t, clip.id, safe->owner_.rhythmTrack_, safe->owner_.rhythmClip_, error) < 0)
                     safe->owner_.host_.log("Couldn't play it in that rhythm: " + juce::String(error));
+            }
+            if (r >= 1380 && r <= 1382) {
+                std::string error, answer;
+                if (s.callAndAnswer(t, clip.id, r == 1380 ? 1 : r == 1381 ? 2 : 4, answer, error).empty())
+                    safe->owner_.host_.log("Couldn't split it: " + juce::String(error));
             }
             if (r == 36) {
                 std::string error;

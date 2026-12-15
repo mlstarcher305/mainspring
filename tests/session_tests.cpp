@@ -4626,6 +4626,22 @@ TEST_CASE("parts from the chords fill every empty track of the clock") {
                     if (c.id == w.clip) CHECK(c.name == "Disco");
     }
     CHECK(s.partsFromChords("nothing", -1.0, -1.0, error).empty());
+    // Names pick the strum and the slow line: a guitar strums, and an organ beside the keys plays a line.
+    s.undo();
+    const std::string guitar = s.addTrack(TrackKind::Midi, "Guitar");
+    const std::string organ = s.addTrack(TrackKind::Midi, "Organ");
+    const auto band = s.partsFromChords(clock, -1.0, -1.0, error);
+    REQUIRE(band.size() == 5);
+    for (const auto& w : band) {
+        if (w.track == keys) CHECK(w.part == "chords");
+        if (w.track == guitar) CHECK(w.part == "strum");
+        if (w.track == organ) CHECK(w.part == "line");
+    }
+    s.undo();
+    // An organ on its own plays the chords.
+    s.removeTrack(keys);
+    for (const auto& w : s.partsFromChords(clock, -1.0, -1.0, error))
+        if (w.track == organ) CHECK(w.part == "chords");
 }
 
 TEST_CASE("a track is doubled an octave away with clips of its own") {
@@ -5678,4 +5694,148 @@ TEST_CASE("strummed chords: down, down up, up down up from the bar line") {
     const auto late = notesFromChords(song, 3.0, 4.0, ChordPart::Strum, 4.0);
     REQUIRE(!late.empty());
     CHECK(late.front().start == doctest::Approx(0.0));
+}
+
+TEST_CASE("a section's drums go to half time or double time") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string kit = s.addTrack("trigger", "Kit");
+    const std::string hats = s.addTrack("trigger", "Hats");
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    std::string clock, error;
+    for (const auto& t : s.state().tracks)
+        if (t.id == kit) clock = t.clock;
+    std::vector<ClipNote> beat;
+    for (int q = 0; q < 12; ++q) {
+        ClipNote n;
+        n.start = q;
+        n.length = 0.25;
+        n.pitch = q % 2 == 0 ? 36 : 38;
+        beat.push_back(n);
+    }
+    s.addMidiClip(kit, 0.0, 12.0, beat);
+    const std::string hatClip = s.addMidiClip(hats, 0.0, 12.0, {});
+    REQUIRE(s.setClipPattern(hats, hatClip, "hh*4", 4.0, error));
+    ClipNote held;
+    held.start = 0.0;
+    held.length = 12.0;
+    held.pitch = 60;
+    s.addMidiClip(keys, 0.0, 12.0, {held});
+    s.addMarker(s.secondsAt(clock, 0.0), "Intro");
+    const std::string verse = s.addMarker(s.secondsAt(clock, 4.0), "Verse");
+    s.addMarker(s.secondsAt(clock, 8.0), "Chorus");
+    // What a track plays in the verse, as "quarter:pitch" from the verse's start.
+    auto verseOf = [&](const std::string& track) {
+        std::string out;
+        for (const auto& t : s.state().tracks)
+            if (t.id == track)
+                for (const auto& c : t.clips)
+                    if (std::abs(c.start - 4.0) < 1e-6 && std::abs(c.length - 4.0) < 1e-6)
+                        for (const auto& n : c.notes)
+                            if (n.start >= c.offset - 1e-9 && n.start < c.offset + c.length - 1e-9)
+                                out += std::to_string(static_cast<int>(std::lround((n.start - c.offset) * 100))) + ":" + std::to_string(n.pitch) + " ";
+        return out;
+    };
+    auto clipsOn = [&](const std::string& track) {
+        for (const auto& t : s.state().tracks)
+            if (t.id == track) return t.clips.size();
+        return size_t{0};
+    };
+    const size_t steps = s.history().undo.size();
+    CHECK(s.sectionDrumFeel("nothing", true, error) == -1);
+    CHECK(s.history().undo.size() == steps);
+
+    // Half time: the first two beats of the verse fill it, the snare on its third beat.
+    CHECK(s.sectionDrumFeel(verse, true, error) == 2);
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(s.history().undo.back() == "Half-time drums");
+    CHECK(verseOf(kit) == "0:36 200:38 ");
+    CHECK(clipsOn(kit) == 3);
+    CHECK(clipsOn(keys) == 1);  // the other parts are not cut
+    // The pattern keeps its text: four hats now take two bars, so the verse hears two of them.
+    for (const auto& t : s.state().tracks)
+        if (t.id == hats)
+            for (const auto& c : t.clips)
+                if (std::abs(c.start - 4.0) < 1e-6) {
+                    CHECK(c.pattern == "hh*4");
+                    CHECK(c.loopLength == doctest::Approx(8.0));
+                }
+    s.undo();
+    CHECK(clipsOn(kit) == 1);
+
+    // Double time: the verse's beat twice, each time in half the verse.
+    CHECK(s.sectionDrumFeel(verse, false, error) == 2);
+    CHECK(s.history().undo.back() == "Double-time drums");
+    CHECK(verseOf(kit) == "0:36 50:38 100:36 150:38 200:36 250:38 300:36 350:38 ");
+    s.undo();
+
+    // No drums in the section: refused, with no undo step.
+    s.removeTrack(kit);
+    s.removeTrack(hats);
+    const size_t after = s.history().undo.size();
+    CHECK(s.sectionDrumFeel(verse, true, error) == -1);
+    CHECK(error.find("drum") != std::string::npos);
+    CHECK(s.history().undo.size() == after);
+}
+
+TEST_CASE("a clip is split into a call and an answer on two tracks") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string lead = s.addTrack(TrackKind::Midi, "Lead");
+    std::vector<ClipNote> line;
+    for (int q = 0; q < 16; ++q) {
+        ClipNote n;
+        n.start = q;
+        n.length = 0.5;
+        n.pitch = 60 + q;
+        line.push_back(n);
+    }
+    const std::string clip = s.addMidiClip(lead, 8.0, 16.0, line);
+    auto pitches = [&](const std::string& track) {
+        std::string out;
+        for (const auto& t : s.state().tracks)
+            if (t.id == track)
+                for (const auto& c : t.clips)
+                    for (const auto& n : c.notes) out += std::to_string(n.pitch - 60) + " ";
+        return out;
+    };
+    std::string error, answer;
+    const size_t steps = s.history().undo.size();
+    CHECK(s.callAndAnswer(lead, clip, 3, answer, error).empty());
+    CHECK(s.callAndAnswer(lead, "nothing", 1, answer, error).empty());
+    CHECK(s.history().undo.size() == steps);
+
+    // Bar for bar: the clip keeps bars one and three, the new track right below it plays two and four.
+    const std::string other = s.callAndAnswer(lead, clip, 1, answer, error);
+    REQUIRE(!other.empty());
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(pitches(lead) == "0 1 2 3 8 9 10 11 ");
+    CHECK(pitches(other) == "4 5 6 7 12 13 14 15 ");
+    REQUIRE(s.state().tracks.size() == 2);
+    CHECK(s.state().tracks[1].id == other);
+    CHECK(s.state().tracks[1].name == "Lead answer");
+    REQUIRE(s.state().tracks[1].clips.size() == 1);
+    CHECK(s.state().tracks[1].clips[0].id == answer);
+    CHECK(s.state().tracks[1].clips[0].start == doctest::Approx(8.0));
+    CHECK(s.state().tracks[1].clips[0].length == doctest::Approx(16.0));
+    s.undo();
+    CHECK(s.state().tracks.size() == 1);
+    CHECK(pitches(lead).size() > 30);
+
+    // Two bars each.
+    const std::string twos = s.callAndAnswer(lead, clip, 2, answer, error);
+    REQUIRE(!twos.empty());
+    CHECK(pitches(lead) == "0 1 2 3 4 5 6 7 ");
+    CHECK(pitches(twos) == "8 9 10 11 12 13 14 15 ");
+    s.undo();
+
+    // Four bars each leaves the answer nothing in a clip of four bars: refused, nothing made.
+    CHECK(s.callAndAnswer(lead, clip, 4, answer, error).empty());
+    CHECK(error.find("trade") != std::string::npos);
+    CHECK(s.state().tracks.size() == 1);
+    CHECK(s.history().undo.size() == steps);
 }

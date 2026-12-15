@@ -53,6 +53,19 @@ test('every empty track of the clock gets a part that suits its name', () =>
     const bossa = await ok(s, 'clips.partsFromChords', { clock, beat: 'bossa nova' });
     assert.equal(bossa.clips.find((c) => c.part === 'beat').clip.name, 'Bossa nova');
     await ok(s, 'project.undo', {});
+    // Names pick the newer parts too: a guitar strums, and strings beside a piano play a slow line.
+    const guitar = await ok(s, 'tracks.add', { kind: 'midi', name: 'Guitar' });
+    const piano = await ok(s, 'tracks.add', { kind: 'midi', name: 'Piano' });
+    const strings = await ok(s, 'tracks.add', { kind: 'midi', name: 'Strings' });
+    const band = Object.fromEntries((await ok(s, 'clips.partsFromChords', { clock })).clips.map((c) => [c.track, c.part]));
+    assert.equal(band[guitar.id], 'strum');
+    assert.equal(band[piano.id], 'chords');
+    assert.equal(band[pad.id], 'line', 'the pad gives the chords to the piano');
+    assert.equal(band[strings.id], undefined, 'one line is enough');
+    assert.equal(band[lead.id], 'melody');
+    assert.equal(band[extra.id], 'arpeggio');
+    await ok(s, 'project.undo', {});
+    for (const t of [guitar, piano, strings]) await ok(s, 'tracks.remove', { track: t.id });
     // A track that has a clip there keeps it; the others are filled.
     await ok(s, 'clips.addMidi', { track: pad.id, start: 4, length: 4 });
     const again = await ok(s, 'clips.partsFromChords', { clock, from: 0, to: 8 });

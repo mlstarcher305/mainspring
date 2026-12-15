@@ -339,6 +339,60 @@ std::vector<std::string> Session::clipToTracksByPitch(const std::string& trackId
     return made;
 }
 
+std::string Session::callAndAnswer(const std::string& trackId, const std::string& clipId, int bars, std::string& answerClip,
+                                   std::string& error) {
+    const TrackModel* m = findModel(trackId);
+    const Clip* clip = nullptr;
+    if (m)
+        for (const auto& c : m->clips)
+            if (c.id == clipId) clip = &c;
+    if (!clip || clip->type != Clip::Type::Midi) {
+        error = "No MIDI clip '" + clipId + "' on track '" + trackId + "'";
+        return {};
+    }
+    if (bars != 1 && bars != 2 && bars != 4) {
+        error = "bars is 1, 2 or 4";
+        return {};
+    }
+    const ClockModel* clock = findClockModel(m->clock);
+    const double phrase = bars * (clock && clock->map ? clock->map->meterAt(clip->start).quartersPerBar() : 4.0);
+    std::vector<ClipNote> heard, call, answer;
+    std::vector<ClipControl> controls;
+    heardContent(*clip, heard, controls);
+    for (const auto& n : heard)
+        (static_cast<long long>(std::floor((n.start + 1e-6) / phrase)) % 2 == 0 ? call : answer).push_back(n);
+    if (call.empty() || answer.empty()) {
+        error = "The clip plays in only one of every two phrases of " + std::to_string(bars) + (bars == 1 ? " bar" : " bars") +
+                ", so there is nothing to trade";
+        return {};
+    }
+    // Read before the copy: it replaces the models.
+    const double start = clip->start, length = clip->length;
+    const std::string name = m->name;
+    const bool linked = !clip->link.empty();
+    EditScope editScope(*this, "Call and answer");
+    const std::string made = duplicateTrack(trackId, false);
+    if (made.empty()) {
+        error = "The track could not be copied";
+        return {};
+    }
+    renameTrack(made, name + " answer");
+    answerClip = addMidiClip(made, start, length, answer);
+    if (linked) unlinkClips({ClipRef{trackId, clipId}});
+    TrackModel* mine = findModel(trackId);
+    if (mine)
+        for (auto& c : mine->clips)
+            if (c.id == clipId) {
+                c.notes = call;
+                c.controls = controls;
+                c.offset = 0.0;
+                c.loopLength = 0.0;
+                c.pattern.clear();
+                clipsChanged(*mine);
+            }
+    return made;
+}
+
 bool Session::keyFromClip(const std::string& trackId, const std::string& clipId, std::string& error) {
     const TrackModel* m = findModel(trackId);
     const Clip* clip = nullptr;

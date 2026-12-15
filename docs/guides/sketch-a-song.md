@@ -21,8 +21,9 @@ ordinary clip to open and change afterwards.
    key. See [Chords](../CHORDS.md) and [Keys](../KEYS.md).
 3. **Give every track a part.** Right-click a chord and choose
    **Write a part on every empty track**. The bass gets roots and fifths, the
-   other pitched tracks get chords, an arpeggio and a melody sketch, and the
-   drum track gets a backbeat. Press Space to hear it.
+   other pitched tracks get a part that suits their names (chords for a
+   piano, a strum for a guitar, a slow line for an organ beside it, an
+   arpeggio, a melody sketch), and the drum track gets a backbeat. Press Space to hear it.
 4. **Change what you do not like.** Right-click the drum clip and choose
    **Change the beat to** for another stock beat. Delete a part and write
    another from the chord's **Write to a clip** submenu (a walking bass,

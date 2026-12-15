@@ -925,6 +925,14 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         if (made.empty()) throw ApiError(errc::InvalidValue, error, json{{"track", t}, {"clip", c}});
         return json{{"tracks", made}};
     });
+    api_.on("clips.callAndAnswer", [this](const json& p, CallContext&) {
+        const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
+        clipById(t, c);
+        std::string error, answer;
+        const std::string made = session_.callAndAnswer(t, c, p.value("bars", 1), answer, error);
+        if (made.empty()) throw ApiError(errc::InvalidValue, error, json{{"track", t}, {"clip", c}});
+        return json{{"track", made}, {"clip", clipById(made, answer)}};
+    });
     api_.on("tracks.remove", [this](const json& p, CallContext&) {
         track(session_.state(), p["track"]);
         session_.removeTrack(p["track"].get<std::string>());

@@ -867,6 +867,94 @@ int Session::breakDownSection(const std::string& markerId, const std::string& ke
     return changed;
 }
 
+int Session::sectionDrumFeel(const std::string& markerId, bool halfTime, std::string& error) {
+    double a = 0.0, b = 0.0;
+    if (!sectionRange(markerId, a, b)) {
+        error = "No section starts at marker '" + markerId + "'";
+        return -1;
+    }
+    const auto drumClips = [&] {
+        std::vector<ClipRef> out;
+        for (const auto& t : tracks_) {
+            if (t.kind != "trigger" && !(t.kind == "midi" && !transposesWithSong(t.id))) continue;
+            for (const auto& r : clipsBetween({t.id}, a, b))
+                for (const auto& c : t.clips)
+                    if (c.id == r.clip && c.type == Clip::Type::Midi && (!c.notes.empty() || !c.pattern.empty())) out.push_back(r);
+        }
+        return out;
+    };
+    if (drumClips().empty()) {
+        error = "No drum clip plays in the section";
+        return -1;
+    }
+    const auto findClip = [](std::vector<Clip>& clips, const std::string& id) -> Clip* {
+        for (auto& x : clips)
+            if (x.id == id) return &x;
+        return nullptr;
+    };
+    const double factor = halfTime ? 2.0 : 0.5;
+    EditScope editScope(*this, halfTime ? "Half-time drums" : "Double-time drums");
+    splitClipsAt(drumClips(), {a, b});
+    int changed = 0;
+    for (const auto& r : drumClips()) {
+        TrackModel* m = findModel(r.track);
+        Clip* c = m ? findClip(m->clips, r.clip) : nullptr;
+        if (!c) continue;
+        // Only the pieces that lie in the section.
+        if (secondsAt(m->clock, c->start) < a - 1e-4 || secondsAt(m->clock, clipEndQuarter(*m, *c)) > b + 1e-4) continue;
+        if (!c->pattern.empty()) {
+            // The text stays; its cycle takes twice or half the time, from the same place in the music.
+            double cycle = c->patternCycle;
+            if (!(cycle > 0.0)) {
+                const ClockModel* clock = findClockModel(m->clock);
+                cycle = clock ? clock->meter.quartersPerBar() : 4.0;
+            }
+            if (cycle * factor < 0.25 || cycle * factor > 256.0) continue;
+            const std::string text = c->pattern;
+            const double offset = c->offset * factor;
+            std::string problem;
+            if (!setClipPattern(r.track, r.clip, text, cycle * factor, problem)) continue;
+            m = findModel(r.track);
+            c = m ? findClip(m->clips, r.clip) : nullptr;
+            if (c) {
+                c->offset = c->loopLength > 0.0 ? std::fmod(offset, c->loopLength) : offset;
+                clipsChanged(*m);
+            }
+            ++changed;
+            continue;
+        }
+        if (!c->link.empty()) {
+            unlinkClips({r});
+            m = findModel(r.track);
+            c = m ? findClip(m->clips, r.clip) : nullptr;
+            if (!c) continue;
+        }
+        std::vector<ClipNote> heard, notes;
+        std::vector<ClipControl> heardControls, controls;
+        heardContent(*c, heard, heardControls);
+        const double length = c->length;
+        for (const double from : halfTime ? std::vector<double>{0.0} : std::vector<double>{0.0, length / 2.0}) {
+            for (ClipNote n : heard) {
+                n.start = from + n.start * factor;
+                if (n.start >= length - 1e-9) continue;
+                n.length = std::min(n.length * factor, length - n.start);
+                notes.push_back(n);
+            }
+            for (ClipControl k : heardControls) {
+                k.quarter = from + k.quarter * factor;
+                if (k.quarter < length - 1e-9) controls.push_back(k);
+            }
+        }
+        c->notes = std::move(notes);
+        c->controls = std::move(controls);
+        c->offset = 0.0;
+        c->loopLength = 0.0;
+        clipsChanged(*m);
+        ++changed;
+    }
+    return changed;
+}
+
 bool Session::deleteSection(const std::string& markerId, std::string& error) {
     double from = 0.0, to = 0.0;
     if (!sectionRange(markerId, from, to)) {

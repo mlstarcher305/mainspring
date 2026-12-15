@@ -162,6 +162,23 @@ automation. It needs at least two pitches and makes at most 16 tracks. One undo 
 const { tracks } = await sb.clips.toTracksByPitch({ track: 'drums', clip: 'c1' });
 ```
 
+## A call and an answer
+
+Right-click a MIDI clip and choose **Split into a call and an answer**, then how the two trade: **bar for
+bar**, **two bars each** or **four bars each**. Signalbox makes a copy of the clip's track right below it
+(same sounds, settings and mix strip, named `Lead answer`), leaves the first, third and fifth phrase in the
+clip you clicked and puts the phrases between in a clip on the new track, in the same place. Phrases are
+counted from the clip's start.
+
+Give the new track another instrument, move it an octave (**Move this track's notes** on its header) or pan
+the two apart, and one line becomes a conversation. Both clips hold the notes as they were heard: a loop is
+unrolled, a linked clip is unlinked and a clip written as a pattern becomes plain notes. It is refused when
+one side would get no notes, such as four bars each on a four-bar clip. One undo step takes it back.
+
+```js
+const { track, clip } = await sb.clips.callAndAnswer({ track: 'lead', clip: 'c1', bars: 2 });
+```
+
 ## One clip in another's rhythm
 
 Right-click a MIDI clip and choose **Copy its rhythm**, then right-click another MIDI clip and choose

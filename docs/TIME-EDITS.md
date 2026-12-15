@@ -80,6 +80,9 @@ Right-click a marker:
   **Everything but the drums** and **Every track**, which brings every part back. The bass is the MIDI
   track with the lowest notes in the section. Over the API: `markers.breakDown {id, keep}` with `keep` one
   of `drums`, `rhythm`, `noDrums` or `all`; it is refused when nothing would be left playing.
+  At the bottom, **Write a part on every empty track** gives each track with nothing in the section a part
+  from the chords under it, picked by the track's name ([CHORDS.md](CHORDS.md), "A part on every empty
+  track"); over the API that is `clips.partsFromChords` with the section's `from` and `to` in quarters.
 - **Fade this section** > **Out** or **In** writes a fade over the section as volume automation on the
   groups (and any tracks) that go straight to the mix outputs: out falls from the level at the section's
   start to silence at its end, in rises from silence to the level at its end. The ramp is bent so it sounds
@@ -137,6 +140,13 @@ Right-click a marker:
   they are (**Fade this section** and gain lanes are for those). Over the API this is
   `markers.scaleVelocities` with the marker's `id` and a `factor` from 0.25 to 2; it returns how many
   `notes` changed.
+  Under those, **With the drums in half time** and **With the drums in double time** change the pace of
+  the drums alone: the tempo and the other parts stay. Half time spreads what each drum clip plays in the
+  section over twice the time, so the backbeat lands half as often (a heavy chorus, a breakdown); double
+  time plays it twice, each time in half the time (a last verse that pushes). Drum clips are cut at the
+  section's edges; a clip written as a pattern keeps its text and gets a cycle twice or half as long, and
+  other clips are unlinked and become plain notes. Over the API this is `markers.drumFeel` with the
+  marker's `id` and `feel` `half` or `double`; it returns how many `clips` changed.
 - **Make this section** has **Twice as long** and **Half as long**. Twice as long repeats everything in
   the section straight after it and leaves the marker where it is, so the verse simply goes round again.
   Half as long takes the second half out; the cut sits on the bar line nearest the middle (by the first
@@ -219,7 +229,8 @@ The song is 16 bars long (48 seconds).
 `project.review` is the companion that says what stands out: a track with notes and no instrument, a muted
 track that holds clips, tracks without clips, a clock whose parts play but which has no key or no chords, a
 part that spends a fifth or more of its notes outside the key, three or more pitched parts with none of
-them in the bass register (or with two or more crowding it), a long song without markers, a section where
+them in the bass register (or with two or more crowding it), a part whose notes are all hit equally hard
+(sixteen notes or more with one velocity), a long song without markers, a section where
 nothing plays, and sections that all have the same tracks. Each finding names the track, clock or marker
 and the `method` that usually deals with it, and `text` lists them (or says "Nothing stands out."). They
 are things to look at, and some are meant: a blues leaves its key on purpose. It changes nothing.
