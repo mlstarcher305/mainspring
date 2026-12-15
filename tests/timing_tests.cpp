@@ -939,3 +939,26 @@ TEST_CASE("chords by the bar: a chart from parts playing together") {
     CHECK(chordsByBar(notes, {}).empty());
     CHECK(chordsByBar({}, {0.0, 4.0}).empty());
 }
+
+TEST_CASE("pushed chords: each change an eighth early, and back on the beat") {
+    using namespace signalbox;
+    std::vector<ChordPoint> chords = {{0.0, 0, "maj", -1}, {4.0, 5, "maj", -1}, {8.0, 7, "maj", -1}, {10.0, 9, "min", -1}};
+    CHECK(pushChords(chords, -1.0, 1e18, 0.5) == 3);  // the chord at the very start has nowhere to go
+    CHECK(chords[0].quarter == doctest::Approx(0.0));
+    CHECK(chords[1].quarter == doctest::Approx(3.5));
+    CHECK(chords[2].quarter == doctest::Approx(7.5));
+    CHECK(chords[3].quarter == doctest::Approx(9.5));
+    CHECK(pushChords(chords, -1.0, 1e18, 0.5) == 0);  // already off the beat
+    CHECK(pushChords(chords, 7.5, 1e18, 0.0) == 1);   // from the third chord on: only the fourth goes back
+    CHECK(chords[2].quarter == doctest::Approx(7.5));
+    CHECK(chords[3].quarter == doctest::Approx(10.0));
+    CHECK(pushChords(chords, -1.0, 1e18, 0.0) == 2);
+    CHECK(chords[1].quarter == doctest::Approx(4.0));
+    CHECK(chords[2].quarter == doctest::Approx(8.0));
+    // A stretch, a sixteenth, and a chord that would land on the one before it.
+    std::vector<ChordPoint> close = {{0.0, 0, "maj", -1}, {3.5, 5, "maj", -1}, {4.0, 7, "maj", -1}, {8.0, 0, "maj", -1}};
+    CHECK(pushChords(close, 0.0, 8.0, 0.5) == 0);
+    CHECK(pushChords(close, 0.0, 9.0, 0.25) == 2);
+    CHECK(close[2].quarter == doctest::Approx(3.75));
+    CHECK(close[3].quarter == doctest::Approx(7.75));
+}

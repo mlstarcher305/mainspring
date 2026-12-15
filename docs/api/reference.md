@@ -1972,6 +1972,83 @@ await ms.clocks.paceChords({ clock: "a", factor: 2 });
 }
 ```
 
+### clocks.pushChords
+
+Bring a clock's chord changes in an eighth early, or put them back on the beat. Pushed chords, the way a band anticipates a change: every chord that starts on a whole quarter after `from` and before `to` comes in an eighth early (`by: "sixteenth"` for a sixteenth). The chord at `from` itself stays, and so does a chord already off the beat, so calling it twice changes nothing more. Parts written from the chords afterwards (`clips.fromChords`, `clips.partsFromChords`) and the tools that follow the chords take the pushed places. `by: "none"` goes the other way: chords in the stretch that are off the beat move to the next whole quarter. One undo step; nothing changes and no step is taken when no chord moves.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `clock` | `ClockId` | yes | The clock's id. (1 to 64 characters) |
+| `from` | `number` | no | Chords after this quarter move. Default: every chord but one at the very start. (≥ 0, ≤ 1000000) |
+| `to` | `number` | no | Chords before this quarter move. Default: to the end. (≥ 0, ≤ 1000000) |
+| `by` | `"eighth" \| "sixteenth" \| "none"` | no | How early. Default `eighth`. (one of "eighth", "sixteenth", "none") |
+
+Result: `ClockState`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clocks.changed`
+
+Example, Every change an eighth early (after clocks.setChords):
+
+```ts
+await ms.clocks.pushChords({ clock: "a" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.pushChords",
+  "params": {
+    "clock": "a"
+  }
+}
+```
+
+```json
+{
+  "id": "a",
+  "bpm": 120,
+  "meter": {
+    "numerator": 4,
+    "denominator": 4
+  },
+  "link": null,
+  "quarter": 0,
+  "bar": 1,
+  "beat": 1,
+  "chords": [
+    {
+      "at": 0,
+      "root": 0,
+      "type": "maj",
+      "name": "C"
+    },
+    {
+      "at": 3.5,
+      "root": 7,
+      "type": "maj",
+      "name": "G"
+    },
+    {
+      "at": 7.5,
+      "root": 9,
+      "type": "min",
+      "name": "Am"
+    },
+    {
+      "at": 11.5,
+      "root": 5,
+      "type": "maj",
+      "name": "F"
+    }
+  ]
+}
+```
+
 ### clocks.repeatChords
 
 Write a stretch of a clock's chords again and again after it. The chords sounding from `from` up to `to` are written again from `to` on, pass after pass, until `until` (all in quarters), over what was there. The chord sounding at `from` opens each pass, and the chord that sounded at `until` is put back there. Use it to fill a song with a progression written once. Refused when no chord sounds in the stretch. One undo step.
@@ -10023,11 +10100,11 @@ await ms.project.describe();
 
 ### project.review
 
-List what stands out in the project: silent parts, missing key or chords, notes outside the key. A second pair of ears for a script or an agent between edits. Each finding has a `kind`, a line of `text`, the ids it is about and the `method` that usually deals with it (null when there is none): `noInstrument` (a track has notes and nothing in its first slot), `mutedTrack` (a muted track holds clips), `emptyTracks` (tracks without clips beside tracks with them), `noKey` and `noChords` (a clock's pitched parts play and it has no key, or no chord, written), `outOfKey` (a pitched track spends a fifth or more of its notes' time outside the clock's key; `percent` says how much; not reported on clocks with key changes), `noSections` (eight bars or more and no marker), `emptySection` (nothing plays in a section that is not the last) and `sameThroughout` (three or more sections with the same two or more tracks playing in each). `text` is the findings as a list, or "Nothing stands out.". They are things to look at, not errors: a blues is out of its key on purpose. Read-only; it never changes anything. See `project.describe` for what the project holds.
+List what stands out in the project: silent parts, missing key or chords, notes outside the key. A second pair of ears for a script or an agent between edits. Each finding has a `kind`, a line of `text`, the ids it is about and the `method` that usually deals with it (null when there is none): `noInstrument` (a track has notes and nothing in its first slot), `mutedTrack` (a muted track holds clips), `emptyTracks` (tracks without clips beside tracks with them), `noKey` and `noChords` (a clock's pitched parts play and it has no key, or no chord, written), `outOfKey` (a pitched track spends a fifth or more of its notes' time outside the clock's key; `percent` says how much; not reported on clocks with key changes), `noBass` and `lowClash` (on a clock with three or more pitched parts, none of them plays mostly below C3, or two or more do; `tracks` names the ones that crowd the low end and `clips.foldNotes` moves one up), `noSections` (eight bars or more and no marker), `emptySection` (nothing plays in a section that is not the last) and `sameThroughout` (three or more sections with the same two or more tracks playing in each). `text` is the findings as a list, or "Nothing stands out.". They are things to look at, not errors: a blues is out of its key on purpose. Read-only; it never changes anything. See `project.describe` for what the project holds.
 
 No parameters.
 
-Result: `{ findings: Array<{ kind: "noInstrument" | "mutedTrack" | "emptyTracks" | "noKey" | "noChords" | "outOfKey" | "noSections" | "emptySection" | "sameThroughout"; text: string; /** The method that usually deals with it. */ method: string | null; track?: TrackId; tracks?: TrackId[]; clock?: ClockId; marker?: string | null; percent?: number; }>; text: string; }`
+Result: `{ findings: Array<{ kind: "noInstrument" | "mutedTrack" | "emptyTracks" | "noKey" | "noChords" | "outOfKey" | "noBass" | "lowClash" | "noSections" | "emptySection" | "sameThroughout"; text: string; /** The method that usually deals with it. */ method: string | null; track?: TrackId; tracks?: TrackId[]; clock?: ClockId; marker?: string | null; percent?: number; }>; text: string; }`
 
 OSC: not available.
 
@@ -16036,6 +16113,76 @@ await ms.markers.muteTrack({ id: "m9", track: "drums" });
   "params": {
     "id": "m9",
     "track": "drums"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### markers.breakDown
+
+Thin a section to its drums, its drums and bass, or everything but the drums, in one step. A breakdown, a drum intro or a verse without the kit, set up with one call instead of one `markers.muteTrack` a track. `keep` says which parts go on playing in the section: `drums` (trigger tracks and tracks with a Drum Machine), `rhythm` (the drums and the bass, which is the MIDI track with the lowest notes there, as `markers.sketchSong` tells it), `noDrums` (every part but the drums) or `all` (every track plays again). The other tracks' clips are cut at the section's edges and the pieces inside are muted; clips of the kept tracks that were muted there come back. Nothing is removed. One undo step; none when the section is already so. Refused when the marker starts no section, when `drums` or `rhythm` is asked and no drum track plays there, or when nothing would be left playing.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `MarkerId` | yes | The marker the section starts at. (1 to 64 characters) |
+| `keep` | `"drums" \| "rhythm" \| "noDrums" \| "all"` | yes | Which parts go on playing. (one of "drums", "rhythm", "noDrums", "all") |
+
+Result: `{ /** How many clips were muted or unmuted. */ clips: number; marker: Marker; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, The chorus without its drums (after tracks.add, clips.addMidi, clips.addMidi, markers.add):
+
+```ts
+await ms.markers.breakDown({ id: "m1", keep: "noDrums" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.breakDown",
+  "params": {
+    "id": "m1",
+    "keep": "noDrums"
+  }
+}
+```
+
+```json
+{
+  "clips": 1,
+  "marker": {
+    "id": "m1",
+    "name": "Chorus",
+    "seconds": 2,
+    "colour": null,
+    "end": null
+  }
+}
+```
+
+Example, An unknown marker is not found:
+
+```ts
+await ms.markers.breakDown({ id: "m9", keep: "drums" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.breakDown",
+  "params": {
+    "id": "m9",
+    "keep": "drums"
   }
 }
 ```

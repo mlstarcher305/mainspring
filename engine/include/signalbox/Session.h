@@ -1042,6 +1042,15 @@ public:
     // mix outputs.
     int fadeSection(const std::string& markerId, bool out, std::string& error);
     int muteSectionTrack(const std::string& markerId, const std::string& trackId, bool muted, std::string& error);
+    // A section thinned to some of its parts in one step, each of the others
+    // muted there as muteSectionTrack does and the kept ones brought back:
+    // `keep` is "drums" (the drum tracks alone), "rhythm" (drums and the
+    // bass: the pitched part with the lowest notes, as sketchSong tells it),
+    // "noDrums" (everything else) or "all" (every track plays again). One
+    // undo step; 0 and none when the section is already so. -1 with `error`
+    // when the marker starts no section, `keep` is unknown, or nothing would
+    // be left playing (no drum track there, or only drums).
+    int breakDownSection(const std::string& markerId, const std::string& keep, std::string& error);
     // Takes a section out with its marker (deleteTime over it). One undo step.
     bool deleteSection(const std::string& markerId, std::string& error);
     // Swaps a section with the one after it (`later`) or before it, with

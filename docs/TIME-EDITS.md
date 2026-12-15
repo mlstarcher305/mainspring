@@ -76,6 +76,10 @@ Right-click a marker:
   section's edges and the pieces inside are muted, so they stay in place, greyed, and ticking the track
   brings them back. Tracks with nothing in the section are greyed in the list. Over the API:
   `markers.muteTrack {id, track, muted?}`, which returns how many clips changed.
+  Under the list are the usual ways to thin a section in one step: **Only the drums**, **Drums and bass**,
+  **Everything but the drums** and **Every track**, which brings every part back. The bass is the MIDI
+  track with the lowest notes in the section. Over the API: `markers.breakDown {id, keep}` with `keep` one
+  of `drums`, `rhythm`, `noDrums` or `all`; it is refused when nothing would be left playing.
 - **Fade this section** > **Out** or **In** writes a fade over the section as volume automation on the
   groups (and any tracks) that go straight to the mix outputs: out falls from the level at the section's
   start to silence at its end, in rises from silence to the level at its end. The ramp is bent so it sounds
@@ -206,7 +210,8 @@ The song is 16 bars long (48 seconds).
 
 `project.review` is the companion that says what stands out: a track with notes and no instrument, a muted
 track that holds clips, tracks without clips, a clock whose parts play but which has no key or no chords, a
-part that spends a fifth or more of its notes outside the key, a long song without markers, a section where
+part that spends a fifth or more of its notes outside the key, three or more pitched parts with none of
+them in the bass register (or with two or more crowding it), a long song without markers, a section where
 nothing plays, and sections that all have the same tracks. Each finding names the track, clock or marker
 and the `method` that usually deals with it, and `text` lists them (or says "Nothing stands out."). They
 are things to look at, and some are meant: a blues leaves its key on purpose. It changes nothing.

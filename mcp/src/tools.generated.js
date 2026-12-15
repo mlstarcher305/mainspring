@@ -1011,6 +1011,52 @@ export const tools = [
     }
   },
   {
+    "name": "clocks_pushChords",
+    "method": "clocks.pushChords",
+    "description": "Bring a clock's chord changes in an eighth early, or put them back on the beat.\n\nPushed chords, the way a band anticipates a change: every chord that starts on a whole quarter after `from` and before `to` comes in an eighth early (`by: \"sixteenth\"` for a sixteenth). The chord at `from` itself stays, and so does a chord already off the beat, so calling it twice changes nothing more. Parts written from the chords afterwards (`clips.fromChords`, `clips.partsFromChords`) and the tools that follow the chords take the pushed places. `by: \"none\"` goes the other way: chords in the stretch that are off the beat move to the next whole quarter. One undo step; nothing changes and no step is taken when no chord moves.\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Every change an eighth early): {\"clock\":\"a\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "clock": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clock's id."
+        },
+        "from": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000,
+          "description": "Chords after this quarter move. Default: every chord but one at the very start."
+        },
+        "to": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000,
+          "description": "Chords before this quarter move. Default: to the end."
+        },
+        "by": {
+          "type": "string",
+          "enum": [
+            "eighth",
+            "sixteenth",
+            "none"
+          ],
+          "description": "How early. Default `eighth`."
+        }
+      },
+      "required": [
+        "clock"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "clocks_repeatChords",
     "method": "clocks.repeatChords",
     "description": "Write a stretch of a clock's chords again and again after it.\n\nThe chords sounding from `from` up to `to` are written again from `to` on, pass after pass, until `until` (all in quarters), over what was there. The chord sounding at `from` opens each pass, and the chord that sounded at `until` is put back there. Use it to fill a song with a progression written once. Refused when no chord sounds in the stretch. One undo step.\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Two bars of C and G fill eight): {\"clock\":\"a\",\"from\":0,\"to\":8,\"until\":16}",
@@ -5078,7 +5124,7 @@ export const tools = [
   {
     "name": "project_review",
     "method": "project.review",
-    "description": "List what stands out in the project: silent parts, missing key or chords, notes outside the key.\n\nA second pair of ears for a script or an agent between edits. Each finding has a `kind`, a line of `text`, the ids it is about and the `method` that usually deals with it (null when there is none): `noInstrument` (a track has notes and nothing in its first slot), `mutedTrack` (a muted track holds clips), `emptyTracks` (tracks without clips beside tracks with them), `noKey` and `noChords` (a clock's pitched parts play and it has no key, or no chord, written), `outOfKey` (a pitched track spends a fifth or more of its notes' time outside the clock's key; `percent` says how much; not reported on clocks with key changes), `noSections` (eight bars or more and no marker), `emptySection` (nothing plays in a section that is not the last) and `sameThroughout` (three or more sections with the same two or more tracks playing in each). `text` is the findings as a list, or \"Nothing stands out.\". They are things to look at, not errors: a blues is out of its key on purpose. Read-only; it never changes anything. See `project.describe` for what the project holds.",
+    "description": "List what stands out in the project: silent parts, missing key or chords, notes outside the key.\n\nA second pair of ears for a script or an agent between edits. Each finding has a `kind`, a line of `text`, the ids it is about and the `method` that usually deals with it (null when there is none): `noInstrument` (a track has notes and nothing in its first slot), `mutedTrack` (a muted track holds clips), `emptyTracks` (tracks without clips beside tracks with them), `noKey` and `noChords` (a clock's pitched parts play and it has no key, or no chord, written), `outOfKey` (a pitched track spends a fifth or more of its notes' time outside the clock's key; `percent` says how much; not reported on clocks with key changes), `noBass` and `lowClash` (on a clock with three or more pitched parts, none of them plays mostly below C3, or two or more do; `tracks` names the ones that crowd the low end and `clips.foldNotes` moves one up), `noSections` (eight bars or more and no marker), `emptySection` (nothing plays in a section that is not the last) and `sameThroughout` (three or more sections with the same two or more tracks playing in each). `text` is the findings as a list, or \"Nothing stands out.\". They are things to look at, not errors: a blues is out of its key on purpose. Read-only; it never changes anything. See `project.describe` for what the project holds.",
     "inputSchema": {
       "type": "object",
       "properties": {},
@@ -8354,6 +8400,42 @@ export const tools = [
       "required": [
         "id",
         "track"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "markers_breakDown",
+    "method": "markers.breakDown",
+    "description": "Thin a section to its drums, its drums and bass, or everything but the drums, in one step.\n\nA breakdown, a drum intro or a verse without the kit, set up with one call instead of one `markers.muteTrack` a track. `keep` says which parts go on playing in the section: `drums` (trigger tracks and tracks with a Drum Machine), `rhythm` (the drums and the bass, which is the MIDI track with the lowest notes there, as `markers.sketchSong` tells it), `noDrums` (every part but the drums) or `all` (every track plays again). The other tracks' clips are cut at the section's edges and the pieces inside are muted; clips of the kept tracks that were muted there come back. Nothing is removed. One undo step; none when the section is already so. Refused when the marker starts no section, when `drums` or `rhythm` is asked and no drum track plays there, or when nothing would be left playing.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (The chorus without its drums): {\"id\":\"m1\",\"keep\":\"noDrums\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The marker the section starts at."
+        },
+        "keep": {
+          "type": "string",
+          "enum": [
+            "drums",
+            "rhythm",
+            "noDrums",
+            "all"
+          ],
+          "description": "Which parts go on playing."
+        }
+      },
+      "required": [
+        "id",
+        "keep"
       ],
       "additionalProperties": false
     },

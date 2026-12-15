@@ -142,3 +142,17 @@ test('the chords are read from the parts playing together', () =>
     await ok(s, 'project.undo', {});
     assert.equal(((await ok(s, 'clocks.get', { clock: 'a' })).chords ?? []).length, 0);
   }));
+
+test('clocks.pushChords brings the changes in early and puts them back', () =>
+  withServer([], async (s) => {
+    const at = (c) => c.chords.map((x) => x.at);
+    await ok(s, 'clocks.writeChords', { clock: 'a', text: 'C | F | G | Am' });
+    const before = (await ok(s, 'project.history', {})).undo.length;
+    assert.deepEqual(at(await ok(s, 'clocks.pushChords', { clock: 'a' })), [0, 3.5, 7.5, 11.5]);
+    assert.deepEqual(at(await ok(s, 'clocks.pushChords', { clock: 'a' })), [0, 3.5, 7.5, 11.5]);
+    assert.equal((await ok(s, 'project.history', {})).undo.length, before + 1);
+    assert.deepEqual(at(await ok(s, 'clocks.pushChords', { clock: 'a', by: 'none', from: 4 })), [0, 3.5, 8, 12]);
+    assert.deepEqual(at(await ok(s, 'clocks.pushChords', { clock: 'a', by: 'sixteenth', from: 4, to: 10 })), [0, 3.5, 7.75, 12]);
+    assert.equal((await s.rpc('clocks.pushChords', { clock: 'a', by: 'bar' })).error?.code, -32602);
+    assert.equal((await s.rpc('clocks.pushChords', { clock: 'zz' })).error?.code, 1001);
+  }));

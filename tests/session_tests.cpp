@@ -5560,3 +5560,57 @@ TEST_CASE("a clip in a few facts: range, voices, grid, chords and key") {
     CHECK(d.low == -1);
     CHECK(!s.describeClip(keys, "nope", d, error));
 }
+
+TEST_CASE("a section broken down to its drums and built back up") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string kit = s.addTrack("trigger", "Kit");
+    const std::string low = s.addTrack(TrackKind::Midi, "Low");
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    std::string clock, error;
+    for (const auto& t : s.state().tracks)
+        if (t.id == kit) clock = t.clock;
+    auto note = [](int pitch) {
+        ClipNote n;
+        n.start = 0.0;
+        n.length = 1.0;
+        n.pitch = pitch;
+        return std::vector<ClipNote>{n};
+    };
+    s.addMidiClip(kit, 0.0, 12.0, note(36));
+    s.addMidiClip(low, 0.0, 12.0, note(36));
+    s.addMidiClip(keys, 0.0, 12.0, note(64));
+    s.addMarker(s.secondsAt(clock, 0.0), "Intro");
+    const std::string verse = s.addMarker(s.secondsAt(clock, 4.0), "Verse");
+    s.addMarker(s.secondsAt(clock, 8.0), "Chorus");
+    // Which tracks sound in the verse: a part that was never silenced there is still one long clip.
+    auto sounding = [&] {
+        std::string out;
+        for (const auto& t : s.state().tracks)
+            for (const auto& c : t.clips)
+                if (c.start < 4.0 + 1e-6 && c.start + c.length > 8.0 - 1e-6 && !c.muted) out += t.name + " ";
+        return out;
+    };
+    const size_t steps = s.history().undo.size();
+    CHECK(s.breakDownSection(verse, "some", error) == -1);
+    CHECK(s.breakDownSection("nothing", "drums", error) == -1);
+    CHECK(s.breakDownSection(verse, "all", error) == 0);  // everything plays already
+    CHECK(s.history().undo.size() == steps);
+    CHECK(s.breakDownSection(verse, "drums", error) == 2);
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(sounding() == "Kit ");
+    CHECK(s.breakDownSection(verse, "rhythm", error) == 1);
+    CHECK(sounding() == "Kit Low ");
+    CHECK(s.breakDownSection(verse, "noDrums", error) == 2);
+    CHECK(sounding() == "Low Keys ");
+    CHECK(s.breakDownSection(verse, "all", error) == 1);
+    CHECK(sounding() == "Kit Low Keys ");
+    s.undo();
+    CHECK(sounding() == "Low Keys ");
+    // Without a drum track there is nothing to break down to.
+    s.removeTrack(kit);
+    CHECK(s.breakDownSection(verse, "drums", error) == -1);
+    CHECK(error.find("drum") != std::string::npos);
+}

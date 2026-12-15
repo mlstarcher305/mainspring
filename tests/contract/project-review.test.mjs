@@ -76,3 +76,32 @@ test('notes outside the key, a song without sections, and sections that are all 
     r = await ok(s, 'project.review', {});
     assert.ok(!kinds(r).includes('sameThroughout'));
   }));
+
+test('the low end: no bass among three parts, then two parts crowding it', () =>
+  withServer([], async (s) => {
+    const part = async (name, pitch) => {
+      const t = await ok(s, 'tracks.add', { kind: 'midi', name, clock: 'a' });
+      const clip = await ok(s, 'clips.addMidi', { track: t.id, start: 0, length: 4, notes: [{ start: 0, length: 4, pitch }] });
+      return { track: t.id, clip: clip.id };
+    };
+    const pad = await part('Pad', 60);
+    await part('Keys', 64);
+    let r = await ok(s, 'project.review', {});
+    assert.ok(!kinds(r).includes('noBass'), 'two parts are not yet an arrangement');
+    const lead = await part('Lead', 72);
+    r = await ok(s, 'project.review', {});
+    const none = r.findings.find((f) => f.kind === 'noBass');
+    assert.equal(none.clock, 'a');
+    assert.equal(none.method, 'clips.fromChords');
+
+    await ok(s, 'clips.foldNotes', { track: pad.track, clip: pad.clip, low: 28, high: 43 });
+    r = await ok(s, 'project.review', {});
+    assert.ok(!kinds(r).includes('noBass') && !kinds(r).includes('lowClash'));
+
+    await ok(s, 'clips.foldNotes', { track: lead.track, clip: lead.clip, low: 28, high: 43 });
+    r = await ok(s, 'project.review', {});
+    const clash = r.findings.find((f) => f.kind === 'lowClash');
+    assert.deepEqual(clash.tracks, [pad.track, lead.track]);
+    assert.match(clash.text, /Pad and Lead both play mostly below C3/);
+    assert.equal(clash.method, 'clips.foldNotes');
+  }));

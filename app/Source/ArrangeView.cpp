@@ -639,6 +639,12 @@ private:
             pace.addSeparator();
             pace.addItem(852, "With the bass moving by step", stepBass(stepped, now.quarter, 1e18) > 0);
             pace.addItem(853, "With the roots in the bass", stepBass(rooted, now.quarter, 1e18, true) > 0);
+            // Ids 854, 855: each change an eighth early, or back on the beat.
+            auto pushed = chords;
+            auto straight = chords;
+            pace.addSeparator();
+            pace.addItem(854, "Pushed: each change an eighth early", pushChords(pushed, now.quarter, 1e18, 0.5) > 0);
+            pace.addItem(855, "With every change back on the beat", pushChords(straight, now.quarter, 1e18, 0.0) > 0);
             m.addSubMenu("The chords from here on", pace, !owner_.locked_);
         }
         // Ids 870, 871: the chords of the time selection (without one, every chord up to the end of the bar the
@@ -834,6 +840,7 @@ private:
             else if (r >= 880 && r <= 882) colourChords(chords, colourFrom, colourTo, r - 880, colourRoot, colourMask);
             else if (r == 850 || r == 851) scaleChordTimes(chords, chords[i].quarter, r == 850 ? 2.0 : 0.5);
             else if (r == 852 || r == 853) stepBass(chords, chords[i].quarter, 1e18, r == 853);
+            else if (r == 854 || r == 855) pushChords(chords, chords[i].quarter, 1e18, r == 854 ? 0.5 : 0.0);
             else if (r == 1) chords.erase(chords.begin() + index);
             else if (r == 2) chords[i].type = "none";
             else if (r >= 700 && r - 700 < static_cast<int>(inKey.size())) {
@@ -1310,6 +1317,18 @@ private:
                         safe->owner_.host_.log(juce::String(error));
                 });
             }
+            // The usual ways to thin a section, each in one step.
+            playing.addSeparator();
+            const std::pair<const char*, const char*> thin[] = {{"Only the drums", "drums"},
+                                                                {"Drums and bass", "rhythm"},
+                                                                {"Everything but the drums", "noDrums"},
+                                                                {"Every track", "all"}};
+            for (const auto& [label, keep] : thin)
+                playing.addItem(label, [safe, marker, keep = std::string(keep)] {
+                    std::string error;
+                    if (safe && safe->owner_.host_.session().breakDownSection(marker.id, keep, error) < 0)
+                        safe->owner_.host_.log(juce::String(error));
+                });
             menu.addSubMenu("Tracks in this section", playing, open && section && any);
         }
         {

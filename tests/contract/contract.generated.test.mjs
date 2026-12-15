@@ -197,6 +197,13 @@ describe("clocks.paceChords", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clocks.paceChords", { notAParam: 1 }, -32602)));
 });
 
+describe("clocks.pushChords", () => {
+  test("example: Every change an eighth early", () => withServer([{"method":"clocks.setChords","params":{"clock":"a","chords":[{"at":0,"root":0,"type":"maj"},{"at":4,"root":7,"type":"maj"},{"at":8,"root":9,"type":"min"},{"at":12,"root":5,"type":"maj"}]}}], (s) => expectResult(s, "clocks.pushChords", {"clock":"a"}, {"id":"a","bpm":120,"meter":{"numerator":4,"denominator":4},"link":null,"quarter":0,"bar":1,"beat":1,"chords":[{"at":0,"root":0,"type":"maj","name":"C"},{"at":3.5,"root":7,"type":"maj","name":"G"},{"at":7.5,"root":9,"type":"min","name":"Am"},{"at":11.5,"root":5,"type":"maj","name":"F"}]}, ["/chords"])));
+  test("emits clocks.changed", () => withServer([{"method":"clocks.setChords","params":{"clock":"a","chords":[{"at":0,"root":0,"type":"maj"},{"at":4,"root":7,"type":"maj"},{"at":8,"root":9,"type":"min"},{"at":12,"root":5,"type":"maj"}]}}], (s) => expectEvent(s, "clocks.pushChords", {"clock":"a"}, "clocks.changed")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clocks.pushChords", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clocks.pushChords", { notAParam: 1 }, -32602)));
+});
+
 describe("clocks.repeatChords", () => {
   test("example: Two bars of C and G fill eight", () => withServer([{"method":"clocks.setChords","params":{"clock":"a","chords":[{"at":0,"root":0,"type":"maj"},{"at":4,"root":7,"type":"maj"}]}}], (s) => expectResult(s, "clocks.repeatChords", {"clock":"a","from":0,"to":8,"until":16}, {"id":"a","bpm":120,"meter":{"numerator":4,"denominator":4},"link":null,"quarter":0,"bar":1,"beat":1,"chords":[{"at":0,"root":0,"type":"maj","name":"C"},{"at":4,"root":7,"type":"maj","name":"G"},{"at":8,"root":0,"type":"maj","name":"C"},{"at":12,"root":7,"type":"maj","name":"G"}]}, ["/chords"])));
   test("emits clocks.changed", () => withServer([{"method":"clocks.setChords","params":{"clock":"a","chords":[{"at":0,"root":0,"type":"maj"},{"at":4,"root":7,"type":"maj"}]}}], (s) => expectEvent(s, "clocks.repeatChords", {"clock":"a","from":0,"to":8,"until":16}, "clocks.changed")));
@@ -1597,6 +1604,14 @@ describe("markers.muteTrack", () => {
   test("example: An unknown marker is not found", () => withServer([], (s) => expectError(s, "markers.muteTrack", {"id":"m9","track":"drums"}, 1001)));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "markers.muteTrack", {}, -32602)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "markers.muteTrack", { notAParam: 1 }, -32602)));
+});
+
+describe("markers.breakDown", () => {
+  test("example: The chorus without its drums", () => withServer([{"method":"tracks.add","params":{"kind":"trigger","name":"Kit","clock":"a"}},{"method":"clips.addMidi","params":{"track":"t3","start":0,"length":8,"notes":[{"start":0,"length":0.25,"pitch":36}]}},{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":8,"notes":[{"start":0,"length":4,"pitch":60}]}},{"method":"markers.add","params":{"seconds":2,"name":"Chorus"}}], (s) => expectResult(s, "markers.breakDown", {"id":"m1","keep":"noDrums"}, {"clips":1,"marker":{"id":"m1","name":"Chorus","seconds":2,"colour":null,"end":null}}, ["/clips","/marker/name"])));
+  test("emits clips.changed", () => withServer([{"method":"tracks.add","params":{"kind":"trigger","name":"Kit","clock":"a"}},{"method":"clips.addMidi","params":{"track":"t3","start":0,"length":8,"notes":[{"start":0,"length":0.25,"pitch":36}]}},{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":8,"notes":[{"start":0,"length":4,"pitch":60}]}},{"method":"markers.add","params":{"seconds":2,"name":"Chorus"}}], (s) => expectEvent(s, "markers.breakDown", {"id":"m1","keep":"noDrums"}, "clips.changed")));
+  test("example: An unknown marker is not found", () => withServer([], (s) => expectError(s, "markers.breakDown", {"id":"m9","keep":"drums"}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "markers.breakDown", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "markers.breakDown", { notAParam: 1 }, -32602)));
 });
 
 describe("markers.removeSection", () => {

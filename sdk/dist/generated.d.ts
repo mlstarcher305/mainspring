@@ -1908,6 +1908,19 @@ export interface ClocksPaceChordsParams {
 }
 /** Result of clocks.paceChords. */
 export type ClocksPaceChordsResult = ClockState;
+/** Parameters of clocks.pushChords. */
+export interface ClocksPushChordsParams {
+    /** The clock's id. */
+    clock: ClockId;
+    /** Chords after this quarter move. Default: every chord but one at the very start. */
+    from?: number;
+    /** Chords before this quarter move. Default: to the end. */
+    to?: number;
+    /** How early. Default `eighth`. */
+    by?: "eighth" | "sixteenth" | "none";
+}
+/** Result of clocks.pushChords. */
+export type ClocksPushChordsResult = ClockState;
 /** Parameters of clocks.repeatChords. */
 export interface ClocksRepeatChordsParams {
     /** The clock's id. */
@@ -3209,7 +3222,7 @@ export type ProjectDescribeResult = {
 /** Result of project.review. */
 export type ProjectReviewResult = {
     findings: Array<{
-        kind: "noInstrument" | "mutedTrack" | "emptyTracks" | "noKey" | "noChords" | "outOfKey" | "noSections" | "emptySection" | "sameThroughout";
+        kind: "noInstrument" | "mutedTrack" | "emptyTracks" | "noKey" | "noChords" | "outOfKey" | "noBass" | "lowClash" | "noSections" | "emptySection" | "sameThroughout";
         text: string;
         /** The method that usually deals with it. */
         method: string | null;
@@ -4204,6 +4217,19 @@ export interface MarkersMuteTrackParams {
 }
 /** Result of markers.muteTrack. */
 export type MarkersMuteTrackResult = {
+    /** How many clips were muted or unmuted. */
+    clips: number;
+    marker: Marker;
+};
+/** Parameters of markers.breakDown. */
+export interface MarkersBreakDownParams {
+    /** The marker the section starts at. */
+    id: MarkerId;
+    /** Which parts go on playing. */
+    keep: "drums" | "rhythm" | "noDrums" | "all";
+}
+/** Result of markers.breakDown. */
+export type MarkersBreakDownResult = {
     /** How many clips were muted or unmuted. */
     clips: number;
     marker: Marker;
@@ -5527,6 +5553,10 @@ export interface Methods {
         params: ClocksPaceChordsParams;
         result: ClocksPaceChordsResult;
     };
+    "clocks.pushChords": {
+        params: ClocksPushChordsParams;
+        result: ClocksPushChordsResult;
+    };
     "clocks.repeatChords": {
         params: ClocksRepeatChordsParams;
         result: ClocksRepeatChordsResult;
@@ -6267,6 +6297,10 @@ export interface Methods {
         params: MarkersMuteTrackParams;
         result: MarkersMuteTrackResult;
     };
+    "markers.breakDown": {
+        params: MarkersBreakDownParams;
+        result: MarkersBreakDownResult;
+    };
     "markers.removeSection": {
         params: MarkersRemoveSectionParams;
         result: MarkersRemoveSectionResult;
@@ -6955,6 +6989,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         paceChords: (params: ClocksPaceChordsParams) => Promise<ClocksPaceChordsResult>;
+        /**
+         * Bring a clock's chord changes in an eighth early, or put them back on the beat.
+         * Pushed chords, the way a band anticipates a change: every chord that starts on a whole quarter after `from` and before `to` comes in an eighth early (`by: "sixteenth"` for a sixteenth). The chord at `from` itself stays, and so does a chord already off the beat, so calling it twice changes nothing more. Parts written from the chords afterwards (`clips.fromChords`, `clips.partsFromChords`) and the tools that follow the chords take the pushed places. `by: "none"` goes the other way: chords in the stretch that are off the beat move to the next whole quarter. One undo step; nothing changes and no step is taken when no chord moves.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        pushChords: (params: ClocksPushChordsParams) => Promise<ClocksPushChordsResult>;
         /**
          * Write a stretch of a clock's chords again and again after it.
          * The chords sounding from `from` up to `to` are written again from `to` on, pass after pass, until `until` (all in quarters), over what was there. The chord sounding at `from` opens each pass, and the chord that sounded at `until` is put back there. Use it to fill a song with a progression written once. Refused when no chord sounds in the stretch. One undo step.
@@ -7931,7 +7971,7 @@ export declare class GeneratedApi {
         describe: () => Promise<ProjectDescribeResult>;
         /**
          * List what stands out in the project: silent parts, missing key or chords, notes outside the key.
-         * A second pair of ears for a script or an agent between edits. Each finding has a `kind`, a line of `text`, the ids it is about and the `method` that usually deals with it (null when there is none): `noInstrument` (a track has notes and nothing in its first slot), `mutedTrack` (a muted track holds clips), `emptyTracks` (tracks without clips beside tracks with them), `noKey` and `noChords` (a clock's pitched parts play and it has no key, or no chord, written), `outOfKey` (a pitched track spends a fifth or more of its notes' time outside the clock's key; `percent` says how much; not reported on clocks with key changes), `noSections` (eight bars or more and no marker), `emptySection` (nothing plays in a section that is not the last) and `sameThroughout` (three or more sections with the same two or more tracks playing in each). `text` is the findings as a list, or "Nothing stands out.". They are things to look at, not errors: a blues is out of its key on purpose. Read-only; it never changes anything. See `project.describe` for what the project holds.
+         * A second pair of ears for a script or an agent between edits. Each finding has a `kind`, a line of `text`, the ids it is about and the `method` that usually deals with it (null when there is none): `noInstrument` (a track has notes and nothing in its first slot), `mutedTrack` (a muted track holds clips), `emptyTracks` (tracks without clips beside tracks with them), `noKey` and `noChords` (a clock's pitched parts play and it has no key, or no chord, written), `outOfKey` (a pitched track spends a fifth or more of its notes' time outside the clock's key; `percent` says how much; not reported on clocks with key changes), `noBass` and `lowClash` (on a clock with three or more pitched parts, none of them plays mostly below C3, or two or more do; `tracks` names the ones that crowd the low end and `clips.foldNotes` moves one up), `noSections` (eight bars or more and no marker), `emptySection` (nothing plays in a section that is not the last) and `sameThroughout` (three or more sections with the same two or more tracks playing in each). `text` is the findings as a list, or "Nothing stands out.". They are things to look at, not errors: a blues is out of its key on purpose. Read-only; it never changes anything. See `project.describe` for what the project holds.
          */
         review: () => Promise<ProjectReviewResult>;
         /**
@@ -8234,6 +8274,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         muteTrack: (params: MarkersMuteTrackParams) => Promise<MarkersMuteTrackResult>;
+        /**
+         * Thin a section to its drums, its drums and bass, or everything but the drums, in one step.
+         * A breakdown, a drum intro or a verse without the kit, set up with one call instead of one `markers.muteTrack` a track. `keep` says which parts go on playing in the section: `drums` (trigger tracks and tracks with a Drum Machine), `rhythm` (the drums and the bass, which is the MIDI track with the lowest notes there, as `markers.sketchSong` tells it), `noDrums` (every part but the drums) or `all` (every track plays again). The other tracks' clips are cut at the section's edges and the pieces inside are muted; clips of the kept tracks that were muted there come back. Nothing is removed. One undo step; none when the section is already so. Refused when the marker starts no section, when `drums` or `rhythm` is asked and no drum track plays there, or when nothing would be left playing.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        breakDown: (params: MarkersBreakDownParams) => Promise<MarkersBreakDownResult>;
         /**
          * Take a section out: the stretch from a marker to the next one, with the marker.
          * A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The stretch is taken out on every track and what came after moves earlier, as `project.deleteTime` does over that stretch (see it for what moves). The section's marker goes with it. One undo step. Refused when nothing comes after the marker.

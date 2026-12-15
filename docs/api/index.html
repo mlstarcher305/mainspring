@@ -69,6 +69,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clocks.stepBass">clocks.stepBass</a>
 <a href="#clocks.fitParts">clocks.fitParts</a>
 <a href="#clocks.paceChords">clocks.paceChords</a>
+<a href="#clocks.pushChords">clocks.pushChords</a>
 <a href="#clocks.repeatChords">clocks.repeatChords</a>
 <a href="#clocks.writeChords">clocks.writeChords</a>
 <a href="#clocks.chordsFromClip">clocks.chordsFromClip</a>
@@ -306,6 +307,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#markers.transposeSection">markers.transposeSection</a>
 <a href="#markers.fadeSection">markers.fadeSection</a>
 <a href="#markers.muteTrack">markers.muteTrack</a>
+<a href="#markers.breakDown">markers.breakDown</a>
 <a href="#markers.removeSection">markers.removeSection</a>
 <a href="#markers.moveSection">markers.moveSection</a>
 <a href="#markers.resizeSection">markers.resizeSection</a>
@@ -2020,6 +2022,66 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     },
     {
       &quot;at&quot;: 24,
+      &quot;root&quot;: 5,
+      &quot;type&quot;: &quot;maj&quot;,
+      &quot;name&quot;: &quot;F&quot;
+    }
+  ]
+}</pre></div></div>
+</section>
+<section class="m" id="clocks.pushChords"><h3>clocks.pushChords</h3><p class="sum">Bring a clock's chord changes in an eighth early, or put them back on the beat.</p>
+<p class="desc">Pushed chords, the way a band anticipates a change: every chord that starts on a whole quarter after `from` and before `to` comes in an eighth early (`by: &quot;sixteenth&quot;` for a sixteenth). The chord at `from` itself stays, and so does a chord already off the beat, so calling it twice changes nothing more. Parts written from the chords afterwards (`clips.fromChords`, `clips.partsFromChords`) and the tools that follow the chords take the pushed places. `by: &quot;none&quot;` goes the other way: chords in the stretch that are off the beat move to the next whole quarter. One undo step; nothing changes and no step is taken when no chord moves.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clocks.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>clock</code> <span class="req">required</span></td><td><code>ClockId</code></td><td>The clock's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>from</code></td><td><code>number</code></td><td>Chords after this quarter move. Default: every chord but one at the very start. <span style="color:var(--muted)">(≥ 0, ≤ 1000000)</span></td></tr>
+<tr><td><code>to</code></td><td><code>number</code></td><td>Chords before this quarter move. Default: to the end. <span style="color:var(--muted)">(≥ 0, ≤ 1000000)</span></td></tr>
+<tr><td><code>by</code></td><td><code>&quot;eighth&quot; | &quot;sixteenth&quot; | &quot;none&quot;</code></td><td>How early. Default `eighth`. <span style="color:var(--muted)">(one of &quot;eighth&quot;, &quot;sixteenth&quot;, &quot;none&quot;)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-ClockState">ClockState</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Every change an eighth early <span style="font-weight:400">(after clocks.setChords)</span></div>
+<pre>await ms.clocks.pushChords({ clock: &quot;a&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clocks.pushChords&quot;,
+  &quot;params&quot;: {
+    &quot;clock&quot;: &quot;a&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;a&quot;,
+  &quot;bpm&quot;: 120,
+  &quot;meter&quot;: {
+    &quot;numerator&quot;: 4,
+    &quot;denominator&quot;: 4
+  },
+  &quot;link&quot;: null,
+  &quot;quarter&quot;: 0,
+  &quot;bar&quot;: 1,
+  &quot;beat&quot;: 1,
+  &quot;chords&quot;: [
+    {
+      &quot;at&quot;: 0,
+      &quot;root&quot;: 0,
+      &quot;type&quot;: &quot;maj&quot;,
+      &quot;name&quot;: &quot;C&quot;
+    },
+    {
+      &quot;at&quot;: 3.5,
+      &quot;root&quot;: 7,
+      &quot;type&quot;: &quot;maj&quot;,
+      &quot;name&quot;: &quot;G&quot;
+    },
+    {
+      &quot;at&quot;: 7.5,
+      &quot;root&quot;: 9,
+      &quot;type&quot;: &quot;min&quot;,
+      &quot;name&quot;: &quot;Am&quot;
+    },
+    {
+      &quot;at&quot;: 11.5,
       &quot;root&quot;: 5,
       &quot;type&quot;: &quot;maj&quot;,
       &quot;name&quot;: &quot;F&quot;
@@ -12073,9 +12135,9 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div></div>
 </section>
 <section class="m" id="project.review"><h3>project.review</h3><p class="sum">List what stands out in the project: silent parts, missing key or chords, notes outside the key.</p>
-<p class="desc">A second pair of ears for a script or an agent between edits. Each finding has a `kind`, a line of `text`, the ids it is about and the `method` that usually deals with it (null when there is none): `noInstrument` (a track has notes and nothing in its first slot), `mutedTrack` (a muted track holds clips), `emptyTracks` (tracks without clips beside tracks with them), `noKey` and `noChords` (a clock's pitched parts play and it has no key, or no chord, written), `outOfKey` (a pitched track spends a fifth or more of its notes' time outside the clock's key; `percent` says how much; not reported on clocks with key changes), `noSections` (eight bars or more and no marker), `emptySection` (nothing plays in a section that is not the last) and `sameThroughout` (three or more sections with the same two or more tracks playing in each). `text` is the findings as a list, or &quot;Nothing stands out.&quot;. They are things to look at, not errors: a blues is out of its key on purpose. Read-only; it never changes anything. See `project.describe` for what the project holds.</p>
+<p class="desc">A second pair of ears for a script or an agent between edits. Each finding has a `kind`, a line of `text`, the ids it is about and the `method` that usually deals with it (null when there is none): `noInstrument` (a track has notes and nothing in its first slot), `mutedTrack` (a muted track holds clips), `emptyTracks` (tracks without clips beside tracks with them), `noKey` and `noChords` (a clock's pitched parts play and it has no key, or no chord, written), `outOfKey` (a pitched track spends a fifth or more of its notes' time outside the clock's key; `percent` says how much; not reported on clocks with key changes), `noBass` and `lowClash` (on a clock with three or more pitched parts, none of them plays mostly below C3, or two or more do; `tracks` names the ones that crowd the low end and `clips.foldNotes` moves one up), `noSections` (eight bars or more and no marker), `emptySection` (nothing plays in a section that is not the last) and `sameThroughout` (three or more sections with the same two or more tracks playing in each). `text` is the findings as a list, or &quot;Nothing stands out.&quot;. They are things to look at, not errors: a blues is out of its key on purpose. Read-only; it never changes anything. See `project.describe` for what the project holds.</p>
 <div class="tags"><span class="tag">WebSocket only</span></div>
-<div>Result: <code>{ findings: Array&lt;{ kind: &quot;noInstrument&quot; | &quot;mutedTrack&quot; | &quot;emptyTracks&quot; | &quot;noKey&quot; | &quot;noChords&quot; | &quot;outOfKey&quot; | &quot;noSections&quot; | &quot;emptySection&quot; | &quot;sameThroughout&quot;; text: string; /** The method that usually deals with it. */ method: string | null; track?: TrackId; tracks?: TrackId[]; clock?: ClockId; marker?: string | null; percent?: number; }&gt;; text: string; }</code></div>
+<div>Result: <code>{ findings: Array&lt;{ kind: &quot;noInstrument&quot; | &quot;mutedTrack&quot; | &quot;emptyTracks&quot; | &quot;noKey&quot; | &quot;noChords&quot; | &quot;outOfKey&quot; | &quot;noBass&quot; | &quot;lowClash&quot; | &quot;noSections&quot; | &quot;emptySection&quot; | &quot;sameThroughout&quot;; text: string; /** The method that usually deals with it. */ method: string | null; track?: TrackId; tracks?: TrackId[]; clock?: ClockId; marker?: string | null; percent?: number; }&gt;; text: string; }</code></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Notes on a clock without key or chords <span style="font-weight:400">(after clips.addMidi)</span></div>
 <pre>await ms.project.review();</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -14124,6 +14186,49 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;params&quot;: {
     &quot;id&quot;: &quot;m9&quot;,
     &quot;track&quot;: &quot;drums&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="markers.breakDown"><h3>markers.breakDown</h3><p class="sum">Thin a section to its drums, its drums and bass, or everything but the drums, in one step.</p>
+<p class="desc">A breakdown, a drum intro or a verse without the kit, set up with one call instead of one `markers.muteTrack` a track. `keep` says which parts go on playing in the section: `drums` (trigger tracks and tracks with a Drum Machine), `rhythm` (the drums and the bass, which is the MIDI track with the lowest notes there, as `markers.sketchSong` tells it), `noDrums` (every part but the drums) or `all` (every track plays again). The other tracks' clips are cut at the section's edges and the pieces inside are muted; clips of the kept tracks that were muted there come back. Nothing is removed. One undo step; none when the section is already so. Refused when the marker starts no section, when `drums` or `rhythm` is asked and no drum track plays there, or when nothing would be left playing.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>id</code> <span class="req">required</span></td><td><code>MarkerId</code></td><td>The marker the section starts at. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>keep</code> <span class="req">required</span></td><td><code>&quot;drums&quot; | &quot;rhythm&quot; | &quot;noDrums&quot; | &quot;all&quot;</code></td><td>Which parts go on playing. <span style="color:var(--muted)">(one of &quot;drums&quot;, &quot;rhythm&quot;, &quot;noDrums&quot;, &quot;all&quot;)</span></td></tr>
+</table>
+<div>Result: <code>{ /** How many clips were muted or unmuted. */ clips: number; marker: Marker; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">The chorus without its drums <span style="font-weight:400">(after tracks.add, clips.addMidi, clips.addMidi, markers.add)</span></div>
+<pre>await ms.markers.breakDown({ id: &quot;m1&quot;, keep: &quot;noDrums&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.breakDown&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;m1&quot;,
+    &quot;keep&quot;: &quot;noDrums&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;clips&quot;: 1,
+  &quot;marker&quot;: {
+    &quot;id&quot;: &quot;m1&quot;,
+    &quot;name&quot;: &quot;Chorus&quot;,
+    &quot;seconds&quot;: 2,
+    &quot;colour&quot;: null,
+    &quot;end&quot;: null
+  }
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown marker is not found</div>
+<pre>await ms.markers.breakDown({ id: &quot;m9&quot;, keep: &quot;drums&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.breakDown&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;m9&quot;,
+    &quot;keep&quot;: &quot;drums&quot;
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
 </section>

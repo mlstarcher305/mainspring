@@ -801,6 +801,72 @@ int Session::muteSectionTrack(const std::string& markerId, const std::string& tr
     return changed;
 }
 
+int Session::breakDownSection(const std::string& markerId, const std::string& keep, std::string& error) {
+    double a = 0.0, b = 0.0;
+    if (!sectionRange(markerId, a, b)) {
+        error = "No section starts at marker '" + markerId + "'";
+        return -1;
+    }
+    if (keep != "drums" && keep != "rhythm" && keep != "noDrums" && keep != "all") {
+        error = "keep is drums, rhythm, noDrums or all";
+        return -1;
+    }
+    // The parts in the section, told apart as sketchSong does.
+    std::vector<std::string> playing, drums;
+    std::string bass;
+    double bassPitch = 48.0;
+    for (const auto& t : tracks_) {
+        const auto refs = clipsBetween({t.id}, a, b);
+        if (refs.empty()) continue;
+        playing.push_back(t.id);
+        if (t.kind == "trigger" || (t.kind == "midi" && !transposesWithSong(t.id))) {
+            drums.push_back(t.id);
+            continue;
+        }
+        if (t.kind != "midi") continue;
+        double sum = 0.0;
+        int count = 0;
+        for (const auto& r : refs)
+            for (const auto& c : t.clips)
+                if (c.id == r.clip)
+                    for (const auto& n : c.notes) sum += n.pitch, ++count;
+        if (count > 0 && sum / count < bassPitch) bassPitch = sum / count, bass = t.id;
+    }
+    const auto isDrums = [&](const std::string& id) { return std::find(drums.begin(), drums.end(), id) != drums.end(); };
+    const auto kept = [&](const std::string& id) {
+        if (keep == "all") return true;
+        if (keep == "noDrums") return !isDrums(id);
+        return isDrums(id) || (keep == "rhythm" && id == bass);
+    };
+    if (keep != "all" && keep != "noDrums" && drums.empty()) {
+        error = "No drum track plays in the section";
+        return -1;
+    }
+    if (std::none_of(playing.begin(), playing.end(), kept)) {
+        error = "Nothing would be left playing in the section";
+        return -1;
+    }
+    // What would change, before anything is cut: nothing means no undo step.
+    std::vector<std::pair<std::string, bool>> todo;
+    for (const auto& id : playing) {
+        const bool mute = !kept(id);
+        const TrackModel* m = findModel(id);
+        bool wrong = false;
+        for (const auto& r : clipsBetween({id}, a, b))
+            for (const auto& c : m->clips)
+                if (c.id == r.clip && c.muted != mute) wrong = true;
+        if (wrong) todo.emplace_back(id, mute);
+    }
+    if (todo.empty()) return 0;
+    EditScope editScope(*this, "Break down section");
+    int changed = 0;
+    for (const auto& [id, mute] : todo) {
+        const int n = muteSectionTrack(markerId, id, mute, error);
+        if (n > 0) changed += n;
+    }
+    return changed;
+}
+
 bool Session::deleteSection(const std::string& markerId, std::string& error) {
     double from = 0.0, to = 0.0;
     if (!sectionRange(markerId, from, to)) {

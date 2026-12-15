@@ -215,22 +215,43 @@ void SessionApi::bindMarkers() {
             // What the pitched parts on this clock play: seconds by note name, and by track.
             double total = 0.0;
             std::vector<std::pair<const TrackInfo*, std::array<double, 12>>> parts;
+            std::vector<std::pair<const TrackInfo*, double>> registers;  // each part's mean pitch
             for (const auto& t : state.tracks) {
                 if (t.clock != c.id || !session_.transposesWithSong(t.id)) continue;
                 std::array<double, 12> held{};
                 double sum = 0.0;
+                double pitches = 0.0;
+                int count = 0;
                 for (const auto& clip : t.clips) {
                     if (clip.type != Clip::Type::Midi || clip.muted) continue;
                     for (const auto& n : clip.notes) {
                         if (n.start < clip.offset - 1e-6 || n.start >= clip.offset + clip.length - 1e-6) continue;
                         held[static_cast<size_t>(((n.pitch % 12) + 12) % 12)] += n.length;
                         sum += n.length;
+                        pitches += n.pitch;
+                        ++count;
                     }
                 }
                 if (sum > 0.0) parts.emplace_back(&t, held);
+                if (sum > 0.0) registers.emplace_back(&t, pitches / count);
                 total += sum;
             }
             if (parts.empty()) continue;
+            // The low end, once there are parts enough to call it an arrangement: none below C3, or several.
+            if (registers.size() >= 3) {
+                std::vector<std::string> lowNames;
+                json lowIds = json::array();
+                for (const auto& [t, mean] : registers)
+                    if (mean < 48.0) {
+                        lowNames.push_back(t->name);
+                        lowIds.push_back(t->id);
+                    }
+                if (lowNames.empty())
+                    add("noBass", "No part on clock " + c.id + " plays below C3, so the song has no bass.", json{{"clock", c.id}}, "clips.fromChords");
+                else if (lowNames.size() >= 2)
+                    add("lowClash", list(lowNames) + (lowNames.size() == 2 ? " both" : " all") + " play mostly below C3, where parts crowd each other.",
+                        json{{"tracks", lowIds}, {"clock", c.id}}, "clips.foldNotes");
+            }
             const auto key = c.keyAt(0.0);
             const ScaleDef* scale = findScale(key.second);
             if (!scale)
@@ -330,6 +351,14 @@ void SessionApi::bindMarkers() {
         track(session_.state(), p["track"]);
         std::string error;
         const int clips = session_.muteSectionTrack(id, p["track"].get<std::string>(), p.value("muted", true), error);
+        if (clips < 0) throw ApiError(errc::InvalidValue, error);
+        return json{{"clips", clips}, {"marker", markerJson(find(id))}};
+    });
+    api_.on("markers.breakDown", [this, find](const json& p, CallContext&) {
+        const std::string id = p["id"].get<std::string>();
+        find(id);
+        std::string error;
+        const int clips = session_.breakDownSection(id, p["keep"].get<std::string>(), error);
         if (clips < 0) throw ApiError(errc::InvalidValue, error);
         return json{{"clips", clips}, {"marker", markerJson(find(id))}};
     });
