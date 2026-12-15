@@ -246,7 +246,7 @@ private:
     void finishSong() override;
     void instrumentsByName() override;
     void effectsByName() override;
-    void songFromChart(const juce::String& chart) override;
+    void songFromChart(const juce::String& chart, const juce::String& style) override;
     bool exportWatch_ = false;
     bool listenWatch_ = false;
     std::unique_ptr<ExportPanel> exportPanel_;

@@ -2779,6 +2779,8 @@ export interface ClipsPartsFromChordsParams {
   to?: number;
   /** The stock beat for the drum track, by name in any case: Four on the floor, Backbeat, Half-time, Boom bap, Shuffle, Breakbeat, Trap, Bossa nova, One drop, Disco, Dembow, Motown, Two-step, Twelve-eight or Ride swing. Default: Backbeat. An unknown name is refused and the error lists the names. */
   beat?: string;
+  /** A feel for the whole band: it picks the beat (unless `beat` names one), what the chord player does and how the bass moves. `rock` (the default) is a backbeat, held chords and a bass on roots and fifths; `ballad` a half-time beat, held chords and held roots (`bass`); `disco` the disco beat, chords on the offbeats (`offbeat`) and a bass in octaves (`bassOctaves`); `reggae` a one drop, offbeat chords and held roots; `bossa` a bossa nova beat, a chord on every beat (`stabs`) and roots and fifths; `swing` the ride swing beat, a chord on every beat and a walking bass (`bassWalk`). The other parts (arpeggio, melody, strum, line) are the same in every style. */
+  style?: "rock" | "ballad" | "disco" | "reggae" | "bossa" | "swing";
 }
 
 /** Result of clips.partsFromChords. */
@@ -2787,7 +2789,7 @@ export type ClipsPartsFromChordsResult = {
   /** What was written, one entry per track. */
   clips: Array<{
     track: TrackId;
-    part: "chords" | "arpeggio" | "melody" | "strum" | "line" | "bassFifths" | "beat";
+    part: "chords" | "arpeggio" | "melody" | "strum" | "line" | "bassFifths" | "beat" | "offbeat" | "stabs" | "bass" | "bassOctaves" | "bassWalk";
     clip: Clip;
   }>;
 };
@@ -3824,6 +3826,8 @@ export interface ProjectFromChartParams {
   listen?: boolean;
   /** Bring the players too: when fewer than three tracks on the clock hold MIDI clips, tracks named Drums, Bass, Piano, Strings and Lead are added (those no track is named for already) and given instruments by name (`tracks.instrumentsByName`) and, where a name asks for one, a first effect chain (`tracks.effectsByName`; `effects` lists them), all inside the same undo step. With three or more such tracks nothing is added. Default false. */
   band?: boolean;
+  /** The feel of the sketch: the beat, what the chord player does and how the bass moves (`clips.partsFromChords` takes the same). `rock` (the default) is a backbeat, held chords and a bass on roots and fifths; `ballad` a half-time beat, held chords and held roots (`bass`); `disco` the disco beat, chords on the offbeats (`offbeat`) and a bass in octaves (`bassOctaves`); `reggae` a one drop, offbeat chords and held roots; `bossa` a bossa nova beat, a chord on every beat (`stabs`) and roots and fifths; `swing` the ride swing beat, a chord on every beat and a walking bass (`bassWalk`). With `swing` the pitched tracks also get swung eighths (`project.swing`, a third of the way), since the ride already plays them that way. */
+  style?: "rock" | "ballad" | "disco" | "reggae" | "bossa" | "swing";
 }
 
 /** Result of project.fromChart. */
@@ -3834,7 +3838,7 @@ export type ProjectFromChartResult = {
   /** The part each track got. */
   parts: Array<{
     track: TrackId;
-    part: "chords" | "arpeggio" | "melody" | "strum" | "line" | "bassFifths" | "beat";
+    part: "chords" | "arpeggio" | "melody" | "strum" | "line" | "bassFifths" | "beat" | "offbeat" | "stabs" | "bass" | "bassOctaves" | "bassWalk";
   }>;
   /** The quarter of the clock where the chart ends. */
   end: number;
@@ -5098,6 +5102,8 @@ export interface MarkersAddBridgeParams {
   before?: MarkerId;
   /** How long the bridge is. Default 8. */
   bars?: 4 | 8 | 16;
+  /** The feel the bridge's parts are played in, as on `clips.partsFromChords`. Left out, the bridge is played the way the song's drums already play: a song sketched as a swing tune (`project.fromChart` with `style: swing`) has a drum clip named Ride swing, so its bridge gets the ride, a chord on every beat and a walking bass too. A song whose drum clips carry no stock beat's name gets `rock`. */
+  style?: "rock" | "ballad" | "disco" | "reggae" | "bossa" | "swing";
 }
 
 /** Result of markers.addBridge. */
@@ -5109,7 +5115,7 @@ export type MarkersAddBridgeResult = {
   /** What was written, one entry per track. */
   clips: Array<{
     track: TrackId;
-    part: "chords" | "arpeggio" | "melody" | "strum" | "line" | "bassFifths" | "beat";
+    part: "chords" | "arpeggio" | "melody" | "strum" | "line" | "bassFifths" | "beat" | "offbeat" | "stabs" | "bass" | "bassOctaves" | "bassWalk";
     clip: Clip;
   }>;
 };
@@ -8760,7 +8766,7 @@ export class GeneratedApi {
     addIntro: (params?: MarkersAddIntroParams): Promise<MarkersAddIntroResult> => this.caller.call("markers.addIntro", params ?? {}),
     /**
      * Add a bridge before the last chorus: new bars, chords of the key and a part on every track.
-     * A song of verses and choruses wants to go somewhere else once before the end. This opens an empty section of `bars` bars named Bridge before the marker `before` (left out: the last marker whose name starts with Chorus, Refrain or Hook), as `markers.insertSection` does, so everything from there on moves later. It then writes four chords of the key over it on the first clock, each for a quarter of the bridge, that leave home and end on the chord that leads back: `vi | IV | ii | V` in a major key, `VI | VII | iv | V` in a minor one (`chords` returns them as written, to read or to change with `clocks.writeChords`). Last, every track gets a part from those chords, as `clips.partsFromChords` does; `clips` lists them and is empty when no track could take one. One undo step. `markers.arrangeByName` afterwards lets the drums and the lead sit out of it, and `markers.dynamicsByName` brings it down. The app has this on the timeline's menu as Add a bridge before the last chorus. Refused when no section is named for a chorus and no `before` is given, when the first clock has no key at the marker, or when the key's scale has no such chords.
+     * A song of verses and choruses wants to go somewhere else once before the end. This opens an empty section of `bars` bars named Bridge before the marker `before` (left out: the last marker whose name starts with Chorus, Refrain or Hook), as `markers.insertSection` does, so everything from there on moves later. It then writes four chords of the key over it on the first clock, each for a quarter of the bridge, that leave home and end on the chord that leads back: `vi | IV | ii | V` in a major key, `VI | VII | iv | V` in a minor one (`chords` returns them as written, to read or to change with `clocks.writeChords`). Last, every track gets a part from those chords, as `clips.partsFromChords` does, in the song's own style or the `style` asked for; `clips` lists them and is empty when no track could take one. One undo step. `markers.arrangeByName` afterwards lets the drums and the lead sit out of it, and `markers.dynamicsByName` brings it down. The app has this on the timeline's menu as Add a bridge before the last chorus. Refused when no section is named for a chorus and no `before` is given, when the first clock has no key at the marker, or when the key's scale has no such chords.
      * Errors: NotFound, InvalidValue, ShowLocked.
      */
     addBridge: (params?: MarkersAddBridgeParams): Promise<MarkersAddBridgeResult> => this.caller.call("markers.addBridge", params ?? {}),

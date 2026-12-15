@@ -5301,13 +5301,20 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
     {
         bool blank = !state_.tracks.empty();
         for (const auto& t : state_.tracks) blank = blank && t.clips.empty();
-        if (blank)
-            m.addItem("Sketch a song from the chord chart on the clipboard", open && juce::SystemClipboard::getTextFromClipboard().containsNonWhitespaceChars(),
-                      false, [safe] {
-                          if (!safe) return;
-                          safe->host_.songFromChart(juce::SystemClipboard::getTextFromClipboard());
-                          safe->repaint();
-                      });
+        if (blank) {
+            // The same chart in six feels: the beat, what the chord player does and how the bass moves.
+            juce::PopupMenu styles;
+            const std::pair<const char*, const char*> kStyles[] = {{"As a rock song", "rock"},   {"As a ballad", "ballad"}, {"As a disco track", "disco"},
+                                                                   {"As a reggae tune", "reggae"}, {"As a bossa nova", "bossa"}, {"As a swing tune", "swing"}};
+            for (const auto& [label, id] : kStyles)
+                styles.addItem(label, [safe, style = juce::String(id)] {
+                    if (!safe) return;
+                    safe->host_.songFromChart(juce::SystemClipboard::getTextFromClipboard(), style);
+                    safe->repaint();
+                });
+            m.addSubMenu("Sketch a song from the chord chart on the clipboard", styles,
+                         open && juce::SystemClipboard::getTextFromClipboard().containsNonWhitespaceChars());
+        }
     }
     // Everything the review would still ask for that has one plain answer: fills, crashes, levels, an ending, a first mix.
     if (!host_.session().markers().empty())

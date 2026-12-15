@@ -6120,8 +6120,9 @@ Write a part from a clock's chords on every empty track that follows it. A chord
 | `from` | `number` | no | Where the clips start, in quarters of the clock. Default: the first chord. (≥ 0, ≤ 1000000) |
 | `to` | `number` | no | Where they end. Default: the end of the bar the last chord starts in. (≥ 0, ≤ 1000000) |
 | `beat` | `string` | no | The stock beat for the drum track, by name in any case: Four on the floor, Backbeat, Half-time, Boom bap, Shuffle, Breakbeat, Trap, Bossa nova, One drop, Disco, Dembow, Motown, Two-step, Twelve-eight or Ride swing. Default: Backbeat. An unknown name is refused and the error lists the names. (1 to 40 characters) |
+| `style` | `"rock" \| "ballad" \| "disco" \| "reggae" \| "bossa" \| "swing"` | no | A feel for the whole band: it picks the beat (unless `beat` names one), what the chord player does and how the bass moves. `rock` (the default) is a backbeat, held chords and a bass on roots and fifths; `ballad` a half-time beat, held chords and held roots (`bass`); `disco` the disco beat, chords on the offbeats (`offbeat`) and a bass in octaves (`bassOctaves`); `reggae` a one drop, offbeat chords and held roots; `bossa` a bossa nova beat, a chord on every beat (`stabs`) and roots and fifths; `swing` the ride swing beat, a chord on every beat and a walking bass (`bassWalk`). The other parts (arpeggio, melody, strum, line) are the same in every style. (one of "rock", "ballad", "disco", "reggae", "bossa", "swing") |
 
-Result: `{ clock: ClockId; /** What was written, one entry per track. */ clips: Array<{ track: TrackId; part: "chords" | "arpeggio" | "melody" | "strum" | "line" | "bassFifths" | "beat"; clip: Clip; }>; }`
+Result: `{ clock: ClockId; /** What was written, one entry per track. */ clips: Array<{ track: TrackId; part: "chords" | "arpeggio" | "melody" | "strum" | "line" | "bassFifths" | "beat" | "offbeat" | "stabs" | "bass" | "bassOctaves" | "bassWalk"; clip: Clip; }>; }`
 
 Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
@@ -6192,6 +6193,136 @@ await ms.clips.partsFromChords({ clock: "a" });
 
 ```json
 // error 1004
+```
+
+Example, The same chords as a disco track (after clocks.writeChords):
+
+```ts
+await ms.clips.partsFromChords({ clock: "a", style: "disco" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.partsFromChords",
+  "params": {
+    "clock": "a",
+    "style": "disco"
+  }
+}
+```
+
+```json
+{
+  "clips": [
+    {
+      "clip": {
+        "id": "c1",
+        "lane": 0,
+        "length": 8,
+        "loop": 4,
+        "muted": false,
+        "name": "Disco",
+        "notes": [
+          {
+            "length": 1,
+            "pitch": 36,
+            "start": 0,
+            "velocity": 0.8
+          },
+          {
+            "length": 0.5,
+            "pitch": 42,
+            "start": 0,
+            "velocity": 0.8
+          },
+          {
+            "length": 0.5,
+            "pitch": 46,
+            "start": 0.5,
+            "velocity": 0.8
+          },
+          {
+            "length": 1,
+            "pitch": 36,
+            "start": 1,
+            "velocity": 0.8
+          },
+          {
+            "length": 1,
+            "pitch": 38,
+            "start": 1,
+            "velocity": 0.8
+          },
+          {
+            "length": 0.5,
+            "pitch": 42,
+            "start": 1,
+            "velocity": 0.8
+          },
+          {
+            "length": 0.5,
+            "pitch": 46,
+            "start": 1.5,
+            "velocity": 0.8
+          },
+          {
+            "length": 1,
+            "pitch": 36,
+            "start": 2,
+            "velocity": 0.8
+          },
+          {
+            "length": 0.5,
+            "pitch": 42,
+            "start": 2,
+            "velocity": 0.8
+          },
+          {
+            "length": 0.5,
+            "pitch": 46,
+            "start": 2.5,
+            "velocity": 0.8
+          },
+          {
+            "length": 1,
+            "pitch": 36,
+            "start": 3,
+            "velocity": 0.8
+          },
+          {
+            "length": 1,
+            "pitch": 38,
+            "start": 3,
+            "velocity": 0.8
+          },
+          {
+            "length": 0.5,
+            "pitch": 42,
+            "start": 3,
+            "velocity": 0.8
+          },
+          {
+            "length": 0.5,
+            "pitch": 46,
+            "start": 3.5,
+            "velocity": 0.8
+          }
+        ],
+        "pattern": {
+          "cycle": 4,
+          "text": "bd*4, ~ sn ~ sn, [hh oh]*4"
+        },
+        "start": 0,
+        "type": "midi"
+      },
+      "part": "beat",
+      "track": "drums"
+    }
+  ],
+  "clock": "a"
+}
 ```
 
 ### clips.addEnding
@@ -11238,8 +11369,9 @@ Sketch a whole song from a chord chart, on the tracks that are there. One call f
 | `clock` | `ClockId` | no | The clock whose chords to write. Default: the first clock. (1 to 64 characters) |
 | `listen` | `boolean` | no | Set the levels by ear instead of by name: `tracks.levelByListening` starts when the other steps are in. Default false. |
 | `band` | `boolean` | no | Bring the players too: when fewer than three tracks on the clock hold MIDI clips, tracks named Drums, Bass, Piano, Strings and Lead are added (those no track is named for already) and given instruments by name (`tracks.instrumentsByName`) and, where a name asks for one, a first effect chain (`tracks.effectsByName`; `effects` lists them), all inside the same undo step. With three or more such tracks nothing is added. Default false. |
+| `style` | `"rock" \| "ballad" \| "disco" \| "reggae" \| "bossa" \| "swing"` | no | The feel of the sketch: the beat, what the chord player does and how the bass moves (`clips.partsFromChords` takes the same). `rock` (the default) is a backbeat, held chords and a bass on roots and fifths; `ballad` a half-time beat, held chords and held roots (`bass`); `disco` the disco beat, chords on the offbeats (`offbeat`) and a bass in octaves (`bassOctaves`); `reggae` a one drop, offbeat chords and held roots; `bossa` a bossa nova beat, a chord on every beat (`stabs`) and roots and fifths; `swing` the ride swing beat, a chord on every beat and a walking bass (`bassWalk`). With `swing` the pitched tracks also get swung eighths (`project.swing`, a third of the way), since the ride already plays them that way. (one of "rock", "ballad", "disco", "reggae", "bossa", "swing") |
 
-Result: `{ clock: ClockId; /** The markers made for the named sections, in order. Empty when the chart names none. */ markers: Marker[]; /** The part each track got. */ parts: Array<{ track: TrackId; part: "chords" | "arpeggio" | "melody" | "strum" | "line" | "bassFifths" | "beat"; }>; /** The quarter of the clock where the chart ends. */ end: number; /** What was done, in order. */ steps: Array<{ step: "sounds" | "effects" | "setApart" | "fills" | "crashes" | "ending" | "dynamics" | "pans" | "levels"; /** The method that does this step on its own. */ method: string; /** How much it changed, as that method counts. */ count: number; }>; findings: Array<{ kind: "noInstrument" | "mutedTrack" | "emptyTracks" | "noKey" | "noChords" | "outOfKey" | "noBass" | "lowClash" | "noTune" | "flatDynamics" | "noSections" | "emptySection" | "sameThroughout" | "noFills" | "abruptEnd" | "abruptStart" | "sameVerses" | "evenSections" | "evenFaders" | "allCentre" | "sameSound"; text: string; /** The method that usually deals with it. */ method: string | null; track?: TrackId; tracks?: TrackId[]; clock?: ClockId; marker?: string | null; percent?: number; }>; text: string; /** A listen for the levels was started (`listen`): ask `tracks.listening` until it has finished. */ listening: boolean; /** The tracks `band` added, in order. Empty without it. */ added?: TrackId[]; /** The added tracks that also got a first effect chain by their names (`tracks.effectsByName`): the rack preset and its slot. Empty without `band`, and in a build without Faust. */ effects?: { id: TrackId; preset: string; slot: number; }[]; }`
+Result: `{ clock: ClockId; /** The markers made for the named sections, in order. Empty when the chart names none. */ markers: Marker[]; /** The part each track got. */ parts: Array<{ track: TrackId; part: "chords" | "arpeggio" | "melody" | "strum" | "line" | "bassFifths" | "beat" | "offbeat" | "stabs" | "bass" | "bassOctaves" | "bassWalk"; }>; /** The quarter of the clock where the chart ends. */ end: number; /** What was done, in order. */ steps: Array<{ step: "sounds" | "effects" | "setApart" | "fills" | "crashes" | "ending" | "dynamics" | "pans" | "levels"; /** The method that does this step on its own. */ method: string; /** How much it changed, as that method counts. */ count: number; }>; findings: Array<{ kind: "noInstrument" | "mutedTrack" | "emptyTracks" | "noKey" | "noChords" | "outOfKey" | "noBass" | "lowClash" | "noTune" | "flatDynamics" | "noSections" | "emptySection" | "sameThroughout" | "noFills" | "abruptEnd" | "abruptStart" | "sameVerses" | "evenSections" | "evenFaders" | "allCentre" | "sameSound"; text: string; /** The method that usually deals with it. */ method: string | null; track?: TrackId; tracks?: TrackId[]; clock?: ClockId; marker?: string | null; percent?: number; }>; text: string; /** A listen for the levels was started (`listen`): ask `tracks.listening` until it has finished. */ listening: boolean; /** The tracks `band` added, in order. Empty without it. */ added?: TrackId[]; /** The added tracks that also got a first effect chain by their names (`tracks.effectsByName`): the rack preset and its slot. Empty without `band`, and in a build without Faust. */ effects?: { id: TrackId; preset: string; slot: number; }[]; }`
 
 Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
@@ -17751,14 +17883,15 @@ await ms.markers.addIntro();
 
 ### markers.addBridge
 
-Add a bridge before the last chorus: new bars, chords of the key and a part on every track. A song of verses and choruses wants to go somewhere else once before the end. This opens an empty section of `bars` bars named Bridge before the marker `before` (left out: the last marker whose name starts with Chorus, Refrain or Hook), as `markers.insertSection` does, so everything from there on moves later. It then writes four chords of the key over it on the first clock, each for a quarter of the bridge, that leave home and end on the chord that leads back: `vi | IV | ii | V` in a major key, `VI | VII | iv | V` in a minor one (`chords` returns them as written, to read or to change with `clocks.writeChords`). Last, every track gets a part from those chords, as `clips.partsFromChords` does; `clips` lists them and is empty when no track could take one. One undo step. `markers.arrangeByName` afterwards lets the drums and the lead sit out of it, and `markers.dynamicsByName` brings it down. The app has this on the timeline's menu as Add a bridge before the last chorus. Refused when no section is named for a chorus and no `before` is given, when the first clock has no key at the marker, or when the key's scale has no such chords.
+Add a bridge before the last chorus: new bars, chords of the key and a part on every track. A song of verses and choruses wants to go somewhere else once before the end. This opens an empty section of `bars` bars named Bridge before the marker `before` (left out: the last marker whose name starts with Chorus, Refrain or Hook), as `markers.insertSection` does, so everything from there on moves later. It then writes four chords of the key over it on the first clock, each for a quarter of the bridge, that leave home and end on the chord that leads back: `vi | IV | ii | V` in a major key, `VI | VII | iv | V` in a minor one (`chords` returns them as written, to read or to change with `clocks.writeChords`). Last, every track gets a part from those chords, as `clips.partsFromChords` does, in the song's own style or the `style` asked for; `clips` lists them and is empty when no track could take one. One undo step. `markers.arrangeByName` afterwards lets the drums and the lead sit out of it, and `markers.dynamicsByName` brings it down. The app has this on the timeline's menu as Add a bridge before the last chorus. Refused when no section is named for a chorus and no `before` is given, when the first clock has no key at the marker, or when the key's scale has no such chords.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `before` | `MarkerId` | no | The marker the bridge leads into. Left out: the last marker named Chorus, Refrain or Hook. (1 to 64 characters) |
 | `bars` | `4 \| 8 \| 16` | no | How long the bridge is. Default 8. (one of 4, 8, 16) |
+| `style` | `"rock" \| "ballad" \| "disco" \| "reggae" \| "bossa" \| "swing"` | no | The feel the bridge's parts are played in, as on `clips.partsFromChords`. Left out, the bridge is played the way the song's drums already play: a song sketched as a swing tune (`project.fromChart` with `style: swing`) has a drum clip named Ride swing, so its bridge gets the ride, a chord on every beat and a walking bass too. A song whose drum clips carry no stock beat's name gets `rock`. (one of "rock", "ballad", "disco", "reggae", "bossa", "swing") |
 
-Result: `{ /** The bridge's marker. */ marker: Marker; /** The chords written, bar by bar, by their places in the key. */ chords: string; /** What was written, one entry per track. */ clips: Array<{ track: TrackId; part: "chords" | "arpeggio" | "melody" | "strum" | "line" | "bassFifths" | "beat"; clip: Clip; }>; }`
+Result: `{ /** The bridge's marker. */ marker: Marker; /** The chords written, bar by bar, by their places in the key. */ chords: string; /** What was written, one entry per track. */ clips: Array<{ track: TrackId; part: "chords" | "arpeggio" | "melody" | "strum" | "line" | "bassFifths" | "beat" | "offbeat" | "stabs" | "bass" | "bassOctaves" | "bassWalk"; clip: Clip; }>; }`
 
 Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 

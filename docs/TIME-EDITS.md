@@ -271,8 +271,11 @@ Right-click a marker:
   chord that leads back (vi, IV, ii and V in a major key; VI, VII, iv and V in a minor one), and every track
   gets a part from those chords, as **Write a part on every empty track** would. It needs a key (the key
   button) and is one undo step. Afterwards **Let parts sit out by section name** takes the drums and the
-  lead out of it. Over the API: `markers.addBridge {before?, bars?}` with 4, 8 or 16 bars, which returns the
-  bridge's marker, the chords as written and the clips.
+  lead out of it. The bridge is played the way the song already is: a song sketched as a swing tune keeps
+  the ride, a chord on every beat and the walking bass through it, told by the name of its drum clips
+  (Ride swing, Disco, One drop and so on). Over the API: `markers.addBridge {before?, bars?, style?}` with
+  4, 8 or 16 bars, which returns the bridge's marker, the chords as written and the clips; `style` asks for
+  another feel than the song's own.
 
 The last marker's section ends where the last clip ends. Each is one step to undo, and they move exactly
 what the time edits above move.
@@ -380,7 +383,7 @@ instead of by the tracks' names ([Mixing](MIXING.md#by-ear)): the other steps ar
 ends, as an undo step of their own. The app's two menu items work this way, so the faders settle a
 moment after the song appears.
 
-`project.fromChart {text, clock?}` goes all the way from a chord chart to a song in one undo step, on a
+`project.fromChart {text, clock?, band?, style?, listen?}` goes all the way from a chord chart to a song in one undo step, on a
 project whose tracks are still empty (a template just opened): the chart and its section markers
 (`clocks.writeChart`), a part on every track (`clips.partsFromChords`), parts sitting out by section name
 (`markers.arrangeByName`) and the finishing touches (`project.finish`). It returns the `markers`, the
@@ -397,6 +400,13 @@ MIDI, tracks named Drums, Bass, Piano, Strings and Lead are added (those no trac
 and given instruments by their names (`tracks.instrumentsByName`) and, where a name asks for one, a
 first effect chain (`tracks.effectsByName`, listed in `effects`), inside the same undo step; `added`
 lists them. A project that has its players, such as a template, is left as it is.
+
+`style` picks the feel of the sketch: `rock` (the default), `ballad`, `disco`, `reggae`, `bossa` or `swing`.
+Each is a beat, a part for the chord player and a way for the bass to move (the table is in
+[CHORDS.md](CHORDS.md#a-part-on-every-empty-track)); `swing` also gives the pitched tracks swung eighths, a
+third of the way, as the ride cymbal plays them. In the app the menu item is a submenu with the six: **As a
+rock song**, **As a ballad**, **As a disco track**, **As a reggae tune**, **As a bossa nova**, **As a swing
+tune**.
 
 ```sh
 signalbox call project.review '{}'

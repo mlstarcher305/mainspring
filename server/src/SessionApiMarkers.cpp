@@ -588,6 +588,7 @@ void SessionApi::bindMarkers() {
         const bool band = p.value("band", false) && players < 3;
         if (!canPlay && !band) throw ApiError(errc::InvalidValue, "No track on clock " + clockId + " holds MIDI clips: add tracks, or start from a template", json{{"clock", clockId}});
         const std::string text = p["text"].get<std::string>();
+        const std::string style = p.value("style", std::string("rock"));
         std::string error;
         std::vector<std::string> ids;
         double end = 0.0;
@@ -634,7 +635,13 @@ void SessionApi::bindMarkers() {
             // A chart that names no key gets the one its chords point to, so the tune has a scale to walk.
             for (const auto& c : session_.state().clocks)
                 if (c.id == clockId && c.keyScale.empty()) session_.keyFromChords(clockId, ignored);
-            for (const auto& w : session_.partsFromChords(clockId, -1.0, -1.0, ignored)) parts.push_back({{"track", w.track}, {"part", w.part}});
+            std::vector<std::string> swung;
+            for (const auto& w : session_.partsFromChords(clockId, -1.0, -1.0, ignored, {}, style)) {
+                parts.push_back({{"track", w.track}, {"part", w.part}});
+                if (w.part != "beat") swung.push_back(w.track);
+            }
+            // A swing tune: the pitched parts play their eighths as the ride does (the beat is written swung).
+            if (style == "swing" && !swung.empty()) session_.swingSong(1.0 / 3.0, 0.5, swung, ignored);
             std::vector<Session::SectionSitOut> rows;
             session_.arrangeBySectionNames(rows, ignored);
             done = finish(p.value("listen", false), ctx);
@@ -725,7 +732,7 @@ void SessionApi::bindMarkers() {
         if (!before.empty()) find(before);
         std::vector<Session::ChordPartClip> written;
         std::string chords, error;
-        const std::string made = session_.addBridge(before, p.value("bars", 8), written, chords, error);
+        const std::string made = session_.addBridge(before, p.value("bars", 8), written, chords, error, p.value("style", std::string()));
         if (made.empty()) throw ApiError(errc::InvalidValue, error);
         json clips = json::array();
         for (const auto& w : written) clips.push_back({{"track", w.track}, {"part", w.part}, {"clip", clipById(w.track, w.clip)}});

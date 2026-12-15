@@ -137,7 +137,7 @@ often plays), **In sixteenths** and **Over two octaves**. From the API these are
 
 ### A part on every empty track
 
-`clips.partsFromChords {clock?, from?, to?, beat?}` does the round in one call and one undo step, and so does
+`clips.partsFromChords {clock?, from?, to?, beat?, style?}` does the round in one call and one undo step, and so does
 **Write a part on every empty track** on a chord's menu. Every track that follows the clock, holds MIDI
 clips and has no clip in the stretch gets a part:
 
@@ -157,6 +157,23 @@ alone, so a second call fills only what is still empty. It returns `{clock, clip
 ```js
 await sb.clocks.writeChords({ clock: 'A', text: 'Am F | C G' });
 const { clips } = await sb.clips.partsFromChords({ clock: 'A' });   // one clip per empty track
+```
+
+`style` gives the whole band a feel in one word. It picks the beat (unless `beat` names another), what the
+chord player does and how the bass moves; the arpeggio, the melody, the strum and the line are the same in
+every style:
+
+| Style | Beat | Chord player | Bass |
+| --- | --- | --- | --- |
+| `rock` (the default) | Backbeat | held `chords` | `bassFifths`: roots and fifths |
+| `ballad` | Half-time | held `chords` | `bass`: held roots |
+| `disco` | Disco | `offbeat`: chords on the offbeats | `bassOctaves` |
+| `reggae` | One drop | `offbeat` | `bass` |
+| `bossa` | Bossa nova | `stabs`: a chord on every beat | `bassFifths` |
+| `swing` | Ride swing | `stabs` | `bassWalk`: a walking bass |
+
+```js
+await sb.clips.partsFromChords({ clock: 'A', style: 'reggae' });   // one drop, offbeat chords, held roots
 ```
 
 For agents: a template with instruments on its tracks, `clocks.writeChords` and this call give a sketch to

@@ -75,6 +75,33 @@ test('every empty track of the clock gets a part that suits its name', () =>
     assert.equal((await s.rpc('clips.partsFromChords', { clock: 'nothing' })).error?.code, 1001);
   }));
 
+test('a style changes the beat, the chords and the bass together', () =>
+  withServer([], async (s) => {
+    const keys = await ok(s, 'tracks.add', { kind: 'midi', name: 'Keys' });
+    const bass = await ok(s, 'tracks.add', { kind: 'midi', name: 'Bass' });
+    const clock = keys.clock;
+    await ok(s, 'clocks.writeChords', { clock, text: 'C Am F G7' });
+    const before = (await ok(s, 'project.history', {})).undo.length;
+    assert.equal((await s.rpc('clips.partsFromChords', { clock, style: 'polka' })).error?.code, -32602);
+    const wants = { rock: ['Backbeat', 'chords', 'bassFifths'], ballad: ['Half-time', 'chords', 'bass'], disco: ['Disco', 'offbeat', 'bassOctaves'],
+                    reggae: ['One drop', 'offbeat', 'bass'], bossa: ['Bossa nova', 'stabs', 'bassFifths'], swing: ['Ride swing', 'stabs', 'bassWalk'] };
+    for (const [style, [beat, chords, low]] of Object.entries(wants)) {
+      const { clips } = await ok(s, 'clips.partsFromChords', { clock, style });
+      const by = Object.fromEntries(clips.map((c) => [c.track, c]));
+      assert.equal(by.drums.clip.name, beat, style);
+      assert.equal(by[keys.id].part, chords, style);
+      assert.equal(by[bass.id].part, low, style);
+      assert.equal((await ok(s, 'project.history', {})).undo.length, before + 1);
+      await ok(s, 'project.undo', {});
+    }
+    // Offbeat chords never start on a beat; a walking bass moves on every one.
+    const disco = (await ok(s, 'clips.partsFromChords', { clock, style: 'disco' })).clips.find((c) => c.track === keys.id).clip;
+    assert.ok(disco.notes.length > 0 && disco.notes.every((n) => Math.abs(n.start % 1 - 0.5) < 1e-6));
+    await ok(s, 'project.undo', {});
+    const walk = (await ok(s, 'clips.partsFromChords', { clock, style: 'swing' })).clips.find((c) => c.track === bass.id).clip;
+    assert.equal(new Set(walk.notes.map((n) => Math.floor(n.start + 1e-6))).size, 16);
+  }));
+
 test('an ending holds the home chord after the last clip', () =>
   withServer([], async (s) => {
     const keys = await ok(s, 'tracks.add', { kind: 'midi', name: 'Keys' });

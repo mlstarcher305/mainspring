@@ -128,14 +128,67 @@ std::string Session::clipFromChords(const std::string& trackId, ChordPart part, 
     return id;
 }
 
+namespace {
+// What a style changes: the stock beat, the chord player's part and the bass's.
+struct SongStyle {
+    const char* id;
+    const char* beat;
+    ChordPart chords;
+    const char* chordsId;
+    ChordPart bass;
+    const char* bassId;
+};
+const SongStyle kSongStyles[] = {
+    {"rock", "Backbeat", ChordPart::Chords, "chords", ChordPart::BassFifths, "bassFifths"},
+    {"ballad", "Half-time", ChordPart::Chords, "chords", ChordPart::Bass, "bass"},
+    {"disco", "Disco", ChordPart::Offbeat, "offbeat", ChordPart::BassOctaves, "bassOctaves"},
+    {"reggae", "One drop", ChordPart::Offbeat, "offbeat", ChordPart::Bass, "bass"},
+    {"bossa", "Bossa nova", ChordPart::Stabs, "stabs", ChordPart::BassFifths, "bassFifths"},
+    {"swing", "Ride swing", ChordPart::Stabs, "stabs", ChordPart::BassWalk, "bassWalk"},
+};
+}  // namespace
+
+std::vector<std::string> Session::songStyles() {
+    std::vector<std::string> out;
+    for (const auto& s : kSongStyles) out.emplace_back(s.id);
+    return out;
+}
+
+std::string Session::songStyleInUse(const std::string& clockId) const {
+    for (const auto& t : state().tracks) {
+        if (t.clock != clockId || !t.holdsType("midi")) continue;
+        const TrackModel* m = findModel(t.id);
+        if (!m) continue;
+        for (const auto& c : m->clips)
+            for (const auto& s : kSongStyles)
+                if (c.type == Clip::Type::Midi && c.name == s.beat) return s.id;
+    }
+    return {};
+}
+
 std::vector<Session::ChordPartClip> Session::partsFromChords(const std::string& clockId, double from, double to,
-                                                            std::string& error, const std::string& beat) {
+                                                            std::string& error, const std::string& beat, const std::string& style) {
     std::vector<ChordPartClip> written;
     const auto lowered = [](std::string text) {
         for (char& ch : text) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
         return text;
     };
+    const SongStyle* how = &kSongStyles[0];
+    if (!style.empty()) {
+        how = nullptr;
+        std::string names;
+        for (const auto& s : kSongStyles) {
+            if (lowered(style) == s.id) how = &s;
+            names += (names.empty() ? "" : ", ") + std::string(s.id);
+        }
+        if (!how) {
+            error = "no style '" + style + "': the styles are " + names;
+            return written;
+        }
+    }
     const StarterBeat* stock = &kStarterBeats[1];
+    for (const auto& b : kStarterBeats)
+        if (!b.fill && std::string(b.name) == how->beat) stock = &b;
     if (!beat.empty()) {
         stock = nullptr;
         std::string names;
@@ -206,7 +259,7 @@ std::vector<Session::ChordPartClip> Session::partsFromChords(const std::string& 
         std::string track;
     };
     Role roles[] = {
-        {ChordPart::Chords, "chords", {"keys", "piano", "chord", "rhodes"}, {"pad", "organ", "string", "choir"}},
+        {how->chords, how->chordsId, {"keys", "piano", "chord", "rhodes"}, {"pad", "organ", "string", "choir"}},
         {ChordPart::Arpeggio, "arpeggio", {"arp", "pluck", "harp", "kalimba"}, {}},
         {ChordPart::Melody, "melody", {"lead", "melody", "flute", "vocal", "voice"}, {}},
         {ChordPart::Strum, "strum", {"guitar", "strum", "ukulele", "banjo"}, {}, true},
@@ -235,8 +288,8 @@ std::vector<Session::ChordPartClip> Session::partsFromChords(const std::string& 
         if (!id.empty()) written.push_back({role.track, id, role.id});
     }
     if (!bass.empty()) {
-        const std::string id = clipFromChords(bass, ChordPart::BassFifths, from, to, problem);
-        if (!id.empty()) written.push_back({bass, id, "bassFifths"});
+        const std::string id = clipFromChords(bass, how->bass, from, to, problem);
+        if (!id.empty()) written.push_back({bass, id, how->bassId});
     }
     if (!drums.empty()) {
         // The beat starts on a bar line, so a stretch that starts inside a bar gets it from the next one.

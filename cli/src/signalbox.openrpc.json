@@ -9947,6 +9947,22 @@
             "minLength": 1,
             "maxLength": 40
           }
+        },
+        {
+          "name": "style",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "rock",
+              "ballad",
+              "disco",
+              "reggae",
+              "bossa",
+              "swing"
+            ]
+          },
+          "description": "A feel for the whole band: it picks the beat (unless `beat` names one), what the chord player does and how the bass moves. `rock` (the default) is a backbeat, held chords and a bass on roots and fifths; `ballad` a half-time beat, held chords and held roots (`bass`); `disco` the disco beat, chords on the offbeats (`offbeat`) and a bass in octaves (`bassOctaves`); `reggae` a one drop, offbeat chords and held roots; `bossa` a bossa nova beat, a chord on every beat (`stabs`) and roots and fifths; `swing` the ride swing beat, a chord on every beat and a walking bass (`bassWalk`). The other parts (arpeggio, melody, strum, line) are the same in every style."
         }
       ],
       "result": {
@@ -9986,7 +10002,12 @@
                       "strum",
                       "line",
                       "bassFifths",
-                      "beat"
+                      "beat",
+                      "offbeat",
+                      "stabs",
+                      "bass",
+                      "bassOctaves",
+                      "bassWalk"
                     ]
                   },
                   "clip": {
@@ -10077,6 +10098,147 @@
             }
           ],
           "x-error": 1004
+        },
+        {
+          "name": "The same chords as a disco track",
+          "x-setup": [
+            {
+              "method": "clocks.writeChords",
+              "params": {
+                "clock": "a",
+                "text": "C Am"
+              }
+            }
+          ],
+          "params": [
+            {
+              "name": "clock",
+              "value": "a"
+            },
+            {
+              "name": "style",
+              "value": "disco"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "clips": [
+                {
+                  "clip": {
+                    "id": "c1",
+                    "lane": 0,
+                    "length": 8,
+                    "loop": 4,
+                    "muted": false,
+                    "name": "Disco",
+                    "notes": [
+                      {
+                        "length": 1,
+                        "pitch": 36,
+                        "start": 0,
+                        "velocity": 0.8
+                      },
+                      {
+                        "length": 0.5,
+                        "pitch": 42,
+                        "start": 0,
+                        "velocity": 0.8
+                      },
+                      {
+                        "length": 0.5,
+                        "pitch": 46,
+                        "start": 0.5,
+                        "velocity": 0.8
+                      },
+                      {
+                        "length": 1,
+                        "pitch": 36,
+                        "start": 1,
+                        "velocity": 0.8
+                      },
+                      {
+                        "length": 1,
+                        "pitch": 38,
+                        "start": 1,
+                        "velocity": 0.8
+                      },
+                      {
+                        "length": 0.5,
+                        "pitch": 42,
+                        "start": 1,
+                        "velocity": 0.8
+                      },
+                      {
+                        "length": 0.5,
+                        "pitch": 46,
+                        "start": 1.5,
+                        "velocity": 0.8
+                      },
+                      {
+                        "length": 1,
+                        "pitch": 36,
+                        "start": 2,
+                        "velocity": 0.8
+                      },
+                      {
+                        "length": 0.5,
+                        "pitch": 42,
+                        "start": 2,
+                        "velocity": 0.8
+                      },
+                      {
+                        "length": 0.5,
+                        "pitch": 46,
+                        "start": 2.5,
+                        "velocity": 0.8
+                      },
+                      {
+                        "length": 1,
+                        "pitch": 36,
+                        "start": 3,
+                        "velocity": 0.8
+                      },
+                      {
+                        "length": 1,
+                        "pitch": 38,
+                        "start": 3,
+                        "velocity": 0.8
+                      },
+                      {
+                        "length": 0.5,
+                        "pitch": 42,
+                        "start": 3,
+                        "velocity": 0.8
+                      },
+                      {
+                        "length": 0.5,
+                        "pitch": 46,
+                        "start": 3.5,
+                        "velocity": 0.8
+                      }
+                    ],
+                    "pattern": {
+                      "cycle": 4,
+                      "text": "bd*4, ~ sn ~ sn, [hh oh]*4"
+                    },
+                    "start": 0,
+                    "type": "midi"
+                  },
+                  "part": "beat",
+                  "track": "drums"
+                }
+              ],
+              "clock": "a"
+            }
+          },
+          "x-check": [
+            "/clock",
+            "/clips/0/track",
+            "/clips/0/part",
+            "/clips/0/clip/start",
+            "/clips/0/clip/length"
+          ]
         }
       ]
     },
@@ -18462,7 +18624,7 @@
             },
             {
               "name": "length",
-              "value": 1e-7
+              "value": 1e-07
             }
           ],
           "x-setup": [
@@ -19702,6 +19864,22 @@
           "schema": {
             "type": "boolean"
           }
+        },
+        {
+          "name": "style",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "rock",
+              "ballad",
+              "disco",
+              "reggae",
+              "bossa",
+              "swing"
+            ]
+          },
+          "description": "The feel of the sketch: the beat, what the chord player does and how the bass moves (`clips.partsFromChords` takes the same). `rock` (the default) is a backbeat, held chords and a bass on roots and fifths; `ballad` a half-time beat, held chords and held roots (`bass`); `disco` the disco beat, chords on the offbeats (`offbeat`) and a bass in octaves (`bassOctaves`); `reggae` a one drop, offbeat chords and held roots; `bossa` a bossa nova beat, a chord on every beat (`stabs`) and roots and fifths; `swing` the ride swing beat, a chord on every beat and a walking bass (`bassWalk`). With `swing` the pitched tracks also get swung eighths (`project.swing`, a third of the way), since the ride already plays them that way."
         }
       ],
       "result": {
@@ -19753,7 +19931,12 @@
                       "strum",
                       "line",
                       "bassFifths",
-                      "beat"
+                      "beat",
+                      "offbeat",
+                      "stabs",
+                      "bass",
+                      "bassOctaves",
+                      "bassWalk"
                     ]
                   }
                 }
@@ -30738,7 +30921,7 @@
     {
       "name": "markers.addBridge",
       "summary": "Add a bridge before the last chorus: new bars, chords of the key and a part on every track.",
-      "description": "A song of verses and choruses wants to go somewhere else once before the end. This opens an empty section of `bars` bars named Bridge before the marker `before` (left out: the last marker whose name starts with Chorus, Refrain or Hook), as `markers.insertSection` does, so everything from there on moves later. It then writes four chords of the key over it on the first clock, each for a quarter of the bridge, that leave home and end on the chord that leads back: `vi | IV | ii | V` in a major key, `VI | VII | iv | V` in a minor one (`chords` returns them as written, to read or to change with `clocks.writeChords`). Last, every track gets a part from those chords, as `clips.partsFromChords` does; `clips` lists them and is empty when no track could take one. One undo step. `markers.arrangeByName` afterwards lets the drums and the lead sit out of it, and `markers.dynamicsByName` brings it down. The app has this on the timeline's menu as Add a bridge before the last chorus. Refused when no section is named for a chorus and no `before` is given, when the first clock has no key at the marker, or when the key's scale has no such chords.",
+      "description": "A song of verses and choruses wants to go somewhere else once before the end. This opens an empty section of `bars` bars named Bridge before the marker `before` (left out: the last marker whose name starts with Chorus, Refrain or Hook), as `markers.insertSection` does, so everything from there on moves later. It then writes four chords of the key over it on the first clock, each for a quarter of the bridge, that leave home and end on the chord that leads back: `vi | IV | ii | V` in a major key, `VI | VII | iv | V` in a minor one (`chords` returns them as written, to read or to change with `clocks.writeChords`). Last, every track gets a part from those chords, as `clips.partsFromChords` does, in the song's own style or the `style` asked for; `clips` lists them and is empty when no track could take one. One undo step. `markers.arrangeByName` afterwards lets the drums and the lead sit out of it, and `markers.dynamicsByName` brings it down. The app has this on the timeline's menu as Add a bridge before the last chorus. Refused when no section is named for a chorus and no `before` is given, when the first clock has no key at the marker, or when the key's scale has no such chords.",
       "params": [
         {
           "name": "before",
@@ -30761,6 +30944,22 @@
             ],
             "default": 8
           }
+        },
+        {
+          "name": "style",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "rock",
+              "ballad",
+              "disco",
+              "reggae",
+              "bossa",
+              "swing"
+            ]
+          },
+          "description": "The feel the bridge's parts are played in, as on `clips.partsFromChords`. Left out, the bridge is played the way the song's drums already play: a song sketched as a swing tune (`project.fromChart` with `style: swing`) has a drum clip named Ride swing, so its bridge gets the ride, a chord on every beat and a walking bass too. A song whose drum clips carry no stock beat's name gets `rock`."
         }
       ],
       "result": {
@@ -30806,7 +31005,12 @@
                       "strum",
                       "line",
                       "bassFifths",
-                      "beat"
+                      "beat",
+                      "offbeat",
+                      "stabs",
+                      "bass",
+                      "bassOctaves",
+                      "bassWalk"
                     ]
                   },
                   "clip": {

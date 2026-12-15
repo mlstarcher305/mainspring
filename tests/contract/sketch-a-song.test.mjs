@@ -355,6 +355,52 @@ test('the guide\'s one call from a chart to a song: sections, parts, finishing t
     assert.equal((await ok(s, 'markers.list', {})).markers.length, 0);
   }));
 
+test('the same chart as a swing tune: the ride, a walking bass and swung eighths on the pitched tracks', () =>
+  withServer([], async (s) => {
+    await ok(s, 'project.new', { template: 'band' });
+    const steps = (await ok(s, 'project.history', {})).undo.length;
+    const chart = ['G Major, 140 BPM, 4/4', 'Verse:', 'G | Em | Am | D7', 'Chorus:', 'C | D7 | G | Em'].join('\n');
+    const song = await ok(s, 'project.fromChart', { text: chart, style: 'swing' });
+    assert.deepEqual(song.parts.map((x) => x.part).sort(), ['bassWalk', 'beat', 'line', 'stabs', 'strum']);
+    const tracks = (await ok(s, 'tracks.list', {})).tracks;
+    for (const x of song.parts) {
+      const t = await ok(s, 'tracks.get', { track: x.track });
+      // The beat is written swung; every other part gets its eighths a third of the way late.
+      if (x.part === 'beat') {
+        assert.equal(t.swing ?? 0, 0);
+        assert.equal(t.clips[0].name, 'Ride swing');
+      } else {
+        assert.ok(Math.abs(t.swing - 1 / 3) < 1e-5, t.name);
+        assert.equal(t.swingGrid, 0.5);
+      }
+    }
+    assert.ok(tracks.length >= song.parts.length);
+    // Still one step: undoing it takes the swing away with the song.
+    assert.equal((await ok(s, 'project.history', {})).undo.length, steps + 1);
+    await ok(s, 'project.undo', {});
+    for (const x of song.parts) assert.equal((await ok(s, 'tracks.get', { track: x.track })).swing ?? 0, 0);
+    // The plain call is the rock band it always was.
+    const rock = await ok(s, 'project.fromChart', { text: chart });
+    assert.deepEqual(rock.parts.map((x) => x.part).sort(), ['bassFifths', 'beat', 'chords', 'line', 'strum']);
+  }));
+
+test('a bridge added to a swing tune swings too, unless another style is asked for', () =>
+  withServer([], async (s) => {
+    await ok(s, 'project.new', { template: 'band' });
+    const chart = ['G Major, 140 BPM, 4/4', 'Verse:', 'G | Em | Am | D7', 'Chorus:', 'C | D7 | G | Em'].join('\n');
+    await ok(s, 'project.fromChart', { text: chart, style: 'swing' });
+    const bridge = await ok(s, 'markers.addBridge', { bars: 4 });
+    const parts = bridge.clips.map((x) => x.part);
+    assert.ok(parts.includes('stabs') && parts.includes('bassWalk'), parts.join(' '));
+    assert.equal(bridge.clips.find((x) => x.part === 'beat').clip.name, 'Ride swing');
+    await ok(s, 'project.undo', {});
+    const disco = await ok(s, 'markers.addBridge', { bars: 4, style: 'disco' });
+    const other = disco.clips.map((x) => x.part);
+    assert.ok(other.includes('offbeat') && other.includes('bassOctaves'), other.join(' '));
+    assert.equal(disco.clips.find((x) => x.part === 'beat').clip.name, 'Disco');
+    assert.equal((await s.rpc('markers.addBridge', { style: 'polka' })).error?.code, -32602);
+  }));
+
 test('a chart\'s first line gives the sketched song its key, tempo and meter, and one undo takes them back', () =>
   withServer([], async (s) => {
     await ok(s, 'project.new', { template: 'band' });

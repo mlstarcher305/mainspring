@@ -980,9 +980,22 @@ public:
         std::string track, clip, part;
     };
     // `beat` names the stock beat for the drum track (StarterBeats.h, any
-    // case; fills are not offered); empty is the Backbeat.
+    // case; fills are not offered); empty is the Backbeat, or the style's.
+    // `style` picks the beat, what the chord player does and how the bass
+    // moves together: "rock" (or empty: backbeat, held chords, roots and
+    // fifths), "ballad" (half-time, held chords, held roots), "disco" (disco
+    // beat, chords on the offbeats, octaves), "reggae" (one drop, offbeat
+    // chords, held roots), "bossa" (bossa nova, a chord on every beat, roots
+    // and fifths) and "swing" (ride swing, a chord on every beat, a walking
+    // bass). An unknown style is an error. songStyles() lists them.
     std::vector<ChordPartClip> partsFromChords(const std::string& clockId, double from, double to, std::string& error,
-                                               const std::string& beat = {});
+                                               const std::string& beat = {}, const std::string& style = {});
+    static std::vector<std::string> songStyles();
+    // The style a song on this clock is played in, told by its drums: the
+    // style whose stock beat names a clip on one of the clock's MIDI tracks
+    // (a song sketched as a swing tune has a clip named "Ride swing"). Empty
+    // when no clip is named for a style's beat.
+    std::string songStyleInUse(const std::string& clockId) const;
     // An ending: at the bar line after the last MIDI clip on the clock, every
     // track that plays MIDI clips gets one last clip `bars` (1 to 8) long. The
     // pitched ones hold the home chord (the tonic chord of the key there, or
@@ -1164,9 +1177,12 @@ public:
     // One undo step, "Add a bridge". Returns the bridge's marker, with the
     // chords as written in `chords` and the clips in `parts`; empty with
     // `error` when no section is named for a chorus, the first clock has no
-    // key at the marker, or its scale has no such chords.
+    // key at the marker, or its scale has no such chords. The parts are
+    // played in `style` (see partsFromChords); left empty, in the style the
+    // song's drums already play (songStyleInUse), else the default. An
+    // unknown style is an error.
     std::string addBridge(const std::string& beforeMarkerId, int bars, std::vector<ChordPartClip>& parts, std::string& chords,
-                          std::string& error);
+                          std::string& error, const std::string& style = {});
     int muteSectionTrack(const std::string& markerId, const std::string& trackId, bool muted, std::string& error);
     // A section thinned to some of its parts in one step, each of the others
     // muted there as muteSectionTrack does and the kept ones brought back:
