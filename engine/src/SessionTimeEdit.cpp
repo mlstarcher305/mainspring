@@ -1058,6 +1058,7 @@ int Session::fillBeforeSections(const std::string& markerId, const std::string& 
         double seconds, start, end, length;
     };
     std::vector<Bar> bars;
+    int left = 0;
     for (const double seconds : places) {
         if (!map) break;
         double end = quarterAt(clock, seconds);
@@ -1066,8 +1067,24 @@ int Session::fillBeforeSections(const std::string& markerId, const std::string& 
         if (std::abs(line - end) < 1e-6) end = line;
         const double start = std::max(0.0, map->barStartAtOrBefore(end - 1e-3));
         if (!(end > start + 1e-6)) continue;
+        // Asked for every section, a break or a stop is left alone: the drums were playing and were
+        // cut off before the marker, so the silence there is meant.
+        if (markerId.empty()) {
+            const double length = map->nextBarAtOrAfter(start + 1e-6) - start;
+            bool atTheEnd = false, cutOff = false;
+            for (const auto& c : track->clips) {
+                const double clipEnd = clipEndQuarter(*track, c);
+                if (c.start < end - 1e-6 && clipEnd > end - std::min(1.0, length) + 1e-6) atTheEnd = true;
+                if (clipEnd > end - 2.0 * length + 1e-6 && clipEnd < end - 1e-6) cutOff = true;
+            }
+            if (!atTheEnd && cutOff) {
+                ++left;
+                continue;
+            }
+        }
         bars.push_back({seconds, start, end, map->nextBarAtOrAfter(start + 1e-6) - start});
     }
+    if (bars.empty() && left > 0) return 0;  // only breaks: nothing to write and no undo step
     if (bars.empty()) {
         error = markerId.empty() ? "No marker has a bar before it for a fill" : "There is no room for a fill before this marker";
         return -1;

@@ -1205,8 +1205,11 @@ public:
     // drum track (a trigger track or one with the Drum Machine); empty takes
     // the first. `fill` counts the fills of kStarterBeats from 0; -1 lets
     // them take turns so no two sections in a row start alike. What the track
-    // held in that bar goes and a pattern clip takes its place. One undo
-    // step. Returns the clips written in `out` and their number; -1 with
+    // held in that bar goes and a pattern clip takes its place. Asked for
+    // every marker, a break or a stop is left alone: where the drums were
+    // cut off within the two bars before a marker and nothing of theirs
+    // plays in its last beat, no fill is written (name the marker to write
+    // one anyway). One undo step. Returns the clips written in `out` and their number; -1 with
     // `error` when the marker, track or fill is unknown, there is no drum
     // track, or no marker has a bar before it.
     int fillBeforeSections(const std::string& markerId, const std::string& trackId, int fill, std::vector<ClipRef>& out, std::string& error);

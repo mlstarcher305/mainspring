@@ -101,7 +101,8 @@ Right-click a marker:
   are the ones under **Add a beat here** ([DRUMS.md](DRUMS.md)).
   The last item of that submenu, **A fill before every section**, does the whole song at once: every marker
   after the start gets a fill in the bar before it, and the four fills take turns so two sections in a row
-  do not start alike. It is one undo step. Over the API both are `markers.fillBefore`: with a marker's `id`
+  do not start alike. A section with a break or a stop before it is passed over, so the silence stays (a
+  fill chosen on that marker's own menu is still written). It is one undo step. Over the API both are `markers.fillBefore`: with a marker's `id`
   for one fill (and `fill`: `snareRoll`, `tomRun`, `buildUp` or `lastBeat`), without one for the whole song;
   `track` names the drum track. It returns the pattern clips it wrote.
 - **A crash cymbal on** puts a crash on the first beat of this section, or of every section, on the same

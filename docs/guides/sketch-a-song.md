@@ -176,8 +176,8 @@ await sb.markers.doubleOctave({ id: lastChorus.id });                     // its
 once. In the app these are **Add an intro from the opening bars** (right-click the timeline) and, on a
 marker's menu, **Play this section** > **With only the kick and snare**, **With the chords an inversion
 higher** and **With the parts doubled an octave up**, and **A break before this section** > **Everyone
-hits beat one, then silence**. When the song also gets a fill before every section (below), make the stop
-after the fills: a fill written later would play through the silence.
+hits beat one, then silence**. The fills of the finishing touches below leave the stop alone: a fill
+before every section skips a bar the drums were cut out of.
 
 ## Finishing touches
 

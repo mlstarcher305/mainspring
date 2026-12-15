@@ -6971,3 +6971,34 @@ TEST_CASE("a section's chords turn to another inversion, single notes and the ot
     for (const auto& t : s.state().tracks)
         if (t.id != kit) CHECK(t.clips.size() == 1);
 }
+
+TEST_CASE("fills for every section leave a stop alone") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string kit = s.addTrack("trigger", "Kit");
+    const std::string clock = s.state().tracks.front().clock;
+    std::string error;
+    s.addMidiClip(kit, 0.0, 48.0, {ClipNote{0.0, 0.25, 36, 0.8f}});
+    s.addMarker(0.0, "Intro");
+    const std::string verse = s.addMarker(s.secondsAt(clock, 16.0), "Verse");
+    const std::string chorus = s.addMarker(s.secondsAt(clock, 32.0), "Chorus");
+    REQUIRE(s.breakBeforeSection(chorus, true, 0, error, true) == 1);
+    std::vector<Session::ClipRef> written;
+    // The verse gets its fill; the bar of the stop keeps its silence.
+    REQUIRE(s.fillBeforeSections("", "", -1, written, error) == 1);
+    bool inTheStop = false;
+    for (const auto& c : s.state().tracks.front().clips) {
+        if (c.id == written[0].clip) CHECK(c.start == doctest::Approx(12.0));
+        if (c.start > 29.0 - 1e-6 && c.start < 32.0 - 1e-6) inTheStop = true;
+    }
+    CHECK(!inTheStop);
+    // With only the stop left to fill, nothing is written and no undo step is taken.
+    REQUIRE(s.breakBeforeSection(verse, true, 0, error, true) == 1);
+    const size_t steps = s.history().undo.size();
+    CHECK(s.fillBeforeSections("", "", -1, written, error) == 0);
+    CHECK(s.history().undo.size() == steps);
+    // Asked for by its marker, the fill is written all the same.
+    CHECK(s.fillBeforeSections(chorus, "", 0, written, error) == 1);
+}
