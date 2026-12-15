@@ -138,6 +138,14 @@ enum class NoteThin { EveryOther, OnBeats };
 int thinNotes(std::vector<ClipNote>& notes, const std::vector<int>& which = {}, NoteThin keep = NoteThin::EveryOther,
               double offset = 0.0);
 
+// Brings notes into a range of pitches: each chosen note below `low` goes up
+// by octaves until it is in the range, each above `high` comes down. The
+// note names stay, so a part written for one instrument fits another (a bass,
+// a kalimba). The range has to span an octave less a semitone at least (high
+// - low >= 11) so every note name has a place. Returns how many notes moved,
+// or -1 for a range too narrow or outside 0..127.
+int foldNotes(std::vector<ClipNote>& notes, const std::vector<int>& which, int low, int high);
+
 // Mirror. Time: the notes play backwards within the stretch they cover (from
 // the first start to the last end), each keeping its length, and a note's own
 // expression runs backwards with it. Pitch: the line turns upside down around

@@ -6027,6 +6027,109 @@ await ms.clips.thin({ track: "drums", clip: "nope" });
 // error 1001
 ```
 
+### clips.foldNotes
+
+Bring a MIDI clip's notes into a range of pitches by octaves. Each note (or each of `notes`) below `low` goes up by octaves until it is in the range, and each above `high` comes down; notes inside it stay. The note names do not change, so a part written for one instrument fits another: a bass line folded into 28 to 43 (E1 to G2), a tune folded into a kalimba's two octaves. The range has to span 11 semitones or more so every note name has a place. One undo step. Middle C is 60.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `low` | `number` | yes | The lowest pitch of the range, as a MIDI note number. (≥ 0, ≤ 116) |
+| `high` | `number` | yes | The highest pitch of the range, 11 or more above `low`. (≥ 11, ≤ 127) |
+| `notes` | `number[]` | no | Indices into the clip's notes to work on. Leave out for every note. (each ≥ 0) |
+
+Result: `{ /** How many notes moved. */ changed: number; clip: Clip; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, A line that wanders comes into the bass register (after clips.addMidi):
+
+```ts
+await ms.clips.foldNotes({ track: "drums", clip: "c1", low: 28, high: 43 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.foldNotes",
+  "params": {
+    "track": "drums",
+    "clip": "c1",
+    "low": 28,
+    "high": 43
+  }
+}
+```
+
+```json
+{
+  "changed": 3,
+  "clip": {
+    "id": "c1",
+    "type": "midi",
+    "name": "drums",
+    "start": 0,
+    "length": 4,
+    "notes": [
+      {
+        "start": 0,
+        "length": 1,
+        "pitch": 36,
+        "velocity": 0.8
+      },
+      {
+        "start": 1,
+        "length": 1,
+        "pitch": 36,
+        "velocity": 0.8
+      },
+      {
+        "start": 2,
+        "length": 1,
+        "pitch": 38,
+        "velocity": 0.8
+      },
+      {
+        "start": 3,
+        "length": 1,
+        "pitch": 43,
+        "velocity": 0.8
+      }
+    ]
+  }
+}
+```
+
+Example, An unknown clip is not found:
+
+```ts
+await ms.clips.foldNotes({ track: "drums", clip: "nope", low: 28, high: 43 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.foldNotes",
+  "params": {
+    "track": "drums",
+    "clip": "nope",
+    "low": 28,
+    "high": 43
+  }
+}
+```
+
+```json
+// error 1001
+```
+
 ### clips.rotate
 
 Rotate a MIDI clip's notes: all start later or earlier, and those pushed off one end come round to the other. Every note (or each of `notes`) starts `by` quarters later, or earlier when `by` is negative, and a note pushed past the end of the clip's content (its loop, when it loops) comes round to the front. The pattern keeps its length and its notes while its downbeat moves: a hat pattern turned by a sixteenth, a riff that starts on its second beat. A note that would pass the end is cut there. One undo step.

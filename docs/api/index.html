@@ -117,6 +117,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clips.joinNotes">clips.joinNotes</a>
 <a href="#clips.keepLine">clips.keepLine</a>
 <a href="#clips.thin">clips.thin</a>
+<a href="#clips.foldNotes">clips.foldNotes</a>
 <a href="#clips.rotate">clips.rotate</a>
 <a href="#clips.fitToChords">clips.fitToChords</a>
 <a href="#clips.turnChords">clips.turnChords</a>
@@ -5195,6 +5196,82 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;params&quot;: {
     &quot;track&quot;: &quot;drums&quot;,
     &quot;clip&quot;: &quot;nope&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="clips.foldNotes"><h3>clips.foldNotes</h3><p class="sum">Bring a MIDI clip's notes into a range of pitches by octaves.</p>
+<p class="desc">Each note (or each of `notes`) below `low` goes up by octaves until it is in the range, and each above `high` comes down; notes inside it stay. The note names do not change, so a part written for one instrument fits another: a bass line folded into 28 to 43 (E1 to G2), a tune folded into a kalimba's two octaves. The range has to span 11 semitones or more so every note name has a place. One undo step. Middle C is 60.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>low</code> <span class="req">required</span></td><td><code>number</code></td><td>The lowest pitch of the range, as a MIDI note number. <span style="color:var(--muted)">(≥ 0, ≤ 116)</span></td></tr>
+<tr><td><code>high</code> <span class="req">required</span></td><td><code>number</code></td><td>The highest pitch of the range, 11 or more above `low`. <span style="color:var(--muted)">(≥ 11, ≤ 127)</span></td></tr>
+<tr><td><code>notes</code></td><td><code>number[]</code></td><td>Indices into the clip's notes to work on. Leave out for every note. <span style="color:var(--muted)">(each ≥ 0)</span></td></tr>
+</table>
+<div>Result: <code>{ /** How many notes moved. */ changed: number; clip: Clip; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A line that wanders comes into the bass register <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.foldNotes({ track: &quot;drums&quot;, clip: &quot;c1&quot;, low: 28, high: 43 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.foldNotes&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;clip&quot;: &quot;c1&quot;,
+    &quot;low&quot;: 28,
+    &quot;high&quot;: 43
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;changed&quot;: 3,
+  &quot;clip&quot;: {
+    &quot;id&quot;: &quot;c1&quot;,
+    &quot;type&quot;: &quot;midi&quot;,
+    &quot;name&quot;: &quot;drums&quot;,
+    &quot;start&quot;: 0,
+    &quot;length&quot;: 4,
+    &quot;notes&quot;: [
+      {
+        &quot;start&quot;: 0,
+        &quot;length&quot;: 1,
+        &quot;pitch&quot;: 36,
+        &quot;velocity&quot;: 0.8
+      },
+      {
+        &quot;start&quot;: 1,
+        &quot;length&quot;: 1,
+        &quot;pitch&quot;: 36,
+        &quot;velocity&quot;: 0.8
+      },
+      {
+        &quot;start&quot;: 2,
+        &quot;length&quot;: 1,
+        &quot;pitch&quot;: 38,
+        &quot;velocity&quot;: 0.8
+      },
+      {
+        &quot;start&quot;: 3,
+        &quot;length&quot;: 1,
+        &quot;pitch&quot;: 43,
+        &quot;velocity&quot;: 0.8
+      }
+    ]
+  }
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown clip is not found</div>
+<pre>await ms.clips.foldNotes({ track: &quot;drums&quot;, clip: &quot;nope&quot;, low: 28, high: 43 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.foldNotes&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;clip&quot;: &quot;nope&quot;,
+    &quot;low&quot;: 28,
+    &quot;high&quot;: 43
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
 </section>

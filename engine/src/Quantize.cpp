@@ -416,6 +416,20 @@ int rotateNotes(std::vector<ClipNote>& notes, const std::vector<int>& which, dou
     return moved;
 }
 
+int foldNotes(std::vector<ClipNote>& notes, const std::vector<int>& which, int low, int high) {
+    if (low < 0 || high > 127 || high - low < 11) return -1;
+    int moved = 0;
+    for (const size_t i : chosenNotes(notes, which)) {
+        int pitch = notes[i].pitch;
+        while (pitch < low) pitch += 12;
+        while (pitch > high) pitch -= 12;
+        if (pitch == notes[i].pitch) continue;
+        notes[i].pitch = pitch;
+        ++moved;
+    }
+    return moved;
+}
+
 int thinNotes(std::vector<ClipNote>& notes, const std::vector<int>& which, NoteThin keep, double offset) {
     auto chosen = chosenNotes(notes, which);
     std::vector<bool> gone(notes.size(), false);

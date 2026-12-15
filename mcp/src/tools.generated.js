@@ -2956,6 +2956,61 @@ export const tools = [
     }
   },
   {
+    "name": "clips_foldNotes",
+    "method": "clips.foldNotes",
+    "description": "Bring a MIDI clip's notes into a range of pitches by octaves.\n\nEach note (or each of `notes`) below `low` goes up by octaves until it is in the range, and each above `high` comes down; notes inside it stay. The note names do not change, so a part written for one instrument fits another: a bass line folded into 28 to 43 (E1 to G2), a tune folded into a kalimba's two octaves. The range has to span 11 semitones or more so every note name has a place. One undo step. Middle C is 60.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (A line that wanders comes into the bass register): {\"track\":\"drums\",\"clip\":\"c1\",\"low\":28,\"high\":43}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "low": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 116,
+          "description": "The lowest pitch of the range, as a MIDI note number."
+        },
+        "high": {
+          "type": "integer",
+          "minimum": 11,
+          "maximum": 127,
+          "description": "The highest pitch of the range, 11 or more above `low`."
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "maxItems": 100000,
+          "description": "Indices into the clip's notes to work on. Leave out for every note."
+        }
+      },
+      "required": [
+        "track",
+        "clip",
+        "low",
+        "high"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "clips_rotate",
     "method": "clips.rotate",
     "description": "Rotate a MIDI clip's notes: all start later or earlier, and those pushed off one end come round to the other.\n\nEvery note (or each of `notes`) starts `by` quarters later, or earlier when `by` is negative, and a note pushed past the end of the clip's content (its loop, when it loops) comes round to the front. The pattern keeps its length and its notes while its downbeat moves: a hat pattern turned by a sixteenth, a riff that starts on its second beat. A note that would pass the end is cut there. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (A pattern turned one quarter later): {\"track\":\"drums\",\"clip\":\"c1\",\"by\":1}",

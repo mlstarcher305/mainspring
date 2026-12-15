@@ -95,6 +95,10 @@ The same menu has the tools that go the other way, off the grid on purpose, and 
   into the octave above its lowest note.
   `clips.turnChords {track, clip, direction?, notes?}` with `direction` `up`, `down`, `smooth`, `open` or
   `close`.
+- **Fit into a range.** Brings every note (or the selected ones) into a register by octaves: Bass (E1 to
+  G2), Low, Middle or High. The note names stay, so a line that wandered sits where the instrument sounds
+  right, and a part copied from the keys can become a bass line. From the API:
+  `clips.foldNotes {track, clip, low, high, notes?}` with MIDI note numbers at least 11 apart.
 - **Length.** Staccato (half as long), twice as long, or every note a sixteenth, an eighth or a quarter.
   Starts stay where they are. From the API: `clips.setNoteLengths {track, clip, scale?, length?, notes?}`
   with `scale` (times as long) or `length` (quarters), one of them.

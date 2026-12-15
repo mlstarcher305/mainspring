@@ -2484,6 +2484,25 @@ export type ClipsThinResult = {
     removed: number;
     clip: Clip;
 };
+/** Parameters of clips.foldNotes. */
+export interface ClipsFoldNotesParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** The lowest pitch of the range, as a MIDI note number. */
+    low: number;
+    /** The highest pitch of the range, 11 or more above `low`. */
+    high: number;
+    /** Indices into the clip's notes to work on. Leave out for every note. */
+    notes?: number[];
+}
+/** Result of clips.foldNotes. */
+export type ClipsFoldNotesResult = {
+    /** How many notes moved. */
+    changed: number;
+    clip: Clip;
+};
 /** Parameters of clips.rotate. */
 export interface ClipsRotateParams {
     /** The track's id. */
@@ -5637,6 +5656,10 @@ export interface Methods {
         params: ClipsThinParams;
         result: ClipsThinResult;
     };
+    "clips.foldNotes": {
+        params: ClipsFoldNotesParams;
+        result: ClipsFoldNotesResult;
+    };
     "clips.rotate": {
         params: ClipsRotateParams;
         result: ClipsRotateResult;
@@ -7149,6 +7172,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         thin: (params: ClipsThinParams) => Promise<ClipsThinResult>;
+        /**
+         * Bring a MIDI clip's notes into a range of pitches by octaves.
+         * Each note (or each of `notes`) below `low` goes up by octaves until it is in the range, and each above `high` comes down; notes inside it stay. The note names do not change, so a part written for one instrument fits another: a bass line folded into 28 to 43 (E1 to G2), a tune folded into a kalimba's two octaves. The range has to span 11 semitones or more so every note name has a place. One undo step. Middle C is 60.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        foldNotes: (params: ClipsFoldNotesParams) => Promise<ClipsFoldNotesResult>;
         /**
          * Rotate a MIDI clip's notes: all start later or earlier, and those pushed off one end come round to the other.
          * Every note (or each of `notes`) starts `by` quarters later, or earlier when `by` is negative, and a note pushed past the end of the clip's content (its loop, when it loops) comes round to the front. The pattern keeps its length and its notes while its downbeat moves: a hat pattern turned by a sixteenth, a riff that starts on its second beat. A note that would pass the end is cut there. One undo step.

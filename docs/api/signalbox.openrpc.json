@@ -10159,6 +10159,222 @@
       ]
     },
     {
+      "name": "clips.foldNotes",
+      "summary": "Bring a MIDI clip's notes into a range of pitches by octaves.",
+      "description": "Each note (or each of `notes`) below `low` goes up by octaves until it is in the range, and each above `high` comes down; notes inside it stay. The note names do not change, so a part written for one instrument fits another: a bass line folded into 28 to 43 (E1 to G2), a tune folded into a kalimba's two octaves. The range has to span 11 semitones or more so every note name has a place. One undo step. Middle C is 60.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        },
+        {
+          "name": "low",
+          "description": "The lowest pitch of the range, as a MIDI note number.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 116
+          }
+        },
+        {
+          "name": "high",
+          "description": "The highest pitch of the range, 11 or more above `low`.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 11,
+            "maximum": 127
+          }
+        },
+        {
+          "name": "notes",
+          "description": "Indices into the clip's notes to work on. Leave out for every note.",
+          "required": false,
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "maxItems": 100000
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "changed",
+            "clip"
+          ],
+          "properties": {
+            "changed": {
+              "type": "integer",
+              "description": "How many notes moved."
+            },
+            "clip": {
+              "$ref": "#/components/schemas/Clip"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "A line that wanders comes into the bass register",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "low",
+              "value": 28
+            },
+            {
+              "name": "high",
+              "value": 43
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 1,
+                    "pitch": 36,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 1,
+                    "length": 1,
+                    "pitch": 48,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 2,
+                    "length": 1,
+                    "pitch": 26,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 3,
+                    "length": 1,
+                    "pitch": 55,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "changed": 3,
+              "clip": {
+                "id": "c1",
+                "type": "midi",
+                "name": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 1,
+                    "pitch": 36,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 1,
+                    "length": 1,
+                    "pitch": 36,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 2,
+                    "length": 1,
+                    "pitch": 38,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 3,
+                    "length": 1,
+                    "pitch": 43,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            }
+          },
+          "x-check": [
+            "/changed",
+            "/clip/notes"
+          ]
+        },
+        {
+          "name": "An unknown clip is not found",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "nope"
+            },
+            {
+              "name": "low",
+              "value": 28
+            },
+            {
+              "name": "high",
+              "value": 43
+            }
+          ],
+          "x-error": 1001
+        }
+      ]
+    },
+    {
       "name": "clips.rotate",
       "summary": "Rotate a MIDI clip's notes: all start later or earlier, and those pushed off one end come round to the other.",
       "description": "Every note (or each of `notes`) starts `by` quarters later, or earlier when `by` is negative, and a note pushed past the end of the clip's content (its loop, when it loops) comes round to the front. The pattern keeps its length and its notes while its downbeat moves: a hat pattern turned by a sixteenth, a riff that starts on its second beat. A note that would pass the end is cut there. One undo step.",

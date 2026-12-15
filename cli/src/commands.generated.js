@@ -2980,6 +2980,66 @@ export const commands = [
   },
   {
     "namespace": "clips",
+    "verb": "fold-notes",
+    "method": "clips.foldNotes",
+    "summary": "Bring a MIDI clip's notes into a range of pitches by octaves.",
+    "description": "Each note (or each of `notes`) below `low` goes up by octaves until it is in the range, and each above `high` comes down; notes inside it stay. The note names do not change, so a part written for one instrument fits another: a bass line folded into 28 to 43 (E1 to G2), a tune folded into a kalimba's two octaves. The range has to span 11 semitones or more so every note name has a place. One undo step. Middle C is 60.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "low",
+        "flag": "low",
+        "required": true,
+        "positional": true,
+        "type": "integer",
+        "description": "The lowest pitch of the range, as a MIDI note number."
+      },
+      {
+        "name": "high",
+        "flag": "high",
+        "required": true,
+        "positional": true,
+        "type": "integer",
+        "description": "The highest pitch of the range, 11 or more above `low`."
+      },
+      {
+        "name": "notes",
+        "flag": "notes",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Indices into the clip's notes to work on. Leave out for every note."
+      }
+    ],
+    "example": {
+      "name": "A line that wanders comes into the bass register",
+      "argv": [
+        "clips",
+        "fold-notes",
+        "drums",
+        "c1",
+        "28",
+        "43"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
     "verb": "rotate",
     "method": "clips.rotate",
     "summary": "Rotate a MIDI clip's notes: all start later or earlier, and those pushed off one end come round to the other.",

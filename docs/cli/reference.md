@@ -1257,6 +1257,26 @@ Example, eighths become quarters:
 signalbox clips thin drums c1
 ```
 
+### signalbox clips fold-notes
+
+Bring a MIDI clip's notes into a range of pitches by octaves.
+
+```
+signalbox clips fold-notes <track> <clip> <low> <high> [--notes <json>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `<low>` (integer): The lowest pitch of the range, as a MIDI note number.
+- `<high>` (integer): The highest pitch of the range, 11 or more above `low`.
+- `--notes` (json): Indices into the clip's notes to work on. Leave out for every note.
+
+Example, a line that wanders comes into the bass register:
+
+```sh
+signalbox clips fold-notes drums c1 28 43
+```
+
 ### signalbox clips rotate
 
 Rotate a MIDI clip's notes: all start later or earlier, and those pushed off one end come round to the other.

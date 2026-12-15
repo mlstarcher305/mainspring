@@ -729,6 +729,10 @@ public:
     // -1 when it is not a MIDI clip.
     int rotateClipNotes(const std::string& trackId, const std::string& clipId, double by, const std::vector<int>& which = {});
     int thinClipNotes(const std::string& trackId, const std::string& clipId, NoteThin keep, const std::vector<int>& which = {});
+    // Brings a MIDI clip's notes (or `which`) into the pitches low..high by
+    // octaves (foldNotes). One undo step when a note moves. Returns the notes
+    // moved, or -1 (not a MIDI clip, or a range narrower than 11 semitones).
+    int foldClipNotes(const std::string& trackId, const std::string& clipId, int low, int high, const std::vector<int>& which = {});
     // Fit to the chords: moves a MIDI clip's notes onto the chords along its
     // track's clock (see fitNotesToChords). One undo step. Returns how many
     // moved; -1 when there is no such MIDI clip or the clock has no chords.

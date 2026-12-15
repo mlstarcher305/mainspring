@@ -273,6 +273,29 @@ TEST_CASE("chord inversion moves one note of each chord past the others") {
     CHECK(turnChords(notes, {6}, ChordTurn::Up) == 0);
 }
 
+TEST_CASE("notes come into a range by octaves and keep their names") {
+    using namespace signalbox;
+    auto note = [](int pitch) {
+        ClipNote n;
+        n.length = 1.0;
+        n.pitch = pitch;
+        return n;
+    };
+    std::vector<ClipNote> notes = {note(36), note(48), note(26), note(55), note(100), note(28), note(43)};
+    CHECK(foldNotes(notes, {}, 28, 43) == 4);
+    const int expect[] = {36, 36, 38, 43, 40, 28, 43};
+    for (size_t i = 0; i < notes.size(); ++i) CHECK(notes[i].pitch == expect[i]);
+    CHECK(foldNotes(notes, {}, 28, 43) == 0);
+    // Only the notes named.
+    CHECK(foldNotes(notes, {0}, 60, 71) == 1);
+    CHECK(notes[0].pitch == 60);
+    CHECK(notes[1].pitch == 36);
+    // Too narrow for every note name, or outside the MIDI range.
+    CHECK(foldNotes(notes, {}, 60, 70) == -1);
+    CHECK(foldNotes(notes, {}, -1, 40) == -1);
+    CHECK(foldNotes(notes, {}, 120, 131) == -1);
+}
+
 TEST_CASE("open and close voicings spread a chord and gather it again") {
     using namespace signalbox;
     auto note = [](double start, int pitch) {
