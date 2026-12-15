@@ -1506,6 +1506,69 @@ std::string Session::doubleTrack(const std::string& id, int semitones, std::stri
     return fresh;
 }
 
+int Session::transposeTrack(const std::string& id, int semitones, std::string& error) {
+    const TrackModel* track = findModel(id);
+    if (!track) {
+        error = "no track '" + id + "'";
+        return -1;
+    }
+    if (semitones == 0 || semitones < -48 || semitones > 48) {
+        error = "semitones is 1 to 48 up or down";
+        return -1;
+    }
+    if (!transposesWithSong(id)) {
+        error = "only a track that plays notes can be transposed, not a drum or audio track";
+        return -1;
+    }
+    // What to move: each unlinked clip, one clip per link, and (after unlinking) each clip linked to another track's.
+    std::vector<std::pair<std::string, bool>> clips;  // id, unlink first
+    std::vector<std::string> links;
+    for (const auto& c : track->clips) {
+        if (c.type != Clip::Type::Midi || c.notes.empty()) continue;
+        bool elsewhere = false;
+        if (!c.link.empty()) {
+            for (const auto& other : tracks_)
+                if (other.id != id)
+                    for (const auto& oc : other.clips) elsewhere = elsewhere || oc.link == c.link;
+            if (!elsewhere) {
+                if (std::find(links.begin(), links.end(), c.link) != links.end()) continue;
+                links.push_back(c.link);
+            }
+        }
+        clips.emplace_back(c.id, elsewhere);
+    }
+    if (clips.empty()) {
+        error = "the track has no notes to move";
+        return -1;
+    }
+    EditScope editScope(*this, "Transpose track");
+    int moved = 0;
+    for (const auto& [clip, unlink] : clips) {
+        if (unlink) unlinkClips({ClipRef{id, clip}});
+        if (transposeClip(id, clip, semitones) >= 0) ++moved;
+    }
+    return moved;
+}
+
+std::vector<std::string> Session::removeEmptyTracks(std::string& error) {
+    std::vector<std::string> empty;
+    for (const auto& t : tracks_) {
+        const bool takes = std::any_of(takes_.begin(), takes_.end(), [&](const Take& take) { return take.trackId == t.id; });
+        if (t.clips.empty() && !takes) empty.push_back(t.id);
+    }
+    if (empty.empty()) {
+        error = "every track has a clip";
+        return {};
+    }
+    if (empty.size() == tracks_.size()) {
+        error = "every track is empty: nothing would be left";
+        return {};
+    }
+    EditScope editScope(*this, "Remove empty tracks");
+    for (const auto& id : empty) removeTrack(id);
+    return empty;
+}
+
 bool Session::renameTrack(const std::string& id, const std::string& name) {
     EditScope editScope(*this, "Rename track");
     TrackModel* m = findModel(id);

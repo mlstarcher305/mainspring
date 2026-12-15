@@ -48,6 +48,14 @@ General MIDI drum notes, so they play on every kit. The menu is on trigger track
 the Drum Machine. The list is `engine/include/signalbox/StarterBeats.h`; from the API, `clips.addMidi` and
 then `clips.setPattern` with a text of your own do the same.
 
+**A fill every** (2, 4 or 8 bars), on the menu of a drum clip that is written as a pattern, makes the clip
+play one of the four fills in place of its beat in every second, fourth or eighth bar, so a long loop stops
+sounding like one bar on repeat. **No fills** takes it out again. The clip's text shows how: the beat and the
+fill become turns, `<[beat] [beat] [beat] [fill]>`, one of them each bar. Fills are counted from the clip's
+start, so start the clip on the first bar of a section and the fill lands on the section's last bar. Choosing
+another beat under **Change the beat to** writes that beat alone; add the fill again afterwards. From the
+API, send the same text with `clips.setPattern`.
+
 ## The Drum Machine window
 
 - **Pads** (left): a 4 by 4 grid, pad 1 at the bottom left like most

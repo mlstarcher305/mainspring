@@ -106,7 +106,11 @@ Right-click a marker:
   everything else on this menu (move, duplicate, transpose, twice as long) then shapes the song. Drums are
   trigger tracks and tracks with a Drum Machine; the bass is the MIDI track with the lowest notes and the
   lead the one with the highest. It needs clips on two tracks or more. Over the API this is
-  `markers.sketchSong` with the marker's `id`; it returns the six markers.
+  `markers.sketchSong` with the marker's `id`; it returns the markers. The menu offers two more
+  layouts, and the API takes them as `form`: **A longer song** (`long`: Intro, Verse, Chorus, Verse, Chorus,
+  Bridge, Chorus, Outro, the bridge without drums or lead) and **A dance track** (`dance`: Intro, Build, Drop,
+  Break, Build, Drop, Outro, where the bass waits for each drop, the lead joins in the builds and the break
+  has no drums). The short song above is `song`.
 - **Insert a section before this one** opens 1, 2, 4, 8 or 16 empty bars where the marker is: the marker
   and everything after it move later on every track, and a new marker called Section starts the gap, ready
   to be renamed and filled. This is how a bridge or a longer intro gets its room. Over the API this is
@@ -152,6 +156,26 @@ already in the box (`Intro 4 | Verse 8 | Chorus 8`), so making the second verse 
 bridge is a matter of changing the text. It is written again from the first marker and replaces every marker there was. Only the markers move;
 clips stay where they are. Over the API, `markers.form {clock?}` returns `{clock, text, at}` to change and
 hand back to `markers.writeForm` with `replace: true`, which also clears the markers after the new form's end.
+
+### Reading the whole song
+
+`markers.outline {clock?}` returns the arrangement in one read: every section with its marker and name, where
+it is in seconds, its first bar and length in bars, the chords sounding in it bar by bar, and the ids of the
+tracks that sound in it (a clip there that is not muted). What lies before the first marker is a section
+without a marker, and a song with no markers is one section. `text` says the same in a line a section:
+
+```
+Intro: bars 1 to 4. Am F | C G | Am F | C E7. Guitar, Piano.
+Verse: bars 5 to 8. Am F | C G | Am F | C E7. Drums, Bass, Guitar, Piano.
+```
+
+It changes nothing. For agents this is the call to make before editing an arrangement and again afterwards,
+to check that the edit did what was meant: which sections exist, which part sits out where, and which chords
+a new part has to fit.
+
+```sh
+signalbox call markers.outline '{}'
+```
 
 ```js
 const { marker } = await sb.markers.duplicateSection({ id: "m2" });  // the copy's marker

@@ -4492,6 +4492,69 @@ TEST_CASE("one section becomes the sketch of a song with parts sitting out") {
     CHECK(solo.sketchSong("nothing", error).empty());
 }
 
+TEST_CASE("a song sketch in the long and the dance form names its sections and keeps the bass for the drop") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string kit = s.addTrack("trigger", "Kit");
+    const std::string bass = s.addTrack(TrackKind::Midi, "Bass");
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string lead = s.addTrack(TrackKind::Midi, "Lead");
+    ClipNote n;
+    n.start = 0.0;
+    n.length = 1.0;
+    n.velocity = 0.8f;
+    s.addMidiClip(kit, 0.0, 4.0);
+    int pitch = 36;
+    for (const auto& t : {bass, keys, lead}) {
+        n.pitch = pitch;
+        pitch += 24;
+        REQUIRE(s.setClipNotes(t, s.addMidiClip(t, 0.0, 4.0), {n}));
+    }
+    std::string error;
+    const std::string loop = s.addMarker(0.0, "Loop");
+    REQUIRE(!loop.empty());
+    CHECK(s.sketchSong(loop, error, "waltz").empty());
+    const size_t steps = s.history().undo.size();
+
+    const auto names = [&](const std::vector<std::string>& ids) {
+        std::vector<std::string> out;
+        for (const auto& id : ids)
+            for (const auto& m : s.markers())
+                if (m.id == id) out.push_back(m.name);
+        return out;
+    };
+    // Whether a track's clip in the nth section (each as long as the loop) is muted.
+    const auto muted = [&](const std::string& track, int section) {
+        double len = 0.0;
+        for (const auto& t : s.state().tracks)
+            if (t.id == kit) len = t.clips.front().length;
+        for (const auto& t : s.state().tracks)
+            if (t.id == track)
+                for (const auto& c : t.clips)
+                    if (std::abs(c.start - section * len) < 1e-6) return c.muted;
+        return false;
+    };
+    const auto dance = s.sketchSong(loop, error, "dance");
+    CHECK(names(dance) == std::vector<std::string>{"Intro", "Build", "Drop", "Break", "Build", "Drop", "Outro"});
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(muted(bass, 0));
+    CHECK(muted(lead, 0));
+    CHECK(!muted(kit, 0));
+    CHECK(muted(bass, 1));
+    CHECK(!muted(lead, 1));
+    for (const auto& t : {kit, bass, keys, lead}) CHECK(!muted(t, 2));
+    CHECK(muted(kit, 3));
+    CHECK(!muted(keys, 3));
+    s.undo();
+    const auto longer = s.sketchSong(loop, error, "long");
+    CHECK(names(longer) == std::vector<std::string>{"Intro", "Verse", "Chorus", "Verse", "Chorus", "Bridge", "Chorus", "Outro"});
+    CHECK(muted(kit, 5));
+    CHECK(muted(lead, 5));
+    CHECK(!muted(bass, 5));
+}
+
 TEST_CASE("parts from the chords fill every empty track of the clock") {
     using namespace signalbox;
     Session s;
@@ -4744,4 +4807,107 @@ TEST_CASE("an ending: a held home chord after the last clip") {
     s.undo();
     for (const auto& t : s.state().tracks)
         if (t.id == keys) CHECK(t.clips.size() == 1);
+}
+
+TEST_CASE("transposing a track moves its notes once per link and leaves drums and other tracks alone") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string kit = s.addTrack("trigger", "Kit");
+    const std::string a = s.addMidiClip(keys, 0.0, 4.0);
+    const std::string b = s.addMidiClip(keys, 4.0, 4.0);
+    ClipNote n;
+    n.start = 0.0;
+    n.length = 1.0;
+    n.pitch = 60;
+    n.velocity = 0.8f;
+    REQUIRE(s.setClipNotes(keys, a, {n}));
+    REQUIRE(s.setClipNotes(keys, b, {n}));
+    std::string error;
+    REQUIRE(s.linkClips({Session::ClipRef{keys, a}, Session::ClipRef{keys, b}}, error));
+    const size_t steps = s.history().undo.size();
+    CHECK(s.transposeTrack(keys, 0, error) == -1);
+    CHECK(s.transposeTrack(kit, 12, error) == -1);
+    CHECK(s.transposeTrack("nothing", 12, error) == -1);
+    CHECK(s.history().undo.size() == steps);
+    CHECK(s.transposeTrack(keys, 7, error) == 1);  // the linked pair moves once
+    CHECK(s.history().undo.size() == steps + 1);
+    for (const auto& t : s.state().tracks)
+        if (t.id == keys)
+            for (const auto& c : t.clips) {
+                REQUIRE(c.notes.size() == 1);
+                CHECK(c.notes[0].pitch == 67);
+                CHECK(!c.link.empty());
+            }
+    s.undo();
+    for (const auto& t : s.state().tracks)
+        if (t.id == keys) CHECK(t.clips[0].notes[0].pitch == 60);
+}
+
+TEST_CASE("the song outline reads sections with their bars, chords and sounding tracks") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string kit = s.addTrack("trigger", "Kit");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == keys) clock = t.clock;
+    CHECK(s.songOutline(clock).empty());
+    CHECK(s.songOutline("nothing").empty());
+    s.addMidiClip(keys, 0.0, 16.0);
+    const std::string beat = s.addMidiClip(kit, 8.0, 8.0);
+    std::string error;
+    double end = 0.0;
+    REQUIRE(s.writeChords(clock, "C | F G | Am", 0.0, end, error));
+    const std::string a = s.addMarker(0.0, "A");
+    const std::string b = s.addMarker(s.secondsAt(clock, 8.0), "B");
+    const size_t steps = s.history().undo.size();
+    const auto outline = s.songOutline(clock);
+    REQUIRE(outline.size() == 2);
+    CHECK(outline[0].marker == a);
+    CHECK(outline[0].name == "A");
+    CHECK(outline[0].bar == 1);
+    CHECK(outline[0].bars == 2);
+    CHECK(outline[0].chords == "C | F G");
+    CHECK(outline[0].tracks == std::vector<std::string>{keys});
+    CHECK(outline[1].marker == b);
+    CHECK(outline[1].bar == 3);
+    CHECK(outline[1].bars == 2);
+    CHECK(outline[1].chords == "Am | Am");
+    CHECK(outline[1].tracks == std::vector<std::string>{keys, kit});
+    CHECK(outline[1].to == doctest::Approx(s.secondsAt(clock, 16.0)));
+    CHECK(s.history().undo.size() == steps);
+    // A chord that starts inside a bar follows the one held into it.
+    REQUIRE(s.writeChords(clock, "C", 0.0, end, error));
+    std::vector<ChordPoint> chords = {{0.0, 0, "maj", -1}, {6.0, 7, "maj", -1}};
+    REQUIRE(s.setChords(clock, chords, error));
+    CHECK(s.songOutline(clock)[0].chords == "C | C G");
+}
+
+TEST_CASE("removing the empty tracks keeps the ones with clips and is one undo step") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string pad = s.addTrack(TrackKind::Midi, "Pad");
+    const std::string kit = s.addTrack("trigger", "Kit");
+    std::string error;
+    CHECK(s.removeEmptyTracks(error).empty());  // all empty: nothing would be left
+    CHECK(s.state().tracks.size() == 3);
+    s.addMidiClip(keys, 0.0, 4.0);
+    const size_t steps = s.history().undo.size();
+    const auto removed = s.removeEmptyTracks(error);
+    CHECK(removed == std::vector<std::string>{pad, kit});
+    REQUIRE(s.state().tracks.size() == 1);
+    CHECK(s.state().tracks[0].id == keys);
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(s.removeEmptyTracks(error).empty());  // none is empty now
+    CHECK(s.history().undo.size() == steps + 1);
+    s.undo();
+    CHECK(s.state().tracks.size() == 3);
 }

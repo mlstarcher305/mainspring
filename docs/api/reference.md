@@ -1017,6 +1017,237 @@ await ms.clocks.keyChords({ clock: "a" });
 // error 1004
 ```
 
+### clocks.progressions
+
+List stock chord progressions spelled in a clock's key. The progressions the chord menu's Write a progression from here offers, in the key of the clock: each as the steps of the scale its chords stand on and as chord text, a bar a chord, ready for `clocks.writeChords` (`C | G | Am | F`). Some have a name (Canon, Twelve-bar blues); the others are known by their chords. A scale without seven notes offers no chords and so no progressions. To make each chord last two bars or half a bar afterwards, use `clocks.paceChords`. Changes nothing.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `clock` | `ClockId` | yes | The clock's id. (1 to 64 characters) |
+| `at` | `number` | no | The quarter of the clock whose key is meant, for a clock with key changes. Default 0. (≥ 0) |
+
+Result: `{ clock: ClockId; key: { root: number; scale: string; }; progressions: { /** Its name, or empty for one known by its chords. */ name: string; /** The steps of the scale, one a bar. */ steps: number[]; /** The chords in this key, as `clocks.writeChords` reads them. */ text: string; bars: number; }[]; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: not available.
+
+Example, In A minor (after clocks.setKey):
+
+```ts
+await ms.clocks.progressions({ clock: "a" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.progressions",
+  "params": {
+    "clock": "a"
+  }
+}
+```
+
+```json
+{
+  "clock": "a",
+  "key": {
+    "root": 9,
+    "scale": "minor"
+  },
+  "progressions": [
+    {
+      "bars": 4,
+      "name": "",
+      "steps": [
+        1,
+        5,
+        6,
+        4
+      ],
+      "text": "Am | Em | F | Dm"
+    },
+    {
+      "bars": 4,
+      "name": "",
+      "steps": [
+        1,
+        6,
+        4,
+        5
+      ],
+      "text": "Am | F | Dm | Em"
+    },
+    {
+      "bars": 4,
+      "name": "",
+      "steps": [
+        6,
+        4,
+        1,
+        5
+      ],
+      "text": "F | Dm | Am | Em"
+    },
+    {
+      "bars": 4,
+      "name": "",
+      "steps": [
+        1,
+        4,
+        5,
+        4
+      ],
+      "text": "Am | Dm | Em | Dm"
+    },
+    {
+      "bars": 4,
+      "name": "",
+      "steps": [
+        1,
+        7,
+        6,
+        5
+      ],
+      "text": "Am | G | F | Em"
+    },
+    {
+      "bars": 4,
+      "name": "",
+      "steps": [
+        2,
+        5,
+        1,
+        6
+      ],
+      "text": "Bm7b5 | Em7 | Am7 | Fmaj7"
+    },
+    {
+      "bars": 4,
+      "name": "",
+      "steps": [
+        1,
+        6,
+        2,
+        5
+      ],
+      "text": "Am7 | Fmaj7 | Bm7b5 | Em7"
+    },
+    {
+      "bars": 4,
+      "name": "",
+      "steps": [
+        1,
+        4,
+        6,
+        5
+      ],
+      "text": "Am | Dm | F | Em"
+    },
+    {
+      "bars": 4,
+      "name": "",
+      "steps": [
+        6,
+        5,
+        4,
+        5
+      ],
+      "text": "F | Em | Dm | Em"
+    },
+    {
+      "bars": 4,
+      "name": "",
+      "steps": [
+        4,
+        1,
+        5,
+        6
+      ],
+      "text": "Dm | Am | Em | F"
+    },
+    {
+      "bars": 4,
+      "name": "",
+      "steps": [
+        6,
+        2,
+        5,
+        1
+      ],
+      "text": "Fmaj7 | Bm7b5 | Em7 | Am7"
+    },
+    {
+      "bars": 4,
+      "name": "",
+      "steps": [
+        4,
+        5,
+        3,
+        6
+      ],
+      "text": "Dm7 | Em7 | Cmaj7 | Fmaj7"
+    },
+    {
+      "bars": 8,
+      "name": "Canon",
+      "steps": [
+        1,
+        5,
+        6,
+        3,
+        4,
+        1,
+        4,
+        5
+      ],
+      "text": "Am | Em | F | C | Dm | Am | Dm | Em"
+    },
+    {
+      "bars": 12,
+      "name": "Twelve-bar blues",
+      "steps": [
+        1,
+        1,
+        1,
+        1,
+        4,
+        4,
+        1,
+        1,
+        5,
+        4,
+        1,
+        5
+      ],
+      "text": "Am | Am | Am | Am | Dm | Dm | Am | Am | Em | Dm | Am | Em"
+    }
+  ]
+}
+```
+
+Example, A clock with no key has none:
+
+```ts
+await ms.clocks.progressions({ clock: "a" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.progressions",
+  "params": {
+    "clock": "a"
+  }
+}
+```
+
+```json
+// error 1004
+```
+
 ### clocks.setTuning
 
 Set or clear the tuning of a clock. A clock's tuning says where each key sounds when it is not the usual twelve equal steps to the octave. Every note the clock's tracks play (from clips, from their MIDI effects and from a keyboard played live) then sounds at the nearest key to its tuned pitch, on a MIDI channel of its own with a pitch bend for the rest, the way notes with expression do (MPE): the built-in synth, MPE instruments and MPE hardware play it as written. Clips and MIDI effects keep working with the notes as written; the tuning is applied last, just before the instrument. Give one of `preset` (an id from clocks.tunings), `cents` (the steps of one period above the root, rising, the last one the period: 1200 for an octave) or `scala` (the text of a Scala .scl file). With none of them the clock goes back to twelve equal steps. `a4` is concert pitch, with or without one of those: what the A above middle C sounds at in Hz (432, say), which moves every key by the same amount; left out, it is 440. A tuning with N steps repeats every N keys, so with 19 equal steps an octave is 19 keys. `keys` is a keyboard map for when the keys should not simply take the notes one after another: one entry for each key of a round starting at the root, each the note of the scale that key plays (0 is the root's own) or -1 for a key that stays silent; a seven-note scale on the white keys is [0, -1, 1, -1, 2, 3, -1, 4, -1, 5, -1, 6]. It is one undo step and is saved with the project.
@@ -2894,6 +3125,180 @@ await ms.tracks.duplicate({ track: "bells", transpose: 12 });
 }
 ```
 
+### tracks.transpose
+
+Move every note on a track up or down. A whole part in another register: every note in the track's MIDI clips moves by `semitones` (-12 for an octave down), in one undo step. The key, the chords and the other tracks stay as they are; to move the whole song use `project.transpose`, and for one clip `clips.transpose`. Linked clips on the track move once and stay linked to each other; a clip linked to one on another track is unlinked first, so the other track does not move. Notes that would leave the MIDI range stay where they are. Only a track that plays notes can be transposed, not a drum track or an audio track, and a track without notes is refused.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track whose notes to move. (1 to 64 characters) |
+| `semitones` | `number` | yes | How far, up (positive) or down. 12 is an octave. (≥ -48, ≤ 48) |
+
+Result: `{ /** How many clips moved (linked ones count once). */ clips: number; track: Track; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, The bells an octave down (after clips.addMidi):
+
+```ts
+await ms.tracks.transpose({ track: "bells", semitones: -12 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.transpose",
+  "params": {
+    "track": "bells",
+    "semitones": -12
+  }
+}
+```
+
+```json
+{
+  "clips": 1,
+  "track": {
+    "armed": false,
+    "clips": [
+      {
+        "id": "c1",
+        "lane": 0,
+        "length": 4,
+        "muted": false,
+        "name": "bells",
+        "notes": [
+          {
+            "length": 1,
+            "pitch": 48,
+            "start": 0,
+            "velocity": 0.8
+          },
+          {
+            "length": 1,
+            "pitch": 52,
+            "start": 1,
+            "velocity": 0.8
+          },
+          {
+            "length": 2,
+            "pitch": 55,
+            "start": 2,
+            "velocity": 0.8
+          }
+        ],
+        "start": 0,
+        "type": "midi"
+      }
+    ],
+    "clock": "b",
+    "gain": 0.8,
+    "id": "bells",
+    "input": {
+      "left": -1,
+      "midi": false,
+      "right": -1
+    },
+    "kind": "midi",
+    "look": {
+      "colour": "",
+      "editor": "piano-roll",
+      "holds": [
+        "midi"
+      ],
+      "kindName": "MIDI",
+      "lane": "notes"
+    },
+    "midiEffects": [],
+    "monitor": "auto",
+    "muted": false,
+    "name": "bells",
+    "pan": 0,
+    "player": "stretch",
+    "slots": [
+      {
+        "bypassedForCpu": false,
+        "error": "",
+        "index": 0,
+        "kind": "builtin",
+        "loaded": "Basic synth",
+        "loading": false,
+        "name": "synth",
+        "sandbox": false
+      },
+      {
+        "bypassedForCpu": false,
+        "error": "",
+        "index": 1,
+        "kind": "",
+        "loaded": "",
+        "loading": false,
+        "name": "",
+        "sandbox": false
+      },
+      {
+        "bypassedForCpu": false,
+        "error": "",
+        "index": 2,
+        "kind": "",
+        "loaded": "",
+        "loading": false,
+        "name": "",
+        "sandbox": false
+      },
+      {
+        "bypassedForCpu": false,
+        "error": "",
+        "index": 3,
+        "kind": "",
+        "loaded": "",
+        "loading": false,
+        "name": "",
+        "sandbox": false
+      },
+      {
+        "bypassedForCpu": false,
+        "error": "",
+        "index": 4,
+        "kind": "",
+        "loaded": "",
+        "loading": false,
+        "name": "",
+        "sandbox": false
+      }
+    ],
+    "solo": false
+  }
+}
+```
+
+Example, A track without notes:
+
+```ts
+await ms.tracks.transpose({ track: "bells", semitones: 12 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.transpose",
+  "params": {
+    "track": "bells",
+    "semitones": 12
+  }
+}
+```
+
+```json
+// error 1004
+```
+
 ### tracks.remove
 
 Remove a track and its clips.
@@ -2931,6 +3336,62 @@ await ms.tracks.remove({ track: "bells" });
 {
   "removed": "bells"
 }
+```
+
+### tracks.removeEmpty
+
+Remove every track that has no clip. Tidies up after a template or a sketch: every track with no clip and no recorded take is removed, with its sounds and its mixer strip, in one undo step. Refused when no track is empty, and when every track is (then nothing is on the timeline yet and the tracks are what the project has). Tracks kept empty on purpose, such as a live input or an instrument played by hand, go too, so read `tracks.list` first when in doubt; `project.undo` brings them all back.
+
+No parameters.
+
+Result: `{ /** The tracks that were removed. */ removed: TrackId[]; }`
+
+Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `tracks.changed`
+
+Example, Only the drums have a clip (after clips.addMidi):
+
+```ts
+await ms.tracks.removeEmpty();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.removeEmpty",
+  "params": {}
+}
+```
+
+```json
+{
+  "removed": [
+    "bells"
+  ]
+}
+```
+
+Example, Nothing on the timeline yet:
+
+```ts
+await ms.tracks.removeEmpty();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.removeEmpty",
+  "params": {}
+}
+```
+
+```json
+// error 1004
 ```
 
 ### tracks.move
@@ -14181,6 +14642,68 @@ await ms.markers.form();
 }
 ```
 
+### markers.outline
+
+Read the song as sections: where each is, its chords and which tracks play in it. The whole arrangement in one read, for an agent (or a script) to take in before changing anything. Each marker starts a section that runs to the next marker, to its own end marker, or to the end of the last clip; what lies before the first marker is a section without a marker, and a song without markers is one section. Every section has its place in seconds, its first bar (counted from 1) and its length in bars of the clock, the chords sounding in it written bar by bar (`Am F | C G`, at most 64 bars; a bar without a new chord repeats the one still sounding; empty without chords) and the ids of the tracks that sound in it: those with a clip there that is not muted. `text` says the same in one line a section. Changes nothing.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `clock` | `ClockId` | no | The clock whose bars and chords to read. Default: the first clock. (1 to 64 characters) |
+
+Result: `{ clock: ClockId; sections: Array<{ /** The marker the section starts at; null for what lies before the first marker. */ marker: MarkerId | null; /** The marker's name; empty without a marker. */ name: string; /** Where it starts, in seconds. */ from: number; /** Where it ends, in seconds. */ to: number; /** Its first bar, counted from 1. */ bar: number; /** How many bars it touches. */ bars: number; /** The chords in it, bar by bar. */ chords: string; /** The tracks that sound in it. */ tracks: TrackId[]; }>; /** The outline as text, one line a section. */ text: string; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: not available.
+
+Example, A verse and a chorus (after clocks.writeChords, clips.addMidi, markers.add, markers.add):
+
+```ts
+await ms.markers.outline();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.outline",
+  "params": {}
+}
+```
+
+```json
+{
+  "clock": "a",
+  "sections": [
+    {
+      "bar": 1,
+      "bars": 2,
+      "chords": "C Am | F G",
+      "from": 0,
+      "marker": "m1",
+      "name": "Verse",
+      "to": 4,
+      "tracks": [
+        "drums"
+      ]
+    },
+    {
+      "bar": 3,
+      "bars": 2,
+      "chords": "G | G",
+      "from": 4,
+      "marker": "m2",
+      "name": "Chorus",
+      "to": 8,
+      "tracks": [
+        "drums"
+      ]
+    }
+  ],
+  "text": "Verse: bars 1 to 2. C Am | F G. drums.\nChorus: bars 3 to 4. G | G. drums."
+}
+```
+
 ### markers.update
 
 Rename, move or recolour a marker. Undoable. Only the fields given change. Moving a marker moves its end marker with it, unless end is given too.
@@ -14976,13 +15499,14 @@ await ms.markers.breakBefore({ id: "m9" });
 
 ### markers.sketchSong
 
-Turn one section into the sketch of a whole song. Start from a loop with every part playing, marked as a section. Five copies follow it and the six sections are named Intro, Verse, Chorus, Breakdown, Chorus and Outro, with parts sitting out: no drums and no bass in the intro, no lead in the verse, no drums and no lead in the breakdown, no drums in the outro. A part sits out by having its clips in that section muted, the way `markers.muteTrack` does it, so `markers.muteTrack` brings it back or sends another out. Drums are trigger tracks and tracks with a Drum Machine; the bass is the MIDI track with the lowest notes and the lead the one with the highest, when enough other parts remain. A section is never left silent. What came after the section moves later. Refused when fewer than two tracks have clips in the section. One undo step.
+Turn one section into the sketch of a whole song. Start from a loop with every part playing, marked as a section. Five copies follow it and the six sections are named Intro, Verse, Chorus, Breakdown, Chorus and Outro, with parts sitting out: no drums and no bass in the intro, no lead in the verse, no drums and no lead in the breakdown, no drums in the outro. A part sits out by having its clips in that section muted, the way `markers.muteTrack` does it, so `markers.muteTrack` brings it back or sends another out. Drums are trigger tracks and tracks with a Drum Machine; the bass is the MIDI track with the lowest notes and the lead the one with the highest, when enough other parts remain. A section is never left silent. That is the form `song`. `long` gives eight sections (Intro, Verse, Chorus, Verse, Chorus, Bridge, Chorus, Outro; the bridge plays without drums or lead) and `dance` seven (Intro, Build, Drop, Break, Build, Drop, Outro), where the bass waits for each drop, the lead joins in the builds and the break has no drums. What came after the section moves later. Refused when fewer than two tracks have clips in the section. One undo step.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `id` | `MarkerId` | yes | The marker the section starts at. (1 to 64 characters) |
+| `form` | `"song" \| "long" \| "dance"` | no | The layout of the song. Default song. (one of "song", "long", "dance") |
 
-Result: `{ /** The six sections' markers, in order. */ markers: Marker[]; }`
+Result: `{ /** The sections' markers, in order. */ markers: Marker[]; }`
 
 Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 

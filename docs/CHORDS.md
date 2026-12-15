@@ -141,10 +141,11 @@ changes. The function behind it is `chordsOfKey` in `engine/include/signalbox/Sc
 
 Under it, **Write a progression from here** lists stock progressions spelled in that key, a bar a chord: in
 C major `C G Am F`, `C Am F G`, `Am F C G`, `C F G F`, `C Bdim Am G`, `Dm7 G7 Cmaj7 Am7`, `Cmaj7 Am7 Dm7 G7`,
-the Canon's eight bars and a twelve-bar blues. Picking one writes it from the chord clicked on, over the
+`C F Am G`, `Am G F G`, `F C G Am`, `Am7 Dm7 G7 Cmaj7`, `Fmaj7 G7 Em7 Am7`, the Canon's eight bars and a twelve-bar blues. Picking one writes it from the chord clicked on, over the
 chords that were there. **The chords from here on** then makes each chord from that one on twice as long or
-half as long, for a progression that should move every two bars, or twice a bar. The list is `progressions()` in the same header; from the API, build the text from
-`clocks.keyChords` and hand it to `clocks.writeChords`.
+half as long, for a progression that should move every two bars, or twice a bar. The list is `progressions()` in the same header; from the API,
+`clocks.progressions {clock, at?}` returns the same list spelled in the clock's key (`{name, steps, text, bars}`
+each), and `text` goes straight to `clocks.writeChords`.
 
 **Chord colour from here on** makes the chords from the one clicked on plainer or richer in one step:
 **Plain triads**, **Sevenths** or **Ninths**. With a time selection it is **Chord colour of the selected

@@ -59,6 +59,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clocks.setMeter">clocks.setMeter</a>
 <a href="#clocks.setKey">clocks.setKey</a>
 <a href="#clocks.keyChords">clocks.keyChords</a>
+<a href="#clocks.progressions">clocks.progressions</a>
 <a href="#clocks.setTuning">clocks.setTuning</a>
 <a href="#clocks.tunings">clocks.tunings</a>
 <a href="#clocks.setKeyChanges">clocks.setKeyChanges</a>
@@ -80,7 +81,9 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#tracks.get">tracks.get</a>
 <a href="#tracks.add">tracks.add</a>
 <a href="#tracks.duplicate">tracks.duplicate</a>
+<a href="#tracks.transpose">tracks.transpose</a>
 <a href="#tracks.remove">tracks.remove</a>
+<a href="#tracks.removeEmpty">tracks.removeEmpty</a>
 <a href="#tracks.move">tracks.move</a>
 <a href="#tracks.freeze">tracks.freeze</a>
 <a href="#tracks.bounce">tracks.bounce</a>
@@ -283,6 +286,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#markers.add">markers.add</a>
 <a href="#markers.writeForm">markers.writeForm</a>
 <a href="#markers.form">markers.form</a>
+<a href="#markers.outline">markers.outline</a>
 <a href="#markers.update">markers.update</a>
 <a href="#markers.remove">markers.remove</a>
 <a href="#markers.duplicateSection">markers.duplicateSection</a>
@@ -1243,6 +1247,212 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;jsonrpc&quot;: &quot;2.0&quot;,
   &quot;id&quot;: 1,
   &quot;method&quot;: &quot;clocks.keyChords&quot;,
+  &quot;params&quot;: {
+    &quot;clock&quot;: &quot;a&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="clocks.progressions"><h3>clocks.progressions</h3><p class="sum">List stock chord progressions spelled in a clock's key.</p>
+<p class="desc">The progressions the chord menu's Write a progression from here offers, in the key of the clock: each as the steps of the scale its chords stand on and as chord text, a bar a chord, ready for `clocks.writeChords` (`C | G | Am | F`). Some have a name (Canon, Twelve-bar blues); the others are known by their chords. A scale without seven notes offers no chords and so no progressions. To make each chord last two bars or half a bar afterwards, use `clocks.paceChords`. Changes nothing.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>clock</code> <span class="req">required</span></td><td><code>ClockId</code></td><td>The clock's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>at</code></td><td><code>number</code></td><td>The quarter of the clock whose key is meant, for a clock with key changes. Default 0. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+</table>
+<div>Result: <code>{ clock: ClockId; key: { root: number; scale: string; }; progressions: { /** Its name, or empty for one known by its chords. */ name: string; /** The steps of the scale, one a bar. */ steps: number[]; /** The chords in this key, as `clocks.writeChords` reads them. */ text: string; bars: number; }[]; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">In A minor <span style="font-weight:400">(after clocks.setKey)</span></div>
+<pre>await ms.clocks.progressions({ clock: &quot;a&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clocks.progressions&quot;,
+  &quot;params&quot;: {
+    &quot;clock&quot;: &quot;a&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;clock&quot;: &quot;a&quot;,
+  &quot;key&quot;: {
+    &quot;root&quot;: 9,
+    &quot;scale&quot;: &quot;minor&quot;
+  },
+  &quot;progressions&quot;: [
+    {
+      &quot;bars&quot;: 4,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;steps&quot;: [
+        1,
+        5,
+        6,
+        4
+      ],
+      &quot;text&quot;: &quot;Am | Em | F | Dm&quot;
+    },
+    {
+      &quot;bars&quot;: 4,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;steps&quot;: [
+        1,
+        6,
+        4,
+        5
+      ],
+      &quot;text&quot;: &quot;Am | F | Dm | Em&quot;
+    },
+    {
+      &quot;bars&quot;: 4,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;steps&quot;: [
+        6,
+        4,
+        1,
+        5
+      ],
+      &quot;text&quot;: &quot;F | Dm | Am | Em&quot;
+    },
+    {
+      &quot;bars&quot;: 4,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;steps&quot;: [
+        1,
+        4,
+        5,
+        4
+      ],
+      &quot;text&quot;: &quot;Am | Dm | Em | Dm&quot;
+    },
+    {
+      &quot;bars&quot;: 4,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;steps&quot;: [
+        1,
+        7,
+        6,
+        5
+      ],
+      &quot;text&quot;: &quot;Am | G | F | Em&quot;
+    },
+    {
+      &quot;bars&quot;: 4,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;steps&quot;: [
+        2,
+        5,
+        1,
+        6
+      ],
+      &quot;text&quot;: &quot;Bm7b5 | Em7 | Am7 | Fmaj7&quot;
+    },
+    {
+      &quot;bars&quot;: 4,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;steps&quot;: [
+        1,
+        6,
+        2,
+        5
+      ],
+      &quot;text&quot;: &quot;Am7 | Fmaj7 | Bm7b5 | Em7&quot;
+    },
+    {
+      &quot;bars&quot;: 4,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;steps&quot;: [
+        1,
+        4,
+        6,
+        5
+      ],
+      &quot;text&quot;: &quot;Am | Dm | F | Em&quot;
+    },
+    {
+      &quot;bars&quot;: 4,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;steps&quot;: [
+        6,
+        5,
+        4,
+        5
+      ],
+      &quot;text&quot;: &quot;F | Em | Dm | Em&quot;
+    },
+    {
+      &quot;bars&quot;: 4,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;steps&quot;: [
+        4,
+        1,
+        5,
+        6
+      ],
+      &quot;text&quot;: &quot;Dm | Am | Em | F&quot;
+    },
+    {
+      &quot;bars&quot;: 4,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;steps&quot;: [
+        6,
+        2,
+        5,
+        1
+      ],
+      &quot;text&quot;: &quot;Fmaj7 | Bm7b5 | Em7 | Am7&quot;
+    },
+    {
+      &quot;bars&quot;: 4,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;steps&quot;: [
+        4,
+        5,
+        3,
+        6
+      ],
+      &quot;text&quot;: &quot;Dm7 | Em7 | Cmaj7 | Fmaj7&quot;
+    },
+    {
+      &quot;bars&quot;: 8,
+      &quot;name&quot;: &quot;Canon&quot;,
+      &quot;steps&quot;: [
+        1,
+        5,
+        6,
+        3,
+        4,
+        1,
+        4,
+        5
+      ],
+      &quot;text&quot;: &quot;Am | Em | F | C | Dm | Am | Dm | Em&quot;
+    },
+    {
+      &quot;bars&quot;: 12,
+      &quot;name&quot;: &quot;Twelve-bar blues&quot;,
+      &quot;steps&quot;: [
+        1,
+        1,
+        1,
+        1,
+        4,
+        4,
+        1,
+        1,
+        5,
+        4,
+        1,
+        5
+      ],
+      &quot;text&quot;: &quot;Am | Am | Am | Am | Dm | Dm | Am | Am | Em | Dm | Am | Em&quot;
+    }
+  ]
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A clock with no key has none</div>
+<pre>await ms.clocks.progressions({ clock: &quot;a&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clocks.progressions&quot;,
   &quot;params&quot;: {
     &quot;clock&quot;: &quot;a&quot;
   }
@@ -2709,6 +2919,153 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/tracks/duplicate &quot;bells&quot;</pre>
 </section>
+<section class="m" id="tracks.transpose"><h3>tracks.transpose</h3><p class="sum">Move every note on a track up or down.</p>
+<p class="desc">A whole part in another register: every note in the track's MIDI clips moves by `semitones` (-12 for an octave down), in one undo step. The key, the chords and the other tracks stay as they are; to move the whole song use `project.transpose`, and for one clip `clips.transpose`. Linked clips on the track move once and stay linked to each other; a clip linked to one on another track is unlinked first, so the other track does not move. Notes that would leave the MIDI range stay where they are. Only a track that plays notes can be transposed, not a drum track or an audio track, and a track without notes is refused.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track whose notes to move. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>semitones</code> <span class="req">required</span></td><td><code>number</code></td><td>How far, up (positive) or down. 12 is an octave. <span style="color:var(--muted)">(≥ -48, ≤ 48)</span></td></tr>
+</table>
+<div>Result: <code>{ /** How many clips moved (linked ones count once). */ clips: number; track: Track; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">The bells an octave down <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.tracks.transpose({ track: &quot;bells&quot;, semitones: -12 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;tracks.transpose&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;semitones&quot;: -12
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;clips&quot;: 1,
+  &quot;track&quot;: {
+    &quot;armed&quot;: false,
+    &quot;clips&quot;: [
+      {
+        &quot;id&quot;: &quot;c1&quot;,
+        &quot;lane&quot;: 0,
+        &quot;length&quot;: 4,
+        &quot;muted&quot;: false,
+        &quot;name&quot;: &quot;bells&quot;,
+        &quot;notes&quot;: [
+          {
+            &quot;length&quot;: 1,
+            &quot;pitch&quot;: 48,
+            &quot;start&quot;: 0,
+            &quot;velocity&quot;: 0.8
+          },
+          {
+            &quot;length&quot;: 1,
+            &quot;pitch&quot;: 52,
+            &quot;start&quot;: 1,
+            &quot;velocity&quot;: 0.8
+          },
+          {
+            &quot;length&quot;: 2,
+            &quot;pitch&quot;: 55,
+            &quot;start&quot;: 2,
+            &quot;velocity&quot;: 0.8
+          }
+        ],
+        &quot;start&quot;: 0,
+        &quot;type&quot;: &quot;midi&quot;
+      }
+    ],
+    &quot;clock&quot;: &quot;b&quot;,
+    &quot;gain&quot;: 0.8,
+    &quot;id&quot;: &quot;bells&quot;,
+    &quot;input&quot;: {
+      &quot;left&quot;: -1,
+      &quot;midi&quot;: false,
+      &quot;right&quot;: -1
+    },
+    &quot;kind&quot;: &quot;midi&quot;,
+    &quot;look&quot;: {
+      &quot;colour&quot;: &quot;&quot;,
+      &quot;editor&quot;: &quot;piano-roll&quot;,
+      &quot;holds&quot;: [
+        &quot;midi&quot;
+      ],
+      &quot;kindName&quot;: &quot;MIDI&quot;,
+      &quot;lane&quot;: &quot;notes&quot;
+    },
+    &quot;midiEffects&quot;: [],
+    &quot;monitor&quot;: &quot;auto&quot;,
+    &quot;muted&quot;: false,
+    &quot;name&quot;: &quot;bells&quot;,
+    &quot;pan&quot;: 0,
+    &quot;player&quot;: &quot;stretch&quot;,
+    &quot;slots&quot;: [
+      {
+        &quot;bypassedForCpu&quot;: false,
+        &quot;error&quot;: &quot;&quot;,
+        &quot;index&quot;: 0,
+        &quot;kind&quot;: &quot;builtin&quot;,
+        &quot;loaded&quot;: &quot;Basic synth&quot;,
+        &quot;loading&quot;: false,
+        &quot;name&quot;: &quot;synth&quot;,
+        &quot;sandbox&quot;: false
+      },
+      {
+        &quot;bypassedForCpu&quot;: false,
+        &quot;error&quot;: &quot;&quot;,
+        &quot;index&quot;: 1,
+        &quot;kind&quot;: &quot;&quot;,
+        &quot;loaded&quot;: &quot;&quot;,
+        &quot;loading&quot;: false,
+        &quot;name&quot;: &quot;&quot;,
+        &quot;sandbox&quot;: false
+      },
+      {
+        &quot;bypassedForCpu&quot;: false,
+        &quot;error&quot;: &quot;&quot;,
+        &quot;index&quot;: 2,
+        &quot;kind&quot;: &quot;&quot;,
+        &quot;loaded&quot;: &quot;&quot;,
+        &quot;loading&quot;: false,
+        &quot;name&quot;: &quot;&quot;,
+        &quot;sandbox&quot;: false
+      },
+      {
+        &quot;bypassedForCpu&quot;: false,
+        &quot;error&quot;: &quot;&quot;,
+        &quot;index&quot;: 3,
+        &quot;kind&quot;: &quot;&quot;,
+        &quot;loaded&quot;: &quot;&quot;,
+        &quot;loading&quot;: false,
+        &quot;name&quot;: &quot;&quot;,
+        &quot;sandbox&quot;: false
+      },
+      {
+        &quot;bypassedForCpu&quot;: false,
+        &quot;error&quot;: &quot;&quot;,
+        &quot;index&quot;: 4,
+        &quot;kind&quot;: &quot;&quot;,
+        &quot;loaded&quot;: &quot;&quot;,
+        &quot;loading&quot;: false,
+        &quot;name&quot;: &quot;&quot;,
+        &quot;sandbox&quot;: false
+      }
+    ],
+    &quot;solo&quot;: false
+  }
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A track without notes</div>
+<pre>await ms.tracks.transpose({ track: &quot;bells&quot;, semitones: 12 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;tracks.transpose&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;semitones&quot;: 12
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
 <section class="m" id="tracks.remove"><h3>tracks.remove</h3><p class="sum">Remove a track and its clips.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/tracks/remove track</span><span class="tag">sends tracks.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
@@ -2730,6 +3087,34 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;removed&quot;: &quot;bells&quot;
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/tracks/remove &quot;bells&quot;</pre>
+</section>
+<section class="m" id="tracks.removeEmpty"><h3>tracks.removeEmpty</h3><p class="sum">Remove every track that has no clip.</p>
+<p class="desc">Tidies up after a template or a sketch: every track with no clip and no recorded take is removed, with its sounds and its mixer strip, in one undo step. Refused when no track is empty, and when every track is (then nothing is on the timeline yet and the tracks are what the project has). Tracks kept empty on purpose, such as a live input or an instrument played by hand, go too, so read `tracks.list` first when in doubt; `project.undo` brings them all back.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends tracks.changed</span></div>
+<div>Result: <code>{ /** The tracks that were removed. */ removed: TrackId[]; }</code></div>
+<div style="margin-top:6px">Errors: <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Only the drums have a clip <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.tracks.removeEmpty();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;tracks.removeEmpty&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;removed&quot;: [
+    &quot;bells&quot;
+  ]
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Nothing on the timeline yet</div>
+<pre>await ms.tracks.removeEmpty();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;tracks.removeEmpty&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
 </section>
 <section class="m" id="tracks.move"><h3>tracks.move</h3><p class="sum">Move a track to a new position in the list.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/tracks/move track index</span><span class="tag">sends tracks.changed</span></div>
@@ -12796,6 +13181,53 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;at&quot;: 2
 }</pre></div></div>
 </section>
+<section class="m" id="markers.outline"><h3>markers.outline</h3><p class="sum">Read the song as sections: where each is, its chords and which tracks play in it.</p>
+<p class="desc">The whole arrangement in one read, for an agent (or a script) to take in before changing anything. Each marker starts a section that runs to the next marker, to its own end marker, or to the end of the last clip; what lies before the first marker is a section without a marker, and a song without markers is one section. Every section has its place in seconds, its first bar (counted from 1) and its length in bars of the clock, the chords sounding in it written bar by bar (`Am F | C G`, at most 64 bars; a bar without a new chord repeats the one still sounding; empty without chords) and the ids of the tracks that sound in it: those with a clip there that is not muted. `text` says the same in one line a section. Changes nothing.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>clock</code></td><td><code>ClockId</code></td><td>The clock whose bars and chords to read. Default: the first clock. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ clock: ClockId; sections: Array&lt;{ /** The marker the section starts at; null for what lies before the first marker. */ marker: MarkerId | null; /** The marker's name; empty without a marker. */ name: string; /** Where it starts, in seconds. */ from: number; /** Where it ends, in seconds. */ to: number; /** Its first bar, counted from 1. */ bar: number; /** How many bars it touches. */ bars: number; /** The chords in it, bar by bar. */ chords: string; /** The tracks that sound in it. */ tracks: TrackId[]; }&gt;; /** The outline as text, one line a section. */ text: string; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A verse and a chorus <span style="font-weight:400">(after clocks.writeChords, clips.addMidi, markers.add, markers.add)</span></div>
+<pre>await ms.markers.outline();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.outline&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;clock&quot;: &quot;a&quot;,
+  &quot;sections&quot;: [
+    {
+      &quot;bar&quot;: 1,
+      &quot;bars&quot;: 2,
+      &quot;chords&quot;: &quot;C Am | F G&quot;,
+      &quot;from&quot;: 0,
+      &quot;marker&quot;: &quot;m1&quot;,
+      &quot;name&quot;: &quot;Verse&quot;,
+      &quot;to&quot;: 4,
+      &quot;tracks&quot;: [
+        &quot;drums&quot;
+      ]
+    },
+    {
+      &quot;bar&quot;: 3,
+      &quot;bars&quot;: 2,
+      &quot;chords&quot;: &quot;G | G&quot;,
+      &quot;from&quot;: 4,
+      &quot;marker&quot;: &quot;m2&quot;,
+      &quot;name&quot;: &quot;Chorus&quot;,
+      &quot;to&quot;: 8,
+      &quot;tracks&quot;: [
+        &quot;drums&quot;
+      ]
+    }
+  ],
+  &quot;text&quot;: &quot;Verse: bars 1 to 2. C Am | F G. drums.\nChorus: bars 3 to 4. G | G. drums.&quot;
+}</pre></div></div>
+</section>
 <section class="m" id="markers.update"><h3>markers.update</h3><p class="sum">Rename, move or recolour a marker.</p>
 <p class="desc">Undoable. Only the fields given change. Moving a marker moves its end marker with it, unless end is given too.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends markers.changed</span></div>
@@ -13276,12 +13708,13 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
 </section>
 <section class="m" id="markers.sketchSong"><h3>markers.sketchSong</h3><p class="sum">Turn one section into the sketch of a whole song.</p>
-<p class="desc">Start from a loop with every part playing, marked as a section. Five copies follow it and the six sections are named Intro, Verse, Chorus, Breakdown, Chorus and Outro, with parts sitting out: no drums and no bass in the intro, no lead in the verse, no drums and no lead in the breakdown, no drums in the outro. A part sits out by having its clips in that section muted, the way `markers.muteTrack` does it, so `markers.muteTrack` brings it back or sends another out. Drums are trigger tracks and tracks with a Drum Machine; the bass is the MIDI track with the lowest notes and the lead the one with the highest, when enough other parts remain. A section is never left silent. What came after the section moves later. Refused when fewer than two tracks have clips in the section. One undo step.</p>
+<p class="desc">Start from a loop with every part playing, marked as a section. Five copies follow it and the six sections are named Intro, Verse, Chorus, Breakdown, Chorus and Outro, with parts sitting out: no drums and no bass in the intro, no lead in the verse, no drums and no lead in the breakdown, no drums in the outro. A part sits out by having its clips in that section muted, the way `markers.muteTrack` does it, so `markers.muteTrack` brings it back or sends another out. Drums are trigger tracks and tracks with a Drum Machine; the bass is the MIDI track with the lowest notes and the lead the one with the highest, when enough other parts remain. A section is never left silent. That is the form `song`. `long` gives eight sections (Intro, Verse, Chorus, Verse, Chorus, Bridge, Chorus, Outro; the bridge plays without drums or lead) and `dance` seven (Intro, Build, Drop, Break, Build, Drop, Outro), where the bass waits for each drop, the lead joins in the builds and the break has no drums. What came after the section moves later. Refused when fewer than two tracks have clips in the section. One undo step.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends markers.changed</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>id</code> <span class="req">required</span></td><td><code>MarkerId</code></td><td>The marker the section starts at. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>form</code></td><td><code>&quot;song&quot; | &quot;long&quot; | &quot;dance&quot;</code></td><td>The layout of the song. Default song. <span style="color:var(--muted)">(one of &quot;song&quot;, &quot;long&quot;, &quot;dance&quot;)</span></td></tr>
 </table>
-<div>Result: <code>{ /** The six sections' markers, in order. */ markers: Marker[]; }</code></div>
+<div>Result: <code>{ /** The sections' markers, in order. */ markers: Marker[]; }</code></div>
 <div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">A loop becomes six sections <span style="font-weight:400">(after clips.addMidi, tracks.add, clips.addMidi, markers.add)</span></div>
 <pre>await ms.markers.sketchSong({ id: &quot;m1&quot; });</pre>

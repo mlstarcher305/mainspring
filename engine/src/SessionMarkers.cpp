@@ -172,6 +172,78 @@ std::string Session::songForm(const std::string& clock, double& atSeconds) const
     return text;
 }
 
+std::vector<Session::SectionOutline> Session::songOutline(const std::string& clock) const {
+    std::vector<SectionOutline> out;
+    const ClockModel* c = findClockModel(clock);
+    if (!c) return out;
+    std::shared_ptr<const TimeMap> map;
+    double bar = 4.0;
+    for (const auto& info : state().clocks)
+        if (info.id == c->id) {
+            map = info.map;
+            bar = Meter{info.numerator, info.denominator}.quartersPerBar();
+        }
+    const auto barAt = [&](double q) { return map ? map->barAt(q) : static_cast<int>(std::floor(q / bar + 1e-9)); };
+    const auto barQuarter = [&](int b) { return map ? map->barQuarter(b) : b * bar; };
+    double songEnd = 0.0;
+    for (const auto& t : tracks_)
+        for (const auto& clip : t.clips) songEnd = std::max(songEnd, secondsAt(t.clock, clipEndQuarter(t, clip)));
+    // The stretches: before the first marker, then each marker's section.
+    auto sorted = markers_;
+    std::stable_sort(sorted.begin(), sorted.end(), [](const MarkerInfo& x, const MarkerInfo& y) { return x.seconds < y.seconds; });
+    const double firstMarker = sorted.empty() ? songEnd : sorted.front().seconds;
+    bool before = false;  // a clip before the first marker
+    for (const auto& t : tracks_) before = before || !clipsBetween({t.id}, 0.0, firstMarker).empty();
+    if (firstMarker > 1e-6 && before) {
+        SectionOutline lead;
+        lead.to = firstMarker;
+        out.push_back(lead);
+    }
+    for (const auto& m : sorted) {
+        SectionOutline section;
+        section.marker = m.id;
+        section.name = m.name;
+        if (!sectionRange(m.id, section.from, section.to)) continue;
+        out.push_back(section);
+    }
+    for (auto& section : out) {
+        const double qFrom = quarterAt(c->id, section.from), qTo = quarterAt(c->id, section.to);
+        const int first = barAt(qFrom + 1e-6);
+        int last = barAt(qTo - 1e-6);
+        if (last < first) last = first;
+        section.bar = first + 1;
+        section.bars = last - first + 1;
+        // The chords bar by bar: those that start in the bar, or the one still sounding.
+        if (!c->chords.empty()) {
+            const int shown = std::min(section.bars, 64);
+            std::string held;
+            for (const auto& chord : c->chords)
+                if (chord.quarter <= barQuarter(first) + 1e-6) held = chordName(chord.root, chord.type, chord.bass);
+            for (int b = first; b < first + shown; ++b) {
+                const double a = barQuarter(b), z = barQuarter(b + 1);
+                std::string text;
+                for (const auto& chord : c->chords) {
+                    if (chord.quarter < a - 1e-6 || chord.quarter >= z - 1e-6) continue;
+                    // A chord that starts after the bar line follows the one held into the bar.
+                    if (text.empty() && chord.quarter > a + 1e-6 && !held.empty()) text = held;
+                    held = chordName(chord.root, chord.type, chord.bass);
+                    text += (text.empty() ? "" : " ") + held;
+                }
+                if (text.empty()) text = held;
+                if (text.empty()) continue;
+                section.chords += (section.chords.empty() ? "" : " | ") + text;
+            }
+        }
+        for (const auto& t : tracks_) {
+            bool sounds = false;
+            for (const auto& ref : clipsBetween({t.id}, section.from, section.to))
+                for (const auto& clip : t.clips) sounds = sounds || (clip.id == ref.clip && !clip.muted);
+            if (sounds) section.tracks.push_back(t.id);
+        }
+    }
+    return out;
+}
+
 bool Session::updateMarker(const MarkerInfo& marker, std::string& error, bool endAsGiven) {
     auto it = std::find_if(markers_.begin(), markers_.end(), [&](const MarkerInfo& m) { return m.id == marker.id; });
     if (it == markers_.end()) {

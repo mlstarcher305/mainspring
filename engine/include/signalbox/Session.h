@@ -506,6 +506,18 @@ public:
     // and the track is named for the move ("Lead +12"). One undo step.
     // Returns the new track's id, or nothing and an error.
     std::string doubleTrack(const std::string& id, int semitones, std::string& error);
+    // Moves every note in a track's MIDI clips by `semitones` (1 to 48 either
+    // way): a part an octave lower, say. Linked clips move once per link; a
+    // clip linked to one on another track is unlinked first, so the other
+    // track stays as it is. The key and chords stay. Returns how many clips
+    // moved, or -1 and an error (no such track, a drum or audio track, no
+    // notes). One undo step, "Transpose track".
+    int transposeTrack(const std::string& id, int semitones, std::string& error);
+    // Tidies up after a template or a sketch: removes every track that has no
+    // clip and no take, in one undo step ("Remove empty tracks"). Refuses,
+    // with an error, when no track is empty or when every track is (a project
+    // keeps what it has until something is on the timeline). Returns the ids.
+    std::vector<std::string> removeEmptyTracks(std::string& error);
     bool renameTrack(const std::string& id, const std::string& name);
     bool setTrackClock(const std::string& id, const std::string& clock);
     bool setGain(const std::string& id, float gain);
@@ -997,7 +1009,10 @@ public:
     // pitched parts remain. A section is never left silent. Returns the six
     // markers in order; empty with `error` when there is no such section or
     // fewer than two tracks play in it. One undo step.
-    std::vector<std::string> sketchSong(const std::string& markerId, std::string& error);
+    // `form` picks the layout: "song" (the six above), "long" (Intro, Verse,
+    // Chorus, Verse, Chorus, Bridge, Chorus, Outro) or "dance" (Intro, Build,
+    // Drop, Break, Build, Drop, Outro, where the bass waits for the drop).
+    std::vector<std::string> sketchSong(const std::string& markerId, std::string& error, const std::string& form = "song");
     // Moves the whole song to another key: every clock's key, key changes and
     // chords, and the notes of every MIDI clip on `trackIds`, by `semitones`
     // (-24 to 24, not 0). With no tracks named, every track that
@@ -1190,6 +1205,21 @@ public:
     // follows it. `atSeconds` is where the first marker is. Empty when there
     // are no markers or no such clock.
     std::string songForm(const std::string& clock, double& atSeconds) const;
+    // The song read as sections, for a person or an agent to take in at once:
+    // each marker's section (and what lies before the first marker, with no
+    // marker id; the whole song as one section when there are no markers) with
+    // where it is, its first bar (counted from 1) and length in bars of
+    // `clock`, the chords sounding in it written bar by bar ("Am F | C G"),
+    // and the tracks that sound in it (a clip there that is not muted).
+    // Empty when the clock is unknown or nothing is on the timeline.
+    struct SectionOutline {
+        std::string marker, name;
+        double from = 0.0, to = 0.0;
+        int bar = 1, bars = 0;
+        std::string chords;
+        std::vector<std::string> tracks;
+    };
+    std::vector<SectionOutline> songOutline(const std::string& clock) const;
     bool removeMarker(const std::string& id);
     // Bumped by every marker change (to notice them without a listener).
     uint64_t markersGeneration() const { return markersGen_; }

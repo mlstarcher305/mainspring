@@ -242,7 +242,7 @@ std::string Session::duplicateSection(const std::string& markerId, std::string& 
     return made;
 }
 
-std::vector<std::string> Session::sketchSong(const std::string& markerId, std::string& error) {
+std::vector<std::string> Session::sketchSong(const std::string& markerId, std::string& error, const std::string& form) {
     double a = 0.0, b = 0.0;
     if (!sectionRange(markerId, a, b) || b - a < 1e-6) {
         error = "No section starts at marker '" + markerId + "': it is unknown or nothing comes after it";
@@ -287,9 +287,20 @@ std::vector<std::string> Session::sketchSong(const std::string& markerId, std::s
         int colour;
         bool noDrums, noBass, noLead;
     };
-    const Part parts[] = {{"Intro", 0, true, true, false},     {"Verse", 1, false, false, true}, {"Chorus", 2, false, false, false},
-                          {"Breakdown", 3, true, false, true}, {"Chorus", 2, false, false, false}, {"Outro", 0, true, false, false}};
-    const size_t count = sizeof(parts) / sizeof(parts[0]);
+    static const std::vector<Part> kSong = {{"Intro", 0, true, true, false},     {"Verse", 1, false, false, true}, {"Chorus", 2, false, false, false},
+                                            {"Breakdown", 3, true, false, true}, {"Chorus", 2, false, false, false}, {"Outro", 0, true, false, false}};
+    static const std::vector<Part> kLong = {{"Intro", 0, true, true, false},   {"Verse", 1, false, false, true},  {"Chorus", 2, false, false, false},
+                                            {"Verse", 1, false, false, true},  {"Chorus", 2, false, false, false}, {"Bridge", 3, true, false, true},
+                                            {"Chorus", 2, false, false, false}, {"Outro", 0, true, false, false}};
+    static const std::vector<Part> kDance = {{"Intro", 0, false, true, true}, {"Build", 4, false, true, false}, {"Drop", 2, false, false, false},
+                                             {"Break", 3, true, true, false}, {"Build", 4, false, true, false}, {"Drop", 2, false, false, false},
+                                             {"Outro", 0, false, true, true}};
+    if (form != "song" && form != "long" && form != "dance") {
+        error = "The form is song, long or dance";
+        return {};
+    }
+    const std::vector<Part>& parts = form == "long" ? kLong : form == "dance" ? kDance : kSong;
+    const size_t count = parts.size();
 
     EditScope editScope(*this, "Sketch a song");
     // Whole copies first, each straight after the section; then the names and what sits out.

@@ -1151,10 +1151,19 @@ private:
             std::string error;
             if (safe && safe->owner_.host_.session().duplicateSection(marker.id, error).empty()) safe->owner_.host_.log(juce::String(error));
         });
-        menu.addItem("Sketch a song from this section", open && section, false, [safe, marker] {
-            std::string error;
-            if (safe && safe->owner_.host_.session().sketchSong(marker.id, error).empty()) safe->owner_.host_.log(juce::String(error));
-        });
+        {
+            // One section with every part playing becomes the outline of a song: copies, named, with parts sitting out.
+            juce::PopupMenu forms;
+            const std::pair<const char*, const char*> layouts[] = {{"A short song (six sections)", "song"},
+                                                                   {"A longer song (eight sections)", "long"},
+                                                                   {"A dance track (build, drop, break)", "dance"}};
+            for (const auto& [label, form] : layouts)
+                forms.addItem(label, [safe, marker, form = std::string(form)] {
+                    std::string error;
+                    if (safe && safe->owner_.host_.session().sketchSong(marker.id, error, form).empty()) safe->owner_.host_.log(juce::String(error));
+                });
+            menu.addSubMenu("Sketch a song from this section", forms, open && section);
+        }
         {
             // Only when another section carries this one's name.
             bool twin = false;
@@ -2498,9 +2507,30 @@ private:
                 for (const auto& beat : kStarterBeats) {
                     if (beat.fill && !fills) beats.addSeparator();
                     fills = fills || beat.fill;
-                    beats.addItem(id++, beat.name, true, c.pattern == beat.pattern);
+                    beats.addItem(id++, beat.name, true, beatWithoutFill(c.pattern) == beat.pattern);
                 }
                 m.addSubMenu("Change the beat to", beats, !owner_.locked_);
+                // A fill in every 2nd, 4th or 8th bar of a clip written as a pattern (ids 1500 + 10 per length + the fill; 1499 takes it out).
+                if (!c.pattern.empty()) {
+                    const std::string plain = beatWithoutFill(c.pattern);
+                    juce::PopupMenu every;
+                    const int lengths[] = {2, 4, 8};
+                    for (int e = 0; e < 3; ++e) {
+                        juce::PopupMenu which;
+                        int f = 0;
+                        for (const auto& beat : kStarterBeats) {
+                            if (!beat.fill) continue;
+                            const juce::String name = juce::String(beat.name).fromFirstOccurrenceOf("Fill: ", false, false);
+                            which.addItem(1500 + e * 10 + f, name.substring(0, 1).toUpperCase() + name.substring(1), true,
+                                          c.pattern == beatWithFill(plain, beat.pattern, lengths[e]));
+                            ++f;
+                        }
+                        every.addSubMenu(juce::String(lengths[e]) + " bars", which);
+                    }
+                    every.addSeparator();
+                    every.addItem(1499, "No fills", plain != c.pattern);
+                    m.addSubMenu("A fill every", every, !owner_.locked_);
+                }
             }
         }
         {
@@ -2667,6 +2697,20 @@ private:
                 s.beginEdit("Change the beat");
                 if (!s.setClipPattern(t, clip.id, kStarterBeats[r - 1400].pattern, cycle, error)) safe->owner_.host_.log("Beat: " + juce::String(error));
                 else s.renameClip(t, clip.id, kStarterBeats[r - 1400].name);
+                s.endEdit();
+            }
+            if (r >= 1499 && r < 1530 && !clip.pattern.empty()) {
+                const std::string plain = beatWithoutFill(clip.pattern);
+                std::string text = plain;
+                if (r >= 1500) {
+                    const int lengths[] = {2, 4, 8};
+                    int f = (r - 1500) % 10;
+                    for (const auto& beat : kStarterBeats)
+                        if (beat.fill && f-- == 0) text = beatWithFill(plain, beat.pattern, lengths[(r - 1500) / 10]);
+                }
+                std::string error;
+                s.beginEdit(r >= 1500 ? "A fill every few bars" : "No fills");
+                if (!s.setClipPattern(t, clip.id, text, clip.patternCycle, error)) safe->owner_.host_.log("Fill: " + juce::String(error));
                 s.endEdit();
             }
             if (r == 36) {
@@ -4049,6 +4093,30 @@ juce::PopupMenu ArrangeView::headerMenu(const std::string& trackId) {
                     });
                 });
             m.addSubMenu("Double this track", doubles, open);
+            // The part itself in another register: every note on the track, the chords and the other tracks left alone.
+            juce::PopupMenu moves;
+            const std::pair<const char*, int> steps[] = {{"Up an octave", 12}, {"Down an octave", -12}, {"Up a semitone", 1}, {"Down a semitone", -1}};
+            for (const auto& [label, semitones] : steps)
+                moves.addItem(label, [safe, trackId, semitones = semitones] {
+                    if (!safe) return;
+                    std::string error;
+                    if (safe->host_.session().transposeTrack(trackId, semitones, error) < 0) safe->host_.log("Transpose: " + juce::String(error));
+                });
+            m.addSubMenu("Move this track's notes", moves, open);
+        }
+        // Tidying up: the tracks nothing was written on (not offered while the whole project is empty).
+        {
+            int empty = 0;
+            for (const auto& t : state_.tracks) empty += t.clips.empty() ? 1 : 0;
+            if (empty > 0 && empty < static_cast<int>(state_.tracks.size()))
+                m.addItem(empty == 1 ? juce::String("Remove the track without clips") : "Remove the " + juce::String(empty) + " tracks without clips", open, false, [safe] {
+                    if (!safe) return;
+                    Session* s = &safe->host_.session();
+                    juce::MessageManager::callAsync([safe, s] {
+                        std::string error;
+                        if (safe && s->removeEmptyTracks(error).empty()) safe->host_.log("Tidy up: " + juce::String(error));
+                    });
+                });
         }
         // A first stereo picture for the whole song: drums, bass and lead in the middle, the rest either side.
         m.addItem("Pan the tracks apart", open, false, [safe] {

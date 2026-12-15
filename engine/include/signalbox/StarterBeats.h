@@ -8,6 +8,8 @@
 // a line to add a beat.
 #pragma once
 
+#include <string>
+
 namespace signalbox {
 
 struct StarterBeat {
@@ -37,5 +39,42 @@ inline constexpr StarterBeat kStarterBeats[] = {
     {"Fill: build-up", "bd*4, sn*2 sn*4 sn*8 sn*8", true},
     {"Fill: last beat", "bd ~ [bd bd] ~, ~ sn ~ [sn sn sn sn], hh*6 ~ ~", true},
 };
+
+// A beat that plays `fill` in place of itself every `every`th bar (2 to 16):
+// "<[beat] [beat] [beat] [fill]>", one of the turns each cycle. Both are
+// pattern text of one bar.
+inline std::string beatWithFill(const std::string& beat, const std::string& fill, int every) {
+    if (every < 2) every = 2;
+    if (every > 16) every = 16;
+    std::string text = "<";
+    for (int i = 1; i < every; ++i) text += "[" + beat + "] ";
+    return text + "[" + fill + "]>";
+}
+
+// The beat inside text that beatWithFill made; any other text comes back as it is.
+inline std::string beatWithoutFill(const std::string& text) {
+    if (text.size() < 6 || text.compare(0, 2, "<[") != 0 || text.compare(text.size() - 2, 2, "]>") != 0) return text;
+    int depth = 0;
+    std::string beat;
+    for (size_t i = 1; i < text.size() && beat.empty(); ++i) {
+        if (text[i] == '[') ++depth;
+        if (text[i] == ']' && --depth == 0) beat = text.substr(2, i - 2);
+    }
+    // Only the shape beatWithFill writes: the same beat one or more times, then one more group.
+    std::string lead = "<";
+    for (int every = 2; every <= 16 && !beat.empty(); ++every) {
+        lead += "[" + beat + "] ";
+        if (text.compare(0, lead.size() + 1, lead + "[") != 0) break;
+        depth = 0;
+        for (size_t i = lead.size(); i < text.size(); ++i) {
+            if (text[i] == '[') ++depth;
+            if (text[i] == ']' && --depth == 0) {
+                if (i + 2 == text.size()) return beat;
+                break;
+            }
+        }
+    }
+    return text;
+}
 
 }  // namespace signalbox

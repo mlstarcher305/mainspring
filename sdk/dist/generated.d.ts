@@ -1754,6 +1754,30 @@ export type ClocksKeyChordsResult = {
         name: string;
     }[];
 };
+/** Parameters of clocks.progressions. */
+export interface ClocksProgressionsParams {
+    /** The clock's id. */
+    clock: ClockId;
+    /** The quarter of the clock whose key is meant, for a clock with key changes. Default 0. */
+    at?: number;
+}
+/** Result of clocks.progressions. */
+export type ClocksProgressionsResult = {
+    clock: ClockId;
+    key: {
+        root: number;
+        scale: string;
+    };
+    progressions: {
+        /** Its name, or empty for one known by its chords. */
+        name: string;
+        /** The steps of the scale, one a bar. */
+        steps: number[];
+        /** The chords in this key, as `clocks.writeChords` reads them. */
+        text: string;
+        bars: number;
+    }[];
+};
 /** Parameters of clocks.setTuning. */
 export interface ClocksSetTuningParams {
     /** The clock's id. */
@@ -1970,6 +1994,19 @@ export interface TracksDuplicateParams {
 }
 /** Result of tracks.duplicate. */
 export type TracksDuplicateResult = Track;
+/** Parameters of tracks.transpose. */
+export interface TracksTransposeParams {
+    /** The track whose notes to move. */
+    track: TrackId;
+    /** How far, up (positive) or down. 12 is an octave. */
+    semitones: number;
+}
+/** Result of tracks.transpose. */
+export type TracksTransposeResult = {
+    /** How many clips moved (linked ones count once). */
+    clips: number;
+    track: Track;
+};
 /** Parameters of tracks.remove. */
 export interface TracksRemoveParams {
     /** The track's id. */
@@ -1978,6 +2015,11 @@ export interface TracksRemoveParams {
 /** Result of tracks.remove. */
 export type TracksRemoveResult = {
     removed: TrackId;
+};
+/** Result of tracks.removeEmpty. */
+export type TracksRemoveEmptyResult = {
+    /** The tracks that were removed. */
+    removed: TrackId[];
 };
 /** Parameters of tracks.move. */
 export interface TracksMoveParams {
@@ -3858,6 +3900,35 @@ export type MarkersFormResult = {
     /** Where the first marker is, in seconds; 0 when there are none. */
     at: number;
 };
+/** Parameters of markers.outline. */
+export interface MarkersOutlineParams {
+    /** The clock whose bars and chords to read. Default: the first clock. */
+    clock?: ClockId;
+}
+/** Result of markers.outline. */
+export type MarkersOutlineResult = {
+    clock: ClockId;
+    sections: Array<{
+        /** The marker the section starts at; null for what lies before the first marker. */
+        marker: MarkerId | null;
+        /** The marker's name; empty without a marker. */
+        name: string;
+        /** Where it starts, in seconds. */
+        from: number;
+        /** Where it ends, in seconds. */
+        to: number;
+        /** Its first bar, counted from 1. */
+        bar: number;
+        /** How many bars it touches. */
+        bars: number;
+        /** The chords in it, bar by bar. */
+        chords: string;
+        /** The tracks that sound in it. */
+        tracks: TrackId[];
+    }>;
+    /** The outline as text, one line a section. */
+    text: string;
+};
 /** Parameters of markers.update. */
 export interface MarkersUpdateParams {
     /** The marker. */
@@ -4026,10 +4097,12 @@ export type MarkersBreakBeforeResult = {
 export interface MarkersSketchSongParams {
     /** The marker the section starts at. */
     id: MarkerId;
+    /** The layout of the song. Default song. */
+    form?: "song" | "long" | "dance";
 }
 /** Result of markers.sketchSong. */
 export type MarkersSketchSongResult = {
-    /** The six sections' markers, in order. */
+    /** The sections' markers, in order. */
     markers: Marker[];
 };
 /** Parameters of mixer.controls. */
@@ -5202,6 +5275,10 @@ export interface Methods {
         params: ClocksKeyChordsParams;
         result: ClocksKeyChordsResult;
     };
+    "clocks.progressions": {
+        params: ClocksProgressionsParams;
+        result: ClocksProgressionsResult;
+    };
     "clocks.setTuning": {
         params: ClocksSetTuningParams;
         result: ClocksSetTuningResult;
@@ -5282,9 +5359,17 @@ export interface Methods {
         params: TracksDuplicateParams;
         result: TracksDuplicateResult;
     };
+    "tracks.transpose": {
+        params: TracksTransposeParams;
+        result: TracksTransposeResult;
+    };
     "tracks.remove": {
         params: TracksRemoveParams;
         result: TracksRemoveResult;
+    };
+    "tracks.removeEmpty": {
+        params: Record<string, never>;
+        result: TracksRemoveEmptyResult;
     };
     "tracks.move": {
         params: TracksMoveParams;
@@ -5889,6 +5974,10 @@ export interface Methods {
     "markers.form": {
         params: MarkersFormParams;
         result: MarkersFormResult;
+    };
+    "markers.outline": {
+        params: MarkersOutlineParams;
+        result: MarkersOutlineResult;
     };
     "markers.update": {
         params: MarkersUpdateParams;
@@ -6540,6 +6629,12 @@ export declare class GeneratedApi {
          */
         keyChords: (params: ClocksKeyChordsParams) => Promise<ClocksKeyChordsResult>;
         /**
+         * List stock chord progressions spelled in a clock's key.
+         * The progressions the chord menu's Write a progression from here offers, in the key of the clock: each as the steps of the scale its chords stand on and as chord text, a bar a chord, ready for `clocks.writeChords` (`C | G | Am | F`). Some have a name (Canon, Twelve-bar blues); the others are known by their chords. A scale without seven notes offers no chords and so no progressions. To make each chord last two bars or half a bar afterwards, use `clocks.paceChords`. Changes nothing.
+         * Errors: NotFound, InvalidValue.
+         */
+        progressions: (params: ClocksProgressionsParams) => Promise<ClocksProgressionsResult>;
+        /**
          * Set or clear the tuning of a clock.
          * A clock's tuning says where each key sounds when it is not the usual twelve equal steps to the octave. Every note the clock's tracks play (from clips, from their MIDI effects and from a keyboard played live) then sounds at the nearest key to its tuned pitch, on a MIDI channel of its own with a pitch bend for the rest, the way notes with expression do (MPE): the built-in synth, MPE instruments and MPE hardware play it as written. Clips and MIDI effects keep working with the notes as written; the tuning is applied last, just before the instrument. Give one of `preset` (an id from clocks.tunings), `cents` (the steps of one period above the root, rising, the last one the period: 1200 for an octave) or `scala` (the text of a Scala .scl file). With none of them the clock goes back to twelve equal steps. `a4` is concert pitch, with or without one of those: what the A above middle C sounds at in Hz (432, say), which moves every key by the same amount; left out, it is 440. A tuning with N steps repeats every N keys, so with 19 equal steps an octave is 19 keys. `keys` is a keyboard map for when the keys should not simply take the notes one after another: one entry for each key of a round starting at the root, each the note of the scale that key plays (0 is the root's own) or -1 for a key that stays silent; a seven-note scale on the white keys is [0, -1, 1, -1, 2, 3, -1, 4, -1, 5, -1, 6]. It is one undo step and is saved with the project.
          * Errors: NotFound, InvalidValue, ShowLocked.
@@ -6658,10 +6753,22 @@ export declare class GeneratedApi {
          */
         duplicate: (params: TracksDuplicateParams) => Promise<TracksDuplicateResult>;
         /**
+         * Move every note on a track up or down.
+         * A whole part in another register: every note in the track's MIDI clips moves by `semitones` (-12 for an octave down), in one undo step. The key, the chords and the other tracks stay as they are; to move the whole song use `project.transpose`, and for one clip `clips.transpose`. Linked clips on the track move once and stay linked to each other; a clip linked to one on another track is unlinked first, so the other track does not move. Notes that would leave the MIDI range stay where they are. Only a track that plays notes can be transposed, not a drum track or an audio track, and a track without notes is refused.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        transpose: (params: TracksTransposeParams) => Promise<TracksTransposeResult>;
+        /**
          * Remove a track and its clips.
          * Errors: NotFound, ShowLocked.
          */
         remove: (params: TracksRemoveParams) => Promise<TracksRemoveResult>;
+        /**
+         * Remove every track that has no clip.
+         * Tidies up after a template or a sketch: every track with no clip and no recorded take is removed, with its sounds and its mixer strip, in one undo step. Refused when no track is empty, and when every track is (then nothing is on the timeline yet and the tracks are what the project has). Tracks kept empty on purpose, such as a live input or an instrument played by hand, go too, so read `tracks.list` first when in doubt; `project.undo` brings them all back.
+         * Errors: InvalidValue, ShowLocked.
+         */
+        removeEmpty: () => Promise<TracksRemoveEmptyResult>;
         /**
          * Move a track to a new position in the list.
          * Errors: NotFound, ShowLocked.
@@ -7742,6 +7849,12 @@ export declare class GeneratedApi {
          */
         form: (params?: MarkersFormParams) => Promise<MarkersFormResult>;
         /**
+         * Read the song as sections: where each is, its chords and which tracks play in it.
+         * The whole arrangement in one read, for an agent (or a script) to take in before changing anything. Each marker starts a section that runs to the next marker, to its own end marker, or to the end of the last clip; what lies before the first marker is a section without a marker, and a song without markers is one section. Every section has its place in seconds, its first bar (counted from 1) and its length in bars of the clock, the chords sounding in it written bar by bar (`Am F | C G`, at most 64 bars; a bar without a new chord repeats the one still sounding; empty without chords) and the ids of the tracks that sound in it: those with a clip there that is not muted. `text` says the same in one line a section. Changes nothing.
+         * Errors: NotFound, InvalidValue.
+         */
+        outline: (params?: MarkersOutlineParams) => Promise<MarkersOutlineResult>;
+        /**
          * Rename, move or recolour a marker.
          * Undoable. Only the fields given change. Moving a marker moves its end marker with it, unless end is given too.
          * Errors: NotFound, InvalidValue, ShowLocked.
@@ -7815,7 +7928,7 @@ export declare class GeneratedApi {
         breakBefore: (params: MarkersBreakBeforeParams) => Promise<MarkersBreakBeforeResult>;
         /**
          * Turn one section into the sketch of a whole song.
-         * Start from a loop with every part playing, marked as a section. Five copies follow it and the six sections are named Intro, Verse, Chorus, Breakdown, Chorus and Outro, with parts sitting out: no drums and no bass in the intro, no lead in the verse, no drums and no lead in the breakdown, no drums in the outro. A part sits out by having its clips in that section muted, the way `markers.muteTrack` does it, so `markers.muteTrack` brings it back or sends another out. Drums are trigger tracks and tracks with a Drum Machine; the bass is the MIDI track with the lowest notes and the lead the one with the highest, when enough other parts remain. A section is never left silent. What came after the section moves later. Refused when fewer than two tracks have clips in the section. One undo step.
+         * Start from a loop with every part playing, marked as a section. Five copies follow it and the six sections are named Intro, Verse, Chorus, Breakdown, Chorus and Outro, with parts sitting out: no drums and no bass in the intro, no lead in the verse, no drums and no lead in the breakdown, no drums in the outro. A part sits out by having its clips in that section muted, the way `markers.muteTrack` does it, so `markers.muteTrack` brings it back or sends another out. Drums are trigger tracks and tracks with a Drum Machine; the bass is the MIDI track with the lowest notes and the lead the one with the highest, when enough other parts remain. A section is never left silent. That is the form `song`. `long` gives eight sections (Intro, Verse, Chorus, Verse, Chorus, Bridge, Chorus, Outro; the bridge plays without drums or lead) and `dance` seven (Intro, Build, Drop, Break, Build, Drop, Outro), where the bass waits for each drop, the lead joins in the builds and the break has no drums. What came after the section moves later. Refused when fewer than two tracks have clips in the section. One undo step.
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         sketchSong: (params: MarkersSketchSongParams) => Promise<MarkersSketchSongResult>;

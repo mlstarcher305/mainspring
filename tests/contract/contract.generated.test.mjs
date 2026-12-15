@@ -127,6 +127,13 @@ describe("clocks.keyChords", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clocks.keyChords", { notAParam: 1 }, -32602)));
 });
 
+describe("clocks.progressions", () => {
+  test("example: In A minor", () => withServer([{"method":"clocks.setKey","params":{"clock":"a","root":9,"scale":"minor"}}], (s) => expectResult(s, "clocks.progressions", {"clock":"a"}, {"clock":"a","key":{"root":9,"scale":"minor"},"progressions":[{"bars":4,"name":"","steps":[1,5,6,4],"text":"Am | Em | F | Dm"},{"bars":4,"name":"","steps":[1,6,4,5],"text":"Am | F | Dm | Em"},{"bars":4,"name":"","steps":[6,4,1,5],"text":"F | Dm | Am | Em"},{"bars":4,"name":"","steps":[1,4,5,4],"text":"Am | Dm | Em | Dm"},{"bars":4,"name":"","steps":[1,7,6,5],"text":"Am | G | F | Em"},{"bars":4,"name":"","steps":[2,5,1,6],"text":"Bm7b5 | Em7 | Am7 | Fmaj7"},{"bars":4,"name":"","steps":[1,6,2,5],"text":"Am7 | Fmaj7 | Bm7b5 | Em7"},{"bars":4,"name":"","steps":[1,4,6,5],"text":"Am | Dm | F | Em"},{"bars":4,"name":"","steps":[6,5,4,5],"text":"F | Em | Dm | Em"},{"bars":4,"name":"","steps":[4,1,5,6],"text":"Dm | Am | Em | F"},{"bars":4,"name":"","steps":[6,2,5,1],"text":"Fmaj7 | Bm7b5 | Em7 | Am7"},{"bars":4,"name":"","steps":[4,5,3,6],"text":"Dm7 | Em7 | Cmaj7 | Fmaj7"},{"bars":8,"name":"Canon","steps":[1,5,6,3,4,1,4,5],"text":"Am | Em | F | C | Dm | Am | Dm | Em"},{"bars":12,"name":"Twelve-bar blues","steps":[1,1,1,1,4,4,1,1,5,4,1,5],"text":"Am | Am | Am | Am | Dm | Dm | Am | Am | Em | Dm | Am | Em"}]}, ["/key","/progressions/0/text"])));
+  test("example: A clock with no key has none", () => withServer([], (s) => expectError(s, "clocks.progressions", {"clock":"a"}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clocks.progressions", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clocks.progressions", { notAParam: 1 }, -32602)));
+});
+
 describe("clocks.setTuning", () => {
   test("example: Put clock a in quarter tones around A 440", () => withServer([], (s) => expectResult(s, "clocks.setTuning", {"clock":"a","preset":"24equal","root":69}, {"id":"a","bpm":120,"meter":{"numerator":4,"denominator":4},"link":null,"quarter":0,"bar":1,"beat":1,"tuning":{"id":"24equal","name":"24 equal steps (quarter tones)","root":69,"cents":[50,100,150,200,250,300,350,400,450,500,550,600,650,700,750,800,850,900,950,1000,1050,1100,1150,1200],"a4":440}}, ["/tuning"])));
   test("emits clocks.changed", () => withServer([], (s) => expectEvent(s, "clocks.setTuning", {"clock":"a","preset":"24equal","root":69}, "clocks.changed")));
@@ -278,12 +285,27 @@ describe("tracks.duplicate", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "tracks.duplicate", { notAParam: 1 }, -32602)));
 });
 
+describe("tracks.transpose", () => {
+  test("example: The bells an octave down", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4,"notes":[{"start":0,"length":1,"pitch":60,"velocity":0.8},{"start":1,"length":1,"pitch":64,"velocity":0.8},{"start":2,"length":2,"pitch":67,"velocity":0.8}]}}], (s) => expectResult(s, "tracks.transpose", {"track":"bells","semitones":-12}, {"clips":1,"track":{"armed":false,"clips":[{"id":"c1","lane":0,"length":4,"muted":false,"name":"bells","notes":[{"length":1,"pitch":48,"start":0,"velocity":0.8},{"length":1,"pitch":52,"start":1,"velocity":0.8},{"length":2,"pitch":55,"start":2,"velocity":0.8}],"start":0,"type":"midi"}],"clock":"b","gain":0.8,"id":"bells","input":{"left":-1,"midi":false,"right":-1},"kind":"midi","look":{"colour":"","editor":"piano-roll","holds":["midi"],"kindName":"MIDI","lane":"notes"},"midiEffects":[],"monitor":"auto","muted":false,"name":"bells","pan":0,"player":"stretch","slots":[{"bypassedForCpu":false,"error":"","index":0,"kind":"builtin","loaded":"Basic synth","loading":false,"name":"synth","sandbox":false},{"bypassedForCpu":false,"error":"","index":1,"kind":"","loaded":"","loading":false,"name":"","sandbox":false},{"bypassedForCpu":false,"error":"","index":2,"kind":"","loaded":"","loading":false,"name":"","sandbox":false},{"bypassedForCpu":false,"error":"","index":3,"kind":"","loaded":"","loading":false,"name":"","sandbox":false},{"bypassedForCpu":false,"error":"","index":4,"kind":"","loaded":"","loading":false,"name":"","sandbox":false}],"solo":false}}, ["/clips"])));
+  test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4,"notes":[{"start":0,"length":1,"pitch":60,"velocity":0.8},{"start":1,"length":1,"pitch":64,"velocity":0.8},{"start":2,"length":2,"pitch":67,"velocity":0.8}]}}], (s) => expectEvent(s, "tracks.transpose", {"track":"bells","semitones":-12}, "clips.changed")));
+  test("example: A track without notes", () => withServer([], (s) => expectError(s, "tracks.transpose", {"track":"bells","semitones":12}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "tracks.transpose", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "tracks.transpose", { notAParam: 1 }, -32602)));
+});
+
 describe("tracks.remove", () => {
   test("example: Remove the bells", () => withServer([], (s) => expectResult(s, "tracks.remove", {"track":"bells"}, {"removed":"bells"}, ["/removed"])));
   test("emits tracks.changed", () => withServer([], (s) => expectEvent(s, "tracks.remove", {"track":"bells"}, "tracks.changed")));
   test("over OSC: Remove the bells", () => withServer([], (s) => expectOscAccepted(s, "tracks.remove", ["bells"])));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "tracks.remove", {}, -32602)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "tracks.remove", { notAParam: 1 }, -32602)));
+});
+
+describe("tracks.removeEmpty", () => {
+  test("example: Only the drums have a clip", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4}}], (s) => expectResult(s, "tracks.removeEmpty", {}, {"removed":["bells"]}, ["/removed"])));
+  test("emits tracks.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4}}], (s) => expectEvent(s, "tracks.removeEmpty", {}, "tracks.changed")));
+  test("example: Nothing on the timeline yet", () => withServer([], (s) => expectError(s, "tracks.removeEmpty", {}, 1004)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "tracks.removeEmpty", { notAParam: 1 }, -32602)));
 });
 
 describe("tracks.move", () => {
@@ -1429,6 +1451,11 @@ describe("markers.writeForm", () => {
 describe("markers.form", () => {
   test("example: Two sections and an End marker at 120 BPM in 4/4", () => withServer([{"method":"markers.add","params":{"seconds":2,"name":"Verse"}},{"method":"markers.add","params":{"seconds":10,"name":"Chorus"}},{"method":"markers.add","params":{"seconds":26,"name":"End"}}], (s) => expectResult(s, "markers.form", {}, {"clock":"a","text":"Verse 4 | Chorus 8","at":2}, ["/clock","/text","/at"])));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "markers.form", { notAParam: 1 }, -32602)));
+});
+
+describe("markers.outline", () => {
+  test("example: A verse and a chorus", () => withServer([{"method":"clocks.writeChords","params":{"clock":"a","text":"C Am | F G"}},{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":16}},{"method":"markers.add","params":{"seconds":0,"name":"Verse"}},{"method":"markers.add","params":{"seconds":4,"name":"Chorus"}}], (s) => expectResult(s, "markers.outline", {}, {"clock":"a","sections":[{"bar":1,"bars":2,"chords":"C Am | F G","from":0,"marker":"m1","name":"Verse","to":4,"tracks":["drums"]},{"bar":3,"bars":2,"chords":"G | G","from":4,"marker":"m2","name":"Chorus","to":8,"tracks":["drums"]}],"text":"Verse: bars 1 to 2. C Am | F G. drums.\nChorus: bars 3 to 4. G | G. drums."}, ["/text"])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "markers.outline", { notAParam: 1 }, -32602)));
 });
 
 describe("markers.update", () => {

@@ -579,6 +579,39 @@ export const commands = [
   },
   {
     "namespace": "clocks",
+    "verb": "progressions",
+    "method": "clocks.progressions",
+    "summary": "List stock chord progressions spelled in a clock's key.",
+    "description": "The progressions the chord menu's Write a progression from here offers, in the key of the clock: each as the steps of the scale its chords stand on and as chord text, a bar a chord, ready for `clocks.writeChords` (`C | G | Am | F`). Some have a name (Canon, Twelve-bar blues); the others are known by their chords. A scale without seven notes offers no chords and so no progressions. To make each chord last two bars or half a bar afterwards, use `clocks.paceChords`. Changes nothing.",
+    "params": [
+      {
+        "name": "clock",
+        "flag": "clock",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clock's id."
+      },
+      {
+        "name": "at",
+        "flag": "at",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "The quarter of the clock whose key is meant, for a clock with key changes. Default 0."
+      }
+    ],
+    "example": {
+      "name": "In A minor",
+      "argv": [
+        "clocks",
+        "progressions",
+        "a"
+      ]
+    }
+  },
+  {
+    "namespace": "clocks",
     "verb": "set-tuning",
     "method": "clocks.setTuning",
     "summary": "Set or clear the tuning of a clock.",
@@ -1398,6 +1431,40 @@ export const commands = [
   },
   {
     "namespace": "tracks",
+    "verb": "transpose",
+    "method": "tracks.transpose",
+    "summary": "Move every note on a track up or down.",
+    "description": "A whole part in another register: every note in the track's MIDI clips moves by `semitones` (-12 for an octave down), in one undo step. The key, the chords and the other tracks stay as they are; to move the whole song use `project.transpose`, and for one clip `clips.transpose`. Linked clips on the track move once and stay linked to each other; a clip linked to one on another track is unlinked first, so the other track does not move. Notes that would leave the MIDI range stay where they are. Only a track that plays notes can be transposed, not a drum track or an audio track, and a track without notes is refused.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track whose notes to move."
+      },
+      {
+        "name": "semitones",
+        "flag": "semitones",
+        "required": true,
+        "positional": true,
+        "type": "integer",
+        "description": "How far, up (positive) or down. 12 is an octave."
+      }
+    ],
+    "example": {
+      "name": "The bells an octave down",
+      "argv": [
+        "tracks",
+        "transpose",
+        "bells",
+        "-12"
+      ]
+    }
+  },
+  {
+    "namespace": "tracks",
     "verb": "remove",
     "method": "tracks.remove",
     "summary": "Remove a track and its clips.",
@@ -1417,6 +1484,21 @@ export const commands = [
         "tracks",
         "remove",
         "bells"
+      ]
+    }
+  },
+  {
+    "namespace": "tracks",
+    "verb": "remove-empty",
+    "method": "tracks.removeEmpty",
+    "summary": "Remove every track that has no clip.",
+    "description": "Tidies up after a template or a sketch: every track with no clip and no recorded take is removed, with its sounds and its mixer strip, in one undo step. Refused when no track is empty, and when every track is (then nothing is on the timeline yet and the tracks are what the project has). Tracks kept empty on purpose, such as a live input or an instrument played by hand, go too, so read `tracks.list` first when in doubt; `project.undo` brings them all back.",
+    "params": [],
+    "example": {
+      "name": "Only the drums have a clip",
+      "argv": [
+        "tracks",
+        "remove-empty"
       ]
     }
   },
@@ -7542,6 +7624,30 @@ export const commands = [
   },
   {
     "namespace": "markers",
+    "verb": "outline",
+    "method": "markers.outline",
+    "summary": "Read the song as sections: where each is, its chords and which tracks play in it.",
+    "description": "The whole arrangement in one read, for an agent (or a script) to take in before changing anything. Each marker starts a section that runs to the next marker, to its own end marker, or to the end of the last clip; what lies before the first marker is a section without a marker, and a song without markers is one section. Every section has its place in seconds, its first bar (counted from 1) and its length in bars of the clock, the chords sounding in it written bar by bar (`Am F | C G`, at most 64 bars; a bar without a new chord repeats the one still sounding; empty without chords) and the ids of the tracks that sound in it: those with a clip there that is not muted. `text` says the same in one line a section. Changes nothing.",
+    "params": [
+      {
+        "name": "clock",
+        "flag": "clock",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "The clock whose bars and chords to read. Default: the first clock."
+      }
+    ],
+    "example": {
+      "name": "A verse and a chorus",
+      "argv": [
+        "markers",
+        "outline"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
     "verb": "update",
     "method": "markers.update",
     "summary": "Rename, move or recolour a marker.",
@@ -7994,7 +8100,7 @@ export const commands = [
     "verb": "sketch-song",
     "method": "markers.sketchSong",
     "summary": "Turn one section into the sketch of a whole song.",
-    "description": "Start from a loop with every part playing, marked as a section. Five copies follow it and the six sections are named Intro, Verse, Chorus, Breakdown, Chorus and Outro, with parts sitting out: no drums and no bass in the intro, no lead in the verse, no drums and no lead in the breakdown, no drums in the outro. A part sits out by having its clips in that section muted, the way `markers.muteTrack` does it, so `markers.muteTrack` brings it back or sends another out. Drums are trigger tracks and tracks with a Drum Machine; the bass is the MIDI track with the lowest notes and the lead the one with the highest, when enough other parts remain. A section is never left silent. What came after the section moves later. Refused when fewer than two tracks have clips in the section. One undo step.",
+    "description": "Start from a loop with every part playing, marked as a section. Five copies follow it and the six sections are named Intro, Verse, Chorus, Breakdown, Chorus and Outro, with parts sitting out: no drums and no bass in the intro, no lead in the verse, no drums and no lead in the breakdown, no drums in the outro. A part sits out by having its clips in that section muted, the way `markers.muteTrack` does it, so `markers.muteTrack` brings it back or sends another out. Drums are trigger tracks and tracks with a Drum Machine; the bass is the MIDI track with the lowest notes and the lead the one with the highest, when enough other parts remain. A section is never left silent. That is the form `song`. `long` gives eight sections (Intro, Verse, Chorus, Verse, Chorus, Bridge, Chorus, Outro; the bridge plays without drums or lead) and `dance` seven (Intro, Build, Drop, Break, Build, Drop, Outro), where the bass waits for each drop, the lead joins in the builds and the break has no drums. What came after the section moves later. Refused when fewer than two tracks have clips in the section. One undo step.",
     "params": [
       {
         "name": "id",
@@ -8003,6 +8109,19 @@ export const commands = [
         "positional": true,
         "type": "string",
         "description": "The marker the section starts at."
+      },
+      {
+        "name": "form",
+        "flag": "form",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "enum": [
+          "song",
+          "long",
+          "dance"
+        ],
+        "description": "The layout of the song. Default song."
       }
     ],
     "example": {

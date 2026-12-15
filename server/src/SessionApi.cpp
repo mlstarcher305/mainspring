@@ -696,6 +696,19 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
             chords.push_back({{"step", static_cast<int>(ch.quarter)}, {"root", ch.root}, {"type", ch.type}, {"name", chordName(ch.root, ch.type)}});
         return json{{"clock", c.id}, {"key", {{"root", key.first}, {"scale", key.second}}}, {"chords", chords}};
     });
+    api_.on("clocks.progressions", [this](const json& p, CallContext&) {
+        const ClockInfo c = clock(session_.state(), p["clock"]);
+        const auto key = c.keyAt(p.value("at", 0.0));
+        const ScaleDef* scale = findScale(key.second);
+        if (!scale) throw ApiError(errc::InvalidValue, "Clock " + c.id + " has no key there: set one with clocks.setKey", json{{"clock", c.id}});
+        json list = json::array();
+        for (const auto& progression : progressions()) {
+            const std::string text = progressionText(progression, key.first, scale->mask);
+            if (text.empty()) continue;
+            list.push_back({{"name", progression.name}, {"steps", progression.steps}, {"text", text}, {"bars", progression.steps.size()}});
+        }
+        return json{{"clock", c.id}, {"key", {{"root", key.first}, {"scale", key.second}}}, {"progressions", list}};
+    });
     api_.on("clocks.keyFromClip", [this](const json& p, CallContext&) {
         const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
         clipById(t, c);
@@ -809,6 +822,15 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         const SessionState s = session_.state();
         return fullTrack(s, track(s, json(id)));
     });
+    api_.on("tracks.transpose", [fullTrack, this](const json& p, CallContext&) {
+        track(session_.state(), p["track"]);
+        const std::string id = p["track"].get<std::string>();
+        std::string error;
+        const int moved = session_.transposeTrack(id, p["semitones"].get<int>(), error);
+        if (moved < 0) throw ApiError(errc::InvalidValue, error);
+        const SessionState s = session_.state();
+        return json{{"clips", moved}, {"track", fullTrack(s, track(s, json(id)))}};
+    });
     api_.on("clips.toTracksByPitch", [this](const json& p, CallContext&) {
         const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
         clipById(t, c);
@@ -821,6 +843,12 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         track(session_.state(), p["track"]);
         session_.removeTrack(p["track"].get<std::string>());
         return json{{"removed", p["track"]}};
+    });
+    api_.on("tracks.removeEmpty", [this](const json&, CallContext&) {
+        std::string error;
+        const auto removed = session_.removeEmptyTracks(error);
+        if (removed.empty()) throw ApiError(errc::InvalidValue, error);
+        return json{{"removed", removed}};
     });
     // Freeze and bounce in place: renders run in the background; the track's
     // "freeze" object shows progress and the result.

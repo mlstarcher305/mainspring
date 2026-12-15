@@ -291,6 +291,23 @@ Example, the chords of D minor:
 signalbox clocks key-chords a
 ```
 
+### signalbox clocks progressions
+
+List stock chord progressions spelled in a clock's key.
+
+```
+signalbox clocks progressions <clock> [--at <number>]
+```
+
+- `<clock>` (string): The clock's id.
+- `--at` (number): The quarter of the clock whose key is meant, for a clock with key changes. Default 0.
+
+Example, in A minor:
+
+```sh
+signalbox clocks progressions a
+```
+
 ### signalbox clocks set-tuning
 
 Set or clear the tuning of a clock.
@@ -648,6 +665,23 @@ Example, a second bells track:
 signalbox tracks duplicate bells
 ```
 
+### signalbox tracks transpose
+
+Move every note on a track up or down.
+
+```
+signalbox tracks transpose <track> <semitones>
+```
+
+- `<track>` (string): The track whose notes to move.
+- `<semitones>` (integer): How far, up (positive) or down. 12 is an octave.
+
+Example, the bells an octave down:
+
+```sh
+signalbox tracks transpose bells -12
+```
+
 ### signalbox tracks remove
 
 Remove a track and its clips.
@@ -662,6 +696,20 @@ Example, remove the bells:
 
 ```sh
 signalbox tracks remove bells
+```
+
+### signalbox tracks remove-empty
+
+Remove every track that has no clip.
+
+```
+signalbox tracks remove-empty
+```
+
+Example, only the drums have a clip:
+
+```sh
+signalbox tracks remove-empty
 ```
 
 ### signalbox tracks move
@@ -3302,6 +3350,22 @@ Example, two sections and an End marker at 120 BPM in 4/4:
 signalbox markers form
 ```
 
+### signalbox markers outline
+
+Read the song as sections: where each is, its chords and which tracks play in it.
+
+```
+signalbox markers outline [--clock <string>]
+```
+
+- `--clock` (string): The clock whose bars and chords to read. Default: the first clock.
+
+Example, a verse and a chorus:
+
+```sh
+signalbox markers outline
+```
+
 ### signalbox markers update
 
 Rename, move or recolour a marker.
@@ -3514,10 +3578,11 @@ signalbox markers break-before m2
 Turn one section into the sketch of a whole song.
 
 ```
-signalbox markers sketch-song <id>
+signalbox markers sketch-song <id> [--form <string>]
 ```
 
 - `<id>` (string): The marker the section starts at.
+- `--form` ("song" | "long" | "dance"): The layout of the song. Default song.
 
 Example, a loop becomes six sections:
 
