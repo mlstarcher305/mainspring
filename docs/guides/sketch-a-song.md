@@ -187,7 +187,8 @@ await sb.markers.addBridge({ bars: 8 });           // before the last chorus: vi
 await sb.markers.repeatLifted({ semitones: 2 });  // the last chorus once more, a whole tone up, the key changing with it
 ```
 
-The bridge starts away from the home chord and ends on the fifth, so it leads back into the chorus; the
+The bridge is played in the style the song's drums already play (a swing tune's bridge swings), or in the
+`style` you pass. The bridge starts away from the home chord and ends on the fifth, so it leads back into the chorus; the
 drums and the highest part rest through it once `arrangeByName` has run. Everything after the lifted
 chorus moves up with it, so the outro above ends in A Major. In the app these are **Add a bridge before
 the last chorus** and **Repeat the last chorus** (right-click the timeline).

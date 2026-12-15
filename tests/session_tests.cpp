@@ -6792,6 +6792,49 @@ TEST_CASE("a bridge opens before the last chorus with chords of the key and a pa
     CHECK(s.markers().size() == 2);
 }
 
+TEST_CASE("a bridge is played the way the song's drums already play") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string bass = s.addTrack(TrackKind::Midi, "Bass");
+    const std::string kit = s.addTrack(TrackKind::Midi, "Drum kit");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == keys) clock = t.clock;
+    std::string error, chords;
+    double end = 0.0;
+    REQUIRE(s.setClockKey(clock, 0, "major", error));
+    REQUIRE(s.writeChords(clock, "C F | G C | C F | G C", 0.0, end, error));
+    CHECK(s.songStyleInUse(clock).empty());
+    REQUIRE(s.partsFromChords(clock, -1.0, -1.0, error, {}, "swing").size() == 3);
+    CHECK(s.songStyleInUse(clock) == "swing");
+    s.addMarker(0.0, "Verse");
+    s.addMarker(s.secondsAt(clock, 8.0), "Chorus");
+    std::vector<Session::ChordPartClip> parts;
+    const auto check = [&](const char* chordsPart, const char* bassPart, const char* beat) {
+        REQUIRE(parts.size() == 3);
+        for (const auto& w : parts) {
+            if (w.track == keys) CHECK(w.part == chordsPart);
+            if (w.track == bass) CHECK(w.part == bassPart);
+            if (w.track != kit) continue;
+            for (const auto& t : s.state().tracks)
+                if (t.id == kit)
+                    for (const auto& c : t.clips)
+                        if (c.id == w.clip) CHECK(c.name == beat);
+        }
+    };
+    CHECK(s.addBridge({}, 4, parts, chords, error, "polka").empty());
+    CHECK(error.find("styles are") != std::string::npos);
+    REQUIRE_MESSAGE(!s.addBridge({}, 4, parts, chords, error).empty(), error);
+    check("stabs", "bassWalk", "Ride swing");
+    s.undo();
+    // A style asked for wins over the one the drums play.
+    REQUIRE_MESSAGE(!s.addBridge({}, 4, parts, chords, error, "Disco").empty(), error);
+    check("offbeat", "bassOctaves", "Disco");
+}
+
 TEST_CASE("a section's drums thin to the kick and snare, a pattern clip too") {
     using namespace signalbox;
     Session s;

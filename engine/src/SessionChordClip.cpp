@@ -154,6 +154,18 @@ std::vector<std::string> Session::songStyles() {
     return out;
 }
 
+std::string Session::songStyleInUse(const std::string& clockId) const {
+    for (const auto& t : state().tracks) {
+        if (t.clock != clockId || !t.holdsType("midi")) continue;
+        const TrackModel* m = findModel(t.id);
+        if (!m) continue;
+        for (const auto& c : m->clips)
+            for (const auto& s : kSongStyles)
+                if (c.type == Clip::Type::Midi && c.name == s.beat) return s.id;
+    }
+    return {};
+}
+
 std::vector<Session::ChordPartClip> Session::partsFromChords(const std::string& clockId, double from, double to,
                                                             std::string& error, const std::string& beat, const std::string& style) {
     std::vector<ChordPartClip> written;

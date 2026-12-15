@@ -5102,6 +5102,8 @@ export interface MarkersAddBridgeParams {
   before?: MarkerId;
   /** How long the bridge is. Default 8. */
   bars?: 4 | 8 | 16;
+  /** The feel the bridge's parts are played in, as on `clips.partsFromChords`. Left out, the bridge is played the way the song's drums already play: a song sketched as a swing tune (`project.fromChart` with `style: swing`) has a drum clip named Ride swing, so its bridge gets the ride, a chord on every beat and a walking bass too. A song whose drum clips carry no stock beat's name gets `rock`. */
+  style?: "rock" | "ballad" | "disco" | "reggae" | "bossa" | "swing";
 }
 
 /** Result of markers.addBridge. */
@@ -5113,7 +5115,7 @@ export type MarkersAddBridgeResult = {
   /** What was written, one entry per track. */
   clips: Array<{
     track: TrackId;
-    part: "chords" | "arpeggio" | "melody" | "strum" | "line" | "bassFifths" | "beat";
+    part: "chords" | "arpeggio" | "melody" | "strum" | "line" | "bassFifths" | "beat" | "offbeat" | "stabs" | "bass" | "bassOctaves" | "bassWalk";
     clip: Clip;
   }>;
 };
@@ -8764,7 +8766,7 @@ export class GeneratedApi {
     addIntro: (params?: MarkersAddIntroParams): Promise<MarkersAddIntroResult> => this.caller.call("markers.addIntro", params ?? {}),
     /**
      * Add a bridge before the last chorus: new bars, chords of the key and a part on every track.
-     * A song of verses and choruses wants to go somewhere else once before the end. This opens an empty section of `bars` bars named Bridge before the marker `before` (left out: the last marker whose name starts with Chorus, Refrain or Hook), as `markers.insertSection` does, so everything from there on moves later. It then writes four chords of the key over it on the first clock, each for a quarter of the bridge, that leave home and end on the chord that leads back: `vi | IV | ii | V` in a major key, `VI | VII | iv | V` in a minor one (`chords` returns them as written, to read or to change with `clocks.writeChords`). Last, every track gets a part from those chords, as `clips.partsFromChords` does; `clips` lists them and is empty when no track could take one. One undo step. `markers.arrangeByName` afterwards lets the drums and the lead sit out of it, and `markers.dynamicsByName` brings it down. The app has this on the timeline's menu as Add a bridge before the last chorus. Refused when no section is named for a chorus and no `before` is given, when the first clock has no key at the marker, or when the key's scale has no such chords.
+     * A song of verses and choruses wants to go somewhere else once before the end. This opens an empty section of `bars` bars named Bridge before the marker `before` (left out: the last marker whose name starts with Chorus, Refrain or Hook), as `markers.insertSection` does, so everything from there on moves later. It then writes four chords of the key over it on the first clock, each for a quarter of the bridge, that leave home and end on the chord that leads back: `vi | IV | ii | V` in a major key, `VI | VII | iv | V` in a minor one (`chords` returns them as written, to read or to change with `clocks.writeChords`). Last, every track gets a part from those chords, as `clips.partsFromChords` does, in the song's own style or the `style` asked for; `clips` lists them and is empty when no track could take one. One undo step. `markers.arrangeByName` afterwards lets the drums and the lead sit out of it, and `markers.dynamicsByName` brings it down. The app has this on the timeline's menu as Add a bridge before the last chorus. Refused when no section is named for a chorus and no `before` is given, when the first clock has no key at the marker, or when the key's scale has no such chords.
      * Errors: NotFound, InvalidValue, ShowLocked.
      */
     addBridge: (params?: MarkersAddBridgeParams): Promise<MarkersAddBridgeResult> => this.caller.call("markers.addBridge", params ?? {}),

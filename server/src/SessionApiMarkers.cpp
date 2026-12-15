@@ -732,7 +732,7 @@ void SessionApi::bindMarkers() {
         if (!before.empty()) find(before);
         std::vector<Session::ChordPartClip> written;
         std::string chords, error;
-        const std::string made = session_.addBridge(before, p.value("bars", 8), written, chords, error);
+        const std::string made = session_.addBridge(before, p.value("bars", 8), written, chords, error, p.value("style", std::string()));
         if (made.empty()) throw ApiError(errc::InvalidValue, error);
         json clips = json::array();
         for (const auto& w : written) clips.push_back({{"track", w.track}, {"part", w.part}, {"clip", clipById(w.track, w.clip)}});

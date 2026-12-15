@@ -4016,11 +4016,12 @@ signalbox markers add-intro --bars 2
 Add a bridge before the last chorus: new bars, chords of the key and a part on every track.
 
 ```
-signalbox markers add-bridge [--before <string>] [--bars <integer>]
+signalbox markers add-bridge [--before <string>] [--bars <integer>] [--style <string>]
 ```
 
 - `--before` (string): The marker the bridge leads into. Left out: the last marker named Chorus, Refrain or Hook.
 - `--bars` (4 | 8 | 16): How long the bridge is. Default 8.
+- `--style` ("rock" | "ballad" | "disco" | "reggae" | "bossa" | "swing"): The feel the bridge's parts are played in, as on `clips.partsFromChords`. Left out, the bridge is played the way the song's drums already play: a song sketched as a swing tune (`project.fromChart` with `style: swing`) has a drum clip named Ride swing, so its bridge gets the ride, a chord on every beat and a walking bass too. A song whose drum clips carry no stock beat's name gets `rock`.
 
 Example, four bars before the chorus:
 

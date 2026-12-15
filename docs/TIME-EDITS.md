@@ -271,8 +271,11 @@ Right-click a marker:
   chord that leads back (vi, IV, ii and V in a major key; VI, VII, iv and V in a minor one), and every track
   gets a part from those chords, as **Write a part on every empty track** would. It needs a key (the key
   button) and is one undo step. Afterwards **Let parts sit out by section name** takes the drums and the
-  lead out of it. Over the API: `markers.addBridge {before?, bars?}` with 4, 8 or 16 bars, which returns the
-  bridge's marker, the chords as written and the clips.
+  lead out of it. The bridge is played the way the song already is: a song sketched as a swing tune keeps
+  the ride, a chord on every beat and the walking bass through it, told by the name of its drum clips
+  (Ride swing, Disco, One drop and so on). Over the API: `markers.addBridge {before?, bars?, style?}` with
+  4, 8 or 16 bars, which returns the bridge's marker, the chords as written and the clips; `style` asks for
+  another feel than the song's own.
 
 The last marker's section ends where the last clip ends. Each is one step to undo, and they move exactly
 what the time edits above move.

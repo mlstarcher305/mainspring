@@ -308,9 +308,20 @@ int Session::repeatSectionLifted(const std::string& markerId, int semitones, std
 }
 
 std::string Session::addBridge(const std::string& beforeMarkerId, int bars, std::vector<ChordPartClip>& parts, std::string& chords,
-                               std::string& error) {
+                               std::string& error, const std::string& style) {
     parts.clear();
     chords.clear();
+    if (!style.empty()) {
+        const auto styles = songStyles();
+        std::string lower;
+        for (char ch : style) lower += static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+        if (std::find(styles.begin(), styles.end(), lower) == styles.end()) {
+            std::string names;
+            for (const auto& s : styles) names += (names.empty() ? "" : ", ") + s;
+            error = "No style '" + style + "': the styles are " + names;
+            return {};
+        }
+    }
     if (bars != 4 && bars != 8 && bars != 16) {
         error = "A bridge is 4, 8 or 16 bars";
         return {};
@@ -365,13 +376,15 @@ std::string Session::addBridge(const std::string& beforeMarkerId, int bars, std:
     for (const auto& step : steps)
         for (int b = 0; b < bars / 4; ++b) chords += (chords.empty() ? "" : " | ") + step;
     const std::string before = target->id;
+    // The bridge is played the way the rest of the song is, unless a style is asked for.
+    const std::string how = style.empty() ? songStyleInUse(info.id) : style;
     EditScope editScope(*this, "Add a bridge");
     const std::string marker = insertSection(before, bars, "Bridge", error);
     if (marker.empty()) return {};
     double end = at;
     if (!writeChords(info.id, chords, at, end, error)) return marker;
     std::string ignored;  // a song with no free track there still gets the section and its chords
-    parts = partsFromChords(info.id, at, end, ignored);
+    parts = partsFromChords(info.id, at, end, ignored, {}, how);
     return marker;
 }
 
