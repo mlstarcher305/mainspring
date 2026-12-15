@@ -908,7 +908,7 @@ int Session::pickupIntoSection(const std::string& markerId, const std::string& t
     return static_cast<int>(notes.size());
 }
 
-int Session::breakBeforeSection(const std::string& markerId, bool wholeBar, int who, std::string& error) {
+int Session::breakBeforeSection(const std::string& markerId, bool wholeBar, int who, std::string& error, bool afterOne) {
     const MarkerInfo* marker = nullptr;
     for (const auto& m : markers_)
         if (m.id == markerId) marker = &m;
@@ -923,8 +923,11 @@ int Session::breakBeforeSection(const std::string& markerId, bool wholeBar, int 
         const auto& info = clocks.front();
         const double q = quarterAt(info.id, at);
         const Meter meter = info.map ? info.map->meterAt(std::max(0.0, q - 1e-6)) : Meter{info.numerator, info.denominator};
-        const double span = wholeBar ? meter.quartersPerBar() : 4.0 / std::max(1, meter.denominator);
-        if (q - span > -1e-9) from = secondsAt(info.id, std::max(0.0, q - span));
+        const double beat = 4.0 / std::max(1, meter.denominator);
+        const double span = wholeBar || afterOne ? meter.quartersPerBar() : beat;
+        // A stop keeps the bar's first beat: everyone lands on it and then leaves the rest empty.
+        const double kept = afterOne && span > beat + 1e-9 ? beat : 0.0;
+        if (q - span > -1e-9) from = secondsAt(info.id, std::max(0.0, q - span) + kept);
     }
     if (from < 0.0 || !(at > from + 1e-6)) {
         error = "There is no room for a break before this marker";
@@ -936,7 +939,7 @@ int Session::breakBeforeSection(const std::string& markerId, bool wholeBar, int 
         if (who == 0 || (who == 1) == drums) ids.push_back(t.id);
     }
     if (ids.empty() || clipsBetween(ids, from, at).empty()) return 0;  // nothing there: no undo step
-    EditScope editScope(*this, "Break before a section");
+    EditScope editScope(*this, afterOne ? "Stop before a section" : "Break before a section");
     const int removed = clearTime(ids, from, at);
     if (removed < 0) error = "The break could not be made";
     return removed;

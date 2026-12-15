@@ -4809,6 +4809,15 @@ TEST_CASE("a break before a section: the bar or the beat before a marker goes si
     CHECK(!plays(kit, 7.0, 8.0));
     CHECK(plays(keys, 6.0, 7.0));
     s.undo();
+    // A stop: everyone plays the last bar's first beat and leaves the rest of it empty.
+    CHECK(s.breakBeforeSection(chorus, true, 0, error, true) == 2);
+    CHECK(s.history().undo.back() == "Stop before a section");
+    CHECK(plays(keys, 4.0, 5.0));
+    CHECK(plays(kit, 4.0, 5.0));
+    CHECK(!plays(keys, 5.0, 8.0));
+    CHECK(!plays(kit, 5.0, 8.0));
+    CHECK(plays(keys, 8.0, 9.0));
+    s.undo();
     // Only the drums play the bar.
     CHECK(s.breakBeforeSection(chorus, true, 2, error) == 1);
     CHECK(!plays(keys, 4.0, 8.0));

@@ -1185,8 +1185,11 @@ public:
     // the Drum Machine), 2 every track but the drums. Clips are cut at the
     // edges and what lies inside is removed, as clearTime does; automation
     // stays. Returns how many clips or pieces went, -1 with `error` when the
-    // marker is unknown or at the start, 0 when nothing played there.
-    int breakBeforeSection(const std::string& markerId, bool wholeBar, int who, std::string& error);
+    // marker is unknown or at the start, 0 when nothing played there. With
+    // `afterOne` it is a stop: the last bar keeps its first beat, so everyone
+    // lands on it together, and the rest of the bar is silent (undo step
+    // "Stop before a section").
+    int breakBeforeSection(const std::string& markerId, bool wholeBar, int who, std::string& error, bool afterOne = false);
     // A drum fill in the bar that ends at a marker, or before every marker
     // that is not at the start when `markerId` is empty. `trackId` is the
     // drum track (a trigger track or one with the Drum Machine); empty takes

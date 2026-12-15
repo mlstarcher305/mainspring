@@ -4028,7 +4028,7 @@ signalbox markers break-before <id> [--length <string>] [--tracks <string>]
 ```
 
 - `<id>` (string): The marker the break leads into.
-- `--length` ("beat" | "bar"): How much goes silent. Default bar.
+- `--length` ("beat" | "bar" | "stop"): How much goes silent: the last `bar`, the last `beat`, or with `stop` the last bar after its first beat. Default bar.
 - `--tracks` ("all" | "drums" | "others"): What stops. Default all.
 
 Example, a bar of silence before the chorus:

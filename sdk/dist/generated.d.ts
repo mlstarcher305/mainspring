@@ -4479,8 +4479,8 @@ export type MarkersInsertSectionResult = {
 export interface MarkersBreakBeforeParams {
     /** The marker the break leads into. */
     id: MarkerId;
-    /** How much goes silent. Default bar. */
-    length?: "beat" | "bar";
+    /** How much goes silent: the last `bar`, the last `beat`, or with `stop` the last bar after its first beat. Default bar. */
+    length?: "beat" | "bar" | "stop";
     /** What stops. Default all. */
     tracks?: "all" | "drums" | "others";
 }
@@ -8729,7 +8729,7 @@ export declare class GeneratedApi {
         insertSection: (params: MarkersInsertSectionParams) => Promise<MarkersInsertSectionResult>;
         /**
          * Silence the last beat or bar before a marker, so its section lands harder.
-         * A break is the oldest trick for making a chorus hit: everything stops just before it. This clears the last bar (or, with `length` `beat`, the last beat) of the first clock before the marker. `tracks` picks what stops: `all` (the default), `drums` (only trigger tracks and tracks with the Drum Machine, so the band plays on without them) or `others` (everything but the drums, which play the bar alone). Clips are cut at the edges and what lies inside is removed, as `clips.clear` does, so reverb and delay tails still ring into the gap; automation and the marker stay. One undo step. `removed` is how many clips or pieces went: 0 when nothing played there, and then no undo step is taken.
+         * A break is the oldest trick for making a chorus hit: everything stops just before it. This clears the last bar (or, with `length` `beat`, the last beat) of the first clock before the marker. With `length` `stop` the last bar keeps its first beat and the rest of it is cleared, so everyone lands on beat one together and then leaves a gap (the undo step is then named "Stop before a section"). `tracks` picks what stops: `all` (the default), `drums` (only trigger tracks and tracks with the Drum Machine, so the band plays on without them) or `others` (everything but the drums, which play the bar alone). Clips are cut at the edges and what lies inside is removed, as `clips.clear` does, so reverb and delay tails still ring into the gap; automation and the marker stay. One undo step. `removed` is how many clips or pieces went: 0 when nothing played there, and then no undo step is taken.
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         breakBefore: (params: MarkersBreakBeforeParams) => Promise<MarkersBreakBeforeResult>;

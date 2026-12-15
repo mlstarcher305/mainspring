@@ -619,7 +619,7 @@ void SessionApi::bindMarkers() {
         find(id);
         const std::string length = p.value("length", std::string("bar")), tracks = p.value("tracks", std::string("all"));
         std::string error;
-        const int removed = session_.breakBeforeSection(id, length != "beat", tracks == "drums" ? 1 : tracks == "others" ? 2 : 0, error);
+        const int removed = session_.breakBeforeSection(id, length != "beat", tracks == "drums" ? 1 : tracks == "others" ? 2 : 0, error, length == "stop");
         if (removed < 0) throw ApiError(errc::InvalidValue, error);
         return json{{"removed", removed}, {"marker", markerJson(find(id))}};
     });

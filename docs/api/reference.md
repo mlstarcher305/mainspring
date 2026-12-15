@@ -17869,12 +17869,12 @@ await ms.markers.insertSection({ before: "m9" });
 
 ### markers.breakBefore
 
-Silence the last beat or bar before a marker, so its section lands harder. A break is the oldest trick for making a chorus hit: everything stops just before it. This clears the last bar (or, with `length` `beat`, the last beat) of the first clock before the marker. `tracks` picks what stops: `all` (the default), `drums` (only trigger tracks and tracks with the Drum Machine, so the band plays on without them) or `others` (everything but the drums, which play the bar alone). Clips are cut at the edges and what lies inside is removed, as `clips.clear` does, so reverb and delay tails still ring into the gap; automation and the marker stay. One undo step. `removed` is how many clips or pieces went: 0 when nothing played there, and then no undo step is taken.
+Silence the last beat or bar before a marker, so its section lands harder. A break is the oldest trick for making a chorus hit: everything stops just before it. This clears the last bar (or, with `length` `beat`, the last beat) of the first clock before the marker. With `length` `stop` the last bar keeps its first beat and the rest of it is cleared, so everyone lands on beat one together and then leaves a gap (the undo step is then named "Stop before a section"). `tracks` picks what stops: `all` (the default), `drums` (only trigger tracks and tracks with the Drum Machine, so the band plays on without them) or `others` (everything but the drums, which play the bar alone). Clips are cut at the edges and what lies inside is removed, as `clips.clear` does, so reverb and delay tails still ring into the gap; automation and the marker stay. One undo step. `removed` is how many clips or pieces went: 0 when nothing played there, and then no undo step is taken.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `id` | `MarkerId` | yes | The marker the break leads into. (1 to 64 characters) |
-| `length` | `"beat" \| "bar"` | no | How much goes silent. Default bar. (one of "beat", "bar") |
+| `length` | `"beat" \| "bar" \| "stop"` | no | How much goes silent: the last `bar`, the last `beat`, or with `stop` the last bar after its first beat. Default bar. (one of "beat", "bar", "stop") |
 | `tracks` | `"all" \| "drums" \| "others"` | no | What stops. Default all. (one of "all", "drums", "others") |
 
 Result: `{ removed: number; marker: Marker; }`
@@ -17912,6 +17912,37 @@ await ms.markers.breakBefore({ id: "m2" });
     "colour": null,
     "end": null
   }
+}
+```
+
+Example, A stop: beat one, then silence, before the chorus (after clips.addMidi, markers.add, markers.add):
+
+```ts
+await ms.markers.breakBefore({ id: "m2", length: "stop" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.breakBefore",
+  "params": {
+    "id": "m2",
+    "length": "stop"
+  }
+}
+```
+
+```json
+{
+  "marker": {
+    "colour": null,
+    "end": null,
+    "id": "m2",
+    "name": "Chorus",
+    "seconds": 4
+  },
+  "removed": 1
 }
 ```
 

@@ -290,6 +290,13 @@ test('a break silences the bar before a marker, for everything or only the drums
     assert.deepEqual(await spans(kit.id), [[0, 7], [8, 16]]);
     await ok(s, 'project.undo', {});
 
+    // A stop keeps beat one of the bar and clears the rest.
+    assert.equal((await ok(s, 'markers.breakBefore', { id: chorus.id, length: 'stop' })).removed, 2);
+    assert.deepEqual(await spans(keys.id), [[0, 5], [8, 16]]);
+    assert.deepEqual(await spans(kit.id), [[0, 5], [8, 16]]);
+    assert.equal((await ok(s, 'project.history', {})).undo.at(-1), 'Stop before a section');
+    await ok(s, 'project.undo', {});
+
     assert.equal((await ok(s, 'markers.breakBefore', { id: chorus.id, tracks: 'others' })).removed, 1);
     assert.deepEqual(await spans(keys.id), [[0, 4], [8, 16]]);
     assert.deepEqual(await spans(kit.id), [[0, 16]]);

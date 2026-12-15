@@ -159,11 +159,13 @@ Right-click a marker:
   to be renamed and filled. This is how a bridge or a longer intro gets its room. Over the API this is
   `markers.insertSection` with `before` (the marker), `bars` (default 4) and `name`.
 - **A break before this section** stops the music just before the marker so the section lands harder:
-  **Everything stops for a beat**, **Everything stops for a bar**, **The drums stop for a bar** or **Only
-  the drums play the bar**. The clips are cut and the piece before the marker is removed (by the first
-  clock's beat or bar), so reverb and delay tails ring into the gap. Over the API this is
-  `markers.breakBefore` with the marker's `id`, `length` (`bar` or `beat`) and `tracks` (`all`, `drums` or
-  `others`); it returns how many pieces were `removed`.
+  **Everything stops for a beat**, **Everything stops for a bar**, **Everyone hits beat one, then
+  silence**, **The drums stop for a bar** or **Only the drums play the bar**. The clips are cut and the
+  piece before the marker is removed (by the first clock's beat or bar), so reverb and delay tails ring
+  into the gap. The stop keeps the first beat of the last bar, so the band lands on it together and the
+  rest of the bar is empty. Over the API this is `markers.breakBefore` with the marker's `id`, `length`
+  (`bar`, `beat` or `stop`) and `tracks` (`all`, `drums` or `others`); it returns how many pieces were
+  `removed`.
 - **A turnaround before this section** is the harmony's way in: the bar before the marker gets the
   dominant seventh of the chord the section starts on, G7 before a chorus that starts on C (without chords,
   the dominant of the key there). Chords written inside that bar are replaced, the section's first chord

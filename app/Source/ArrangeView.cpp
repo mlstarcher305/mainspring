@@ -1481,15 +1481,17 @@ private:
                 const char* label;
                 bool bar;
                 int who;
-            } kinds[] = {{"Everything stops for a beat", false, 0},
-                         {"Everything stops for a bar", true, 0},
-                         {"The drums stop for a bar", true, 1},
-                         {"Only the drums play the bar", true, 2}};
+                bool stop;
+            } kinds[] = {{"Everything stops for a beat", false, 0, false},
+                         {"Everything stops for a bar", true, 0, false},
+                         {"Everyone hits beat one, then silence", true, 0, true},
+                         {"The drums stop for a bar", true, 1, false},
+                         {"Only the drums play the bar", true, 2, false}};
             for (const auto& kind : kinds)
-                breaks.addItem(kind.label, [safe, marker, bar = kind.bar, who = kind.who] {
+                breaks.addItem(kind.label, [safe, marker, bar = kind.bar, who = kind.who, stop = kind.stop] {
                     if (!safe) return;
                     std::string error;
-                    const int removed = safe->owner_.host_.session().breakBeforeSection(marker.id, bar, who, error);
+                    const int removed = safe->owner_.host_.session().breakBeforeSection(marker.id, bar, who, error, stop);
                     if (removed < 0) safe->owner_.host_.log(juce::String(error));
                     else if (removed == 0) safe->owner_.host_.log("Nothing plays there to stop");
                     safe->owner_.repaint();
