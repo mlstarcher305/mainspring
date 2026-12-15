@@ -104,6 +104,13 @@ Right-click a marker:
   do not start alike. It is one undo step. Over the API both are `markers.fillBefore`: with a marker's `id`
   for one fill (and `fill`: `snareRoll`, `tomRun`, `buildUp` or `lastBeat`), without one for the whole song;
   `track` names the drum track. It returns the pattern clips it wrote.
+- **A crash cymbal on** puts a crash on the first beat of this section, or of every section, on the same
+  drum track the fills use. What the drums already played in that beat stays under the crash; the two are
+  written together as a one-beat clip named Crash, so it is easy to find and to delete. **Every section's
+  first beat** skips the sections the drums do not start (an intro without drums stays quiet) and the ones
+  that already begin with a crash, so it can be run again after the song changes. It is one undo step. Over
+  the API: `markers.crash {id?, track?}`, which returns the clips it wrote (none when there was nothing to
+  do).
 - **Export this section...** asks for a file and renders just that stretch of the mix to it, with the
   section's name in the suggested file name. It is the mix as File > Export Mix writes it, cut at the
   section's ends with no tail, so a section that loops cleanly in the song loops cleanly as a file. Over the

@@ -1148,6 +1148,11 @@ public:
     // `error` when the marker, track or fill is unknown, there is no drum
     // track, or no marker has a bar before it.
     int fillBeforeSections(const std::string& markerId, const std::string& trackId, int fill, std::vector<ClipRef>& out, std::string& error);
+    /// A crash cymbal on the first beat of a section (`markerId`), or of every section where the drums come
+    /// in on that beat (empty). The drum track is `trackId`, or the first drum track. What the drums play in
+    /// that beat stays under the crash, in a one-beat clip named "Crash". Returns the clips written: 0, with
+    /// no undo step, when every section already starts with one; -1 with `error` on a refusal.
+    int crashOnSections(const std::string& markerId, const std::string& trackId, std::vector<ClipRef>& out, std::string& error);
     // A turnaround before a section: the last bar of the first clock before
     // the marker gets the dominant seventh of the chord the section starts on
     // (the chord sounding at the marker, or without chords the tonic of the

@@ -4453,6 +4453,20 @@ export type MarkersFillBeforeResult = {
     /** The fills, one pattern clip each, in order. */
     clips: Clip[];
 };
+/** Parameters of markers.crash. */
+export interface MarkersCrashParams {
+    /** The marker whose section starts with the crash. Left out: every marker where the drums play on the first beat. */
+    id?: MarkerId;
+    /** The drum track. Left out: the first trigger track or track with the Drum Machine. */
+    track?: TrackId;
+}
+/** Result of markers.crash. */
+export type MarkersCrashResult = {
+    /** The drum track the crashes went on; null when none was written. */
+    track: string | null;
+    /** The one-beat clips written, in order. */
+    clips: Clip[];
+};
 /** Parameters of markers.turnaround. */
 export interface MarkersTurnaroundParams {
     /** The marker the section starts at. */
@@ -6556,6 +6570,10 @@ export interface Methods {
         params: MarkersFillBeforeParams;
         result: MarkersFillBeforeResult;
     };
+    "markers.crash": {
+        params: MarkersCrashParams;
+        result: MarkersCrashResult;
+    };
     "markers.turnaround": {
         params: MarkersTurnaroundParams;
         result: MarkersTurnaroundResult;
@@ -8623,6 +8641,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         fillBefore: (params?: MarkersFillBeforeParams) => Promise<MarkersFillBeforeResult>;
+        /**
+         * Put a crash cymbal on the first beat of a section, or of every section.
+         * The other half of announcing a section: after the fill, the crash. On a drum track the first beat after the marker gets a crash cymbal (note 49), and what the drums already played in that beat stays under it, in a one-beat clip named Crash; the rest of the track is untouched. With no `id` every marker gets one where the drums come in on that beat, so an intro without drums stays quiet, and a section that already starts with a crash is left alone: `clips` is then empty, `track` null and nothing changes. `track` is a trigger track or one with the Drum Machine; left out, the first such track is taken. One undo step. The app has this on a marker's menu as A crash cymbal on. Refused when there is no drum track, when `track` is not one, or when the one section named by `id` already starts with a crash. `markers.fillBefore` writes the fill that leads into it.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        crash: (params?: MarkersCrashParams) => Promise<MarkersCrashResult>;
         /**
          * Turn the bar before a section to the chord that pulls into it.
          * The harmony's way of setting a section up. The last bar of the first clock before the marker gets the dominant seventh of the chord the section starts on (the chord sounding at the marker, or on a clock without chords the tonic of the key there): G7 before a chorus that starts on C. Chords that were written inside that bar are replaced, the section's first chord is written at the marker when none starts there, and with `fit` (the default) the pitched parts playing in that bar have their notes moved onto the new chord, as `clocks.fitParts` does. One undo step. Refused when the marker is at the start, when the clock has neither chords nor a key, or when the bar already holds that dominant in any colour (G13 or G7b9 before C is left as it is).

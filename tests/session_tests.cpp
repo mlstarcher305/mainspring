@@ -6514,3 +6514,51 @@ TEST_CASE("a key change from a section to the end of the song") {
     for (const auto& c : s.state().clocks)
         if (c.id == clock) CHECK(c.keyChanges.empty());
 }
+
+TEST_CASE("a crash on the first beat of the sections the drums start") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string kit = s.addTrack("trigger", "Kit");
+    const std::string clock = s.state().tracks.front().clock;
+    std::string error;
+    std::vector<Session::ClipRef> out;
+    CHECK(s.crashOnSections({}, kit, out, error) == -1);  // no markers yet
+
+    s.addMarker(0.0, "Intro");
+    s.addMarker(s.secondsAt(clock, 16.0), "Verse");
+    s.addMarker(s.secondsAt(clock, 32.0), "Chorus");
+    // Drums from the verse on: a kick on every beat, and the chorus already starts with a crash.
+    std::vector<ClipNote> notes;
+    for (int i = 0; i < 32; ++i) notes.push_back(ClipNote{static_cast<double>(i), 0.25, 36, 0.7f});
+    notes.push_back(ClipNote{16.0, 1.0, 49, 0.9f});
+    s.addMidiClip(kit, 16.0, 32.0, notes);
+    const size_t steps = s.history().undo.size();
+
+    REQUIRE(s.crashOnSections({}, {}, out, error) == 1);
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(s.history().undo.back() == "Add a crash");
+    const Clip* crash = nullptr;
+    for (const auto& t : s.state().tracks)
+        for (const auto& c : t.clips)
+            if (c.id == out.front().clip) crash = &c;
+    REQUIRE(crash != nullptr);
+    CHECK(crash->name == "Crash");
+    CHECK(crash->start == doctest::Approx(16.0));
+    CHECK(crash->length == doctest::Approx(1.0));
+    REQUIRE(crash->notes.size() == 2);
+    CHECK(crash->notes[0].pitch == 36);
+    CHECK(crash->notes[1].pitch == 49);
+    CHECK(crash->notes[1].velocity == doctest::Approx(0.8f));
+
+    // Nothing left to do: no clips and no undo step.
+    CHECK(s.crashOnSections({}, {}, out, error) == 0);
+    CHECK(s.history().undo.size() == steps + 1);
+    s.undo();
+    CHECK(s.state().tracks.front().clips.size() == 1);
+
+    // A pitched track is refused.
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    CHECK(s.crashOnSections({}, keys, out, error) == -1);
+}

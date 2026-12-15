@@ -1442,6 +1442,19 @@ private:
                 safe->owner_.repaint();
             });
             menu.addSubMenu("Add a drum fill before this section", fills, open && !drums.empty() && marker.seconds > 1e-3);
+            // A crash cymbal where a section starts: this one, or every one the drums come in on.
+            juce::PopupMenu crashes;
+            for (const bool every : {false, true})
+                crashes.addItem(every ? "Every section's first beat" : "This section's first beat", [safe, marker, drums, every] {
+                    if (!safe) return;
+                    std::vector<signalbox::Session::ClipRef> written;
+                    std::string error;
+                    const int made = safe->owner_.host_.session().crashOnSections(every ? std::string() : marker.id, drums, written, error);
+                    if (made < 0) safe->owner_.host_.log("Crash: " + juce::String(error));
+                    else if (made == 0) safe->owner_.host_.log("Every section the drums start already has a crash");
+                    safe->owner_.repaint();
+                });
+            menu.addSubMenu("A crash cymbal on", crashes, open && !drums.empty());
         {
             // The other way to set a section up: everything, or only the drums, stops just before it.
             juce::PopupMenu breaks;

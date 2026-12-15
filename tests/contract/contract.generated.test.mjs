@@ -1747,6 +1747,13 @@ describe("markers.fillBefore", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "markers.fillBefore", { notAParam: 1 }, -32602)));
 });
 
+describe("markers.crash", () => {
+  test("example: A crash where the chorus starts", () => withServer([{"method":"tracks.add","params":{"kind":"trigger","name":"Kit","clock":"a"}},{"method":"clips.addMidi","params":{"track":"t3","start":0,"length":16,"notes":[{"start":8,"length":0.5,"pitch":36,"velocity":0.7}]}},{"method":"markers.add","params":{"seconds":4,"name":"Chorus"}}], (s) => expectResult(s, "markers.crash", {"id":"m1"}, {"clips":[{"id":"c4","lane":0,"length":1,"muted":false,"name":"Crash","notes":[{"length":0.5,"pitch":36,"start":0,"velocity":0.7},{"length":1,"pitch":49,"start":0,"velocity":0.8}],"start":8,"type":"midi"}],"track":"t3"}, ["/track","/clips/0/start","/clips/0/length","/clips/0/name"])));
+  test("emits clips.changed", () => withServer([{"method":"tracks.add","params":{"kind":"trigger","name":"Kit","clock":"a"}},{"method":"clips.addMidi","params":{"track":"t3","start":0,"length":16,"notes":[{"start":8,"length":0.5,"pitch":36,"velocity":0.7}]}},{"method":"markers.add","params":{"seconds":4,"name":"Chorus"}}], (s) => expectEvent(s, "markers.crash", {"id":"m1"}, "clips.changed")));
+  test("example: Without a drum track it is refused", () => withServer([{"method":"markers.add","params":{"seconds":4,"name":"Chorus"}}], (s) => expectError(s, "markers.crash", {}, 1004)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "markers.crash", { notAParam: 1 }, -32602)));
+});
+
 describe("markers.turnaround", () => {
   test("example: G7 before a chorus on C", () => withServer([{"method":"clocks.writeChords","params":{"clock":"a","text":"Am | F | C | C"}},{"method":"markers.add","params":{"seconds":4,"name":"Chorus"}}], (s) => expectResult(s, "markers.turnaround", {"id":"m1"}, {"at":4,"chord":"G7","marker":{"colour":null,"end":null,"id":"m1","name":"Chorus","seconds":4},"notes":0}, ["/chord","/at","/notes"])));
   test("emits clocks.changed", () => withServer([{"method":"clocks.writeChords","params":{"clock":"a","text":"Am | F | C | C"}},{"method":"markers.add","params":{"seconds":4,"name":"Chorus"}}], (s) => expectEvent(s, "markers.turnaround", {"id":"m1"}, "clocks.changed")));

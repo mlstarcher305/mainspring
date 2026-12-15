@@ -324,6 +324,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#markers.insertSection">markers.insertSection</a>
 <a href="#markers.breakBefore">markers.breakBefore</a>
 <a href="#markers.fillBefore">markers.fillBefore</a>
+<a href="#markers.crash">markers.crash</a>
 <a href="#markers.turnaround">markers.turnaround</a>
 <a href="#markers.pickup">markers.pickup</a>
 <a href="#markers.buildInto">markers.buildInto</a>
@@ -15370,6 +15371,63 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;jsonrpc&quot;: &quot;2.0&quot;,
   &quot;id&quot;: 1,
   &quot;method&quot;: &quot;markers.fillBefore&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="markers.crash"><h3>markers.crash</h3><p class="sum">Put a crash cymbal on the first beat of a section, or of every section.</p>
+<p class="desc">The other half of announcing a section: after the fill, the crash. On a drum track the first beat after the marker gets a crash cymbal (note 49), and what the drums already played in that beat stays under it, in a one-beat clip named Crash; the rest of the track is untouched. With no `id` every marker gets one where the drums come in on that beat, so an intro without drums stays quiet, and a section that already starts with a crash is left alone: `clips` is then empty, `track` null and nothing changes. `track` is a trigger track or one with the Drum Machine; left out, the first such track is taken. One undo step. The app has this on a marker's menu as A crash cymbal on. Refused when there is no drum track, when `track` is not one, or when the one section named by `id` already starts with a crash. `markers.fillBefore` writes the fill that leads into it.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>id</code></td><td><code>MarkerId</code></td><td>The marker whose section starts with the crash. Left out: every marker where the drums play on the first beat. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>track</code></td><td><code>TrackId</code></td><td>The drum track. Left out: the first trigger track or track with the Drum Machine. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ /** The drum track the crashes went on; null when none was written. */ track: string | null; /** The one-beat clips written, in order. */ clips: Clip[]; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A crash where the chorus starts <span style="font-weight:400">(after tracks.add, clips.addMidi, markers.add)</span></div>
+<pre>await ms.markers.crash({ id: &quot;m1&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.crash&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;m1&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;clips&quot;: [
+    {
+      &quot;id&quot;: &quot;c4&quot;,
+      &quot;lane&quot;: 0,
+      &quot;length&quot;: 1,
+      &quot;muted&quot;: false,
+      &quot;name&quot;: &quot;Crash&quot;,
+      &quot;notes&quot;: [
+        {
+          &quot;length&quot;: 0.5,
+          &quot;pitch&quot;: 36,
+          &quot;start&quot;: 0,
+          &quot;velocity&quot;: 0.7
+        },
+        {
+          &quot;length&quot;: 1,
+          &quot;pitch&quot;: 49,
+          &quot;start&quot;: 0,
+          &quot;velocity&quot;: 0.8
+        }
+      ],
+      &quot;start&quot;: 8,
+      &quot;type&quot;: &quot;midi&quot;
+    }
+  ],
+  &quot;track&quot;: &quot;t3&quot;
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Without a drum track it is refused <span style="font-weight:400">(after markers.add)</span></div>
+<pre>await ms.markers.crash();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.crash&quot;,
   &quot;params&quot;: {}
 }</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
 </section>

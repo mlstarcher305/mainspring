@@ -419,3 +419,38 @@ test('a drum fill takes the bar before a marker, and the fills take turns over t
     assert.equal((await s.rpc('markers.fillBefore', { fill: 'cowbell' })).error?.code, -32602);
     assert.equal(verse.name, 'Verse');
   }));
+
+test('a crash cymbal lands on the first beat of the sections the drums start', () =>
+  withServer([], async (s) => {
+    await ok(s, 'markers.add', { seconds: 0, name: 'Intro' });
+    const verse = await ok(s, 'markers.add', { seconds: 8, name: 'Verse' });     // quarter 16 at 120 BPM
+    const chorus = await ok(s, 'markers.add', { seconds: 16, name: 'Chorus' });  // quarter 32
+    assert.equal((await s.rpc('markers.crash', { id: chorus.id })).error?.code, 1004);  // no drum track
+
+    // The drums wait out the intro and come in with the verse.
+    const kit = await ok(s, 'tracks.add', { kind: 'trigger', name: 'Kit', clock: 'a' });
+    const beat = await ok(s, 'clips.addMidi', { track: kit.id, start: 16, length: 32 });
+    await ok(s, 'clips.setPattern', { track: kit.id, clip: beat.id, pattern: 'bd sn bd sn', cycle: 4 });
+
+    const all = await ok(s, 'markers.crash', {});
+    assert.equal(all.track, kit.id);
+    assert.deepEqual(all.clips.map((c) => [c.start, c.length, c.name]), [[16, 1, 'Crash'], [32, 1, 'Crash']]);
+    for (const c of all.clips) assert.deepEqual(c.notes.map((n) => n.pitch).sort(), [36, 49]);
+    // The kick that was there stays under the crash, and the beat goes on after it.
+    assert.deepEqual(await starts(s, kit.id), [16, 17, 32, 33]);
+
+    // A second time there is nothing to do, and nothing is written.
+    const again = await ok(s, 'markers.crash', {});
+    assert.deepEqual(again, { track: null, clips: [] });
+    assert.equal((await s.rpc('markers.crash', { id: verse.id })).error?.code, 1004);
+
+    await ok(s, 'project.undo', {});
+    assert.deepEqual(await starts(s, kit.id), [16]);
+
+    // One section by its marker, even where the drums are silent.
+    const first = (await ok(s, 'markers.list', {})).markers[0];
+    const one = await ok(s, 'markers.crash', { id: first.id });
+    assert.deepEqual(one.clips.map((c) => [c.start, c.notes.length]), [[0, 1]]);
+    assert.equal((await s.rpc('markers.crash', { id: 'm99' })).error?.code, 1001);
+    assert.equal((await s.rpc('markers.crash', { track: 'drums' })).error?.code, 1004);
+  }));

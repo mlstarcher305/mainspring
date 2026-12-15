@@ -799,6 +799,88 @@ int Session::fillBeforeSections(const std::string& markerId, const std::string& 
     return static_cast<int>(out.size());
 }
 
+int Session::crashOnSections(const std::string& markerId, const std::string& trackId, std::vector<ClipRef>& out, std::string& error) {
+    out.clear();
+    std::vector<double> places;
+    for (const auto& m : markers_)
+        if (markerId.empty() || m.id == markerId) places.push_back(m.seconds);
+    if (places.empty()) {
+        error = markerId.empty() ? "There are no markers to go by" : "No marker '" + markerId + "'";
+        return -1;
+    }
+    std::sort(places.begin(), places.end());
+    const auto isDrums = [this](const TrackModel& t) { return t.kind == "trigger" || (t.kind == "midi" && !transposesWithSong(t.id)); };
+    const TrackModel* track = nullptr;
+    for (const auto& t : tracks_)
+        if (!track && (trackId.empty() ? isDrums(t) : t.id == trackId)) track = &t;
+    if (!track) {
+        error = trackId.empty() ? "There is no drum track to play a crash" : "No track '" + trackId + "'";
+        return -1;
+    }
+    if (!isDrums(*track)) {
+        error = "A crash goes on a drum track: a trigger track or one with the Drum Machine";
+        return -1;
+    }
+    const std::string drums = track->id, clock = track->clock;
+    std::shared_ptr<const TimeMap> map;
+    for (const auto& info : state().clocks)
+        if (info.id == clock) map = info.map;
+    // What the drums play in the first beat of each section stays, under the crash.
+    struct Beat {
+        double start;
+        std::vector<ClipNote> notes;
+    };
+    std::vector<Beat> beats;
+    const int kCrash = 49, kCrashTwo = 57;
+    for (const double seconds : places) {
+        double q = quarterAt(clock, seconds);
+        if (map) {
+            const double line = map->nextBarAtOrAfter(q - 1e-6);
+            if (std::abs(line - q) < 1e-6) q = line;
+        }
+        Beat beat{q, {}};
+        bool crashed = false;
+        for (const auto& c : track->clips) {
+            if (c.type != Clip::Type::Midi || c.muted || c.start >= q + 1.0 || c.start + c.length <= q) continue;
+            std::vector<ClipNote> notes;
+            std::vector<ClipControl> controls;
+            heardContent(c, notes, controls);
+            for (auto n : notes) {
+                const double on = c.start + n.start;
+                if (on < q - 1e-6 || on >= q + 1.0 - 1e-6) continue;
+                if ((n.pitch == kCrash || n.pitch == kCrashTwo) && on < q + 0.05) crashed = true;
+                n.start = std::max(0.0, on - q);
+                n.length = std::min(n.length, 1.0 - n.start);
+                beat.notes.push_back(n);
+            }
+        }
+        // Every section at once: only where the drums come in on the first beat, and not twice.
+        if (crashed || (markerId.empty() && beat.notes.empty())) continue;
+        beats.push_back(std::move(beat));
+    }
+    if (beats.empty()) {
+        if (!markerId.empty()) error = "This section already starts with a crash";
+        return markerId.empty() ? 0 : -1;
+    }
+    EditScope editScope(*this, beats.size() == 1 ? "Add a crash" : "Add crashes");
+    for (auto& beat : beats) {
+        float loudest = 0.0f;
+        for (const auto& n : beat.notes) loudest = std::max(loudest, n.velocity);
+        ClipNote crash;
+        crash.start = 0.0;
+        crash.length = 1.0;
+        crash.pitch = kCrash;
+        crash.velocity = std::clamp(std::max(loudest, 0.8f), 0.05f, 1.0f);
+        beat.notes.push_back(crash);
+        clearTime({drums}, secondsAt(clock, beat.start), secondsAt(clock, beat.start + 1.0));
+        const std::string clip = addMidiClip(drums, beat.start, 1.0, beat.notes);
+        if (clip.empty()) continue;
+        renameClip(drums, clip, "Crash");
+        out.push_back({drums, clip});
+    }
+    return static_cast<int>(out.size());
+}
+
 int Session::buildIntoSection(const std::string& markerId, int bars, std::string& error) {
     const MarkerInfo* marker = nullptr;
     for (const auto& m : markers_)

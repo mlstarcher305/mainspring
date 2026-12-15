@@ -574,6 +574,17 @@ void SessionApi::bindMarkers() {
         for (const auto& w : written) clips.push_back(clipById(w.track, w.clip));
         return json{{"track", written.empty() ? json(nullptr) : json(written.front().track)}, {"clips", clips}};
     });
+    api_.on("markers.crash", [this, find](const json& p, CallContext&) {
+        const std::string id = p.value("id", std::string());
+        if (!id.empty()) find(id);
+        const std::string trackId = p.contains("track") ? track(session_.state(), p["track"]).id : std::string();
+        std::vector<Session::ClipRef> written;
+        std::string error;
+        if (session_.crashOnSections(id, trackId, written, error) < 0) throw ApiError(errc::InvalidValue, error);
+        json clips = json::array();
+        for (const auto& w : written) clips.push_back(clipById(w.track, w.clip));
+        return json{{"track", written.empty() ? json(nullptr) : json(written.front().track)}, {"clips", clips}};
+    });
     api_.on("markers.turnaround", [this, find](const json& p, CallContext&) {
         const std::string id = p["id"].get<std::string>();
         find(id);
