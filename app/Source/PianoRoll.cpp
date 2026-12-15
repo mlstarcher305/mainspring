@@ -1652,6 +1652,10 @@ void PianoRoll::showTools() {
         keep.addSeparator();
         keep.addItem(244, "Every other note");
         keep.addItem(245, "The notes on the beat");
+        // Ids 256, 257: room for an answer from another part.
+        keep.addSeparator();
+        keep.addItem(256, "Every other bar: the first, third, fifth");
+        keep.addItem(257, "Every other bar: the second, fourth, sixth");
         m.addSubMenu("Keep only", keep);
     }
     {
@@ -1865,10 +1869,11 @@ void PianoRoll::showTools() {
                                         std::vector<int>(self.selected_.begin(), self.selected_.end()));
             return;
         }
-        if (r == 244 || r == 245) {
+        if (r == 244 || r == 245 || r == 256 || r == 257) {
             const std::vector<int> which(self.selected_.begin(), self.selected_.end());
             // The notes' places in the list change, so the selection cannot be kept.
-            if (self.session_.thinClipNotes(self.trackId_, self.clipId_, r == 244 ? NoteThin::EveryOther : NoteThin::OnBeats, which) > 0)
+            if (self.session_.thinClipNotes(self.trackId_, self.clipId_, r == 244 ? NoteThin::EveryOther : r == 245 ? NoteThin::OnBeats : r == 256 ? NoteThin::OddBars : NoteThin::EvenBars,
+                                            which) > 0)
                 self.selected_.clear();
             return;
         }

@@ -1267,7 +1267,7 @@ signalbox clips thin <track> <clip> [--keep <string>] [--notes <json>]
 
 - `<track>` (string): The track's id.
 - `<clip>` (string): The clip's id.
-- `--keep` ("everyOther" | "onBeats"): What stays. Default `everyOther`.
+- `--keep` ("everyOther" | "onBeats" | "oddBars" | "evenBars"): What stays. Default `everyOther`.
 - `--notes` (json): Indices into the clip's notes to work on. Leave out for every note.
 
 Example, eighths become quarters:

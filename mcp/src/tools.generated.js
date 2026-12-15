@@ -2957,7 +2957,7 @@ export const tools = [
   {
     "name": "clips_thin",
     "method": "clips.thin",
-    "description": "Thin a MIDI clip's notes out: every other one, or only those on the beat.\n\n`everyOther` takes the notes (or `notes`) place by place, where notes starting within 1/64 of a quarter of each other are one place so a chord stays whole, and removes every second place; the first stays. `onBeats` removes every note that does not start within 1/32 of a whole quarter of the track's clock. Use it for a sparser copy of a busy part: a breakdown, a half-time hat. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Eighths become quarters): {\"track\":\"drums\",\"clip\":\"c1\"}",
+    "description": "Thin a MIDI clip's notes out: every other one, or only those on the beat.\n\n`everyOther` takes the notes (or `notes`) place by place, where notes starting within 1/64 of a quarter of each other are one place so a chord stays whole, and removes every second place; the first stays. `onBeats` removes every note that does not start within 1/32 of a whole quarter of the track's clock. `oddBars` keeps the notes that start in the first, third, fifth bar counted from the clip's start (in bars of the meter there) and `evenBars` those in the bars between: two copies of a part thinned the two ways, on two tracks, answer each other. Use it for a sparser copy of a busy part: a breakdown, a half-time hat. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Eighths become quarters): {\"track\":\"drums\",\"clip\":\"c1\"}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -2977,7 +2977,9 @@ export const tools = [
           "type": "string",
           "enum": [
             "everyOther",
-            "onBeats"
+            "onBeats",
+            "oddBars",
+            "evenBars"
           ],
           "description": "What stays. Default `everyOther`."
         },

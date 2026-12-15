@@ -5205,12 +5205,12 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
 </section>
 <section class="m" id="clips.thin"><h3>clips.thin</h3><p class="sum">Thin a MIDI clip's notes out: every other one, or only those on the beat.</p>
-<p class="desc">`everyOther` takes the notes (or `notes`) place by place, where notes starting within 1/64 of a quarter of each other are one place so a chord stays whole, and removes every second place; the first stays. `onBeats` removes every note that does not start within 1/32 of a whole quarter of the track's clock. Use it for a sparser copy of a busy part: a breakdown, a half-time hat. One undo step.</p>
+<p class="desc">`everyOther` takes the notes (or `notes`) place by place, where notes starting within 1/64 of a quarter of each other are one place so a chord stays whole, and removes every second place; the first stays. `onBeats` removes every note that does not start within 1/32 of a whole quarter of the track's clock. `oddBars` keeps the notes that start in the first, third, fifth bar counted from the clip's start (in bars of the meter there) and `evenBars` those in the bars between: two copies of a part thinned the two ways, on two tracks, answer each other. Use it for a sparser copy of a busy part: a breakdown, a half-time hat. One undo step.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
-<tr><td><code>keep</code></td><td><code>&quot;everyOther&quot; | &quot;onBeats&quot;</code></td><td>What stays. Default `everyOther`. <span style="color:var(--muted)">(one of &quot;everyOther&quot;, &quot;onBeats&quot;)</span></td></tr>
+<tr><td><code>keep</code></td><td><code>&quot;everyOther&quot; | &quot;onBeats&quot; | &quot;oddBars&quot; | &quot;evenBars&quot;</code></td><td>What stays. Default `everyOther`. <span style="color:var(--muted)">(one of &quot;everyOther&quot;, &quot;onBeats&quot;, &quot;oddBars&quot;, &quot;evenBars&quot;)</span></td></tr>
 <tr><td><code>notes</code></td><td><code>number[]</code></td><td>Indices into the clip's notes to work on. Leave out for every note. <span style="color:var(--muted)">(each ≥ 0)</span></td></tr>
 </table>
 <div>Result: <code>{ /** How many notes went away. */ removed: number; clip: Clip; }</code></div>

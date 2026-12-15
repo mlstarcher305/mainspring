@@ -2757,7 +2757,7 @@ export interface ClipsThinParams {
   /** The clip's id. */
   clip: ClipId;
   /** What stays. Default `everyOther`. */
-  keep?: "everyOther" | "onBeats";
+  keep?: "everyOther" | "onBeats" | "oddBars" | "evenBars";
   /** Indices into the clip's notes to work on. Leave out for every note. */
   notes?: number[];
 }
@@ -7035,7 +7035,7 @@ export class GeneratedApi {
     keepLine: (params: ClipsKeepLineParams): Promise<ClipsKeepLineResult> => this.caller.call("clips.keepLine", params ?? {}),
     /**
      * Thin a MIDI clip's notes out: every other one, or only those on the beat.
-     * `everyOther` takes the notes (or `notes`) place by place, where notes starting within 1/64 of a quarter of each other are one place so a chord stays whole, and removes every second place; the first stays. `onBeats` removes every note that does not start within 1/32 of a whole quarter of the track's clock. Use it for a sparser copy of a busy part: a breakdown, a half-time hat. One undo step.
+     * `everyOther` takes the notes (or `notes`) place by place, where notes starting within 1/64 of a quarter of each other are one place so a chord stays whole, and removes every second place; the first stays. `onBeats` removes every note that does not start within 1/32 of a whole quarter of the track's clock. `oddBars` keeps the notes that start in the first, third, fifth bar counted from the clip's start (in bars of the meter there) and `evenBars` those in the bars between: two copies of a part thinned the two ways, on two tracks, answer each other. Use it for a sparser copy of a busy part: a breakdown, a half-time hat. One undo step.
      * Errors: NotFound, InvalidValue, ShowLocked.
      */
     thin: (params: ClipsThinParams): Promise<ClipsThinResult> => this.caller.call("clips.thin", params ?? {}),

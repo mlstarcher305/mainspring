@@ -962,3 +962,36 @@ TEST_CASE("pushed chords: each change an eighth early, and back on the beat") {
     CHECK(close[2].quarter == doctest::Approx(3.75));
     CHECK(close[3].quarter == doctest::Approx(7.75));
 }
+
+TEST_CASE("thin to every other bar, counted from where the clip starts") {
+    using namespace signalbox;
+    auto note = [](double start, int pitch) {
+        ClipNote n;
+        n.start = start;
+        n.length = 0.5;
+        n.pitch = pitch;
+        return n;
+    };
+    // A note a quarter, four bars of 4/4; the note just before bar 3 leads into it.
+    std::vector<ClipNote> line;
+    for (int k = 0; k < 16; ++k) line.push_back(note(k == 8 ? 7.97 : k, 60 + k));
+    auto odd = line, even = line;
+    CHECK(thinNotes(odd, {}, NoteThin::OddBars) == 8);
+    REQUIRE(odd.size() == 8);
+    CHECK(odd[3].start == doctest::Approx(3.0));
+    CHECK(odd[4].start == doctest::Approx(7.97));
+    CHECK(thinNotes(even, {}, NoteThin::EvenBars) == 8);
+    REQUIRE(even.size() == 8);
+    CHECK(even[0].start == doctest::Approx(4.0));
+    CHECK(even[4].start == doctest::Approx(12.0));
+    // Bars of three, and a clip whose shown part starts two quarters into its notes.
+    auto waltz = line;
+    CHECK(thinNotes(waltz, {}, NoteThin::OddBars, 0.0, 3.0) == 7);  // bars 2, 4 and 6: quarters 3 to 5, 9 to 11 and 15
+    auto shifted = line;
+    CHECK(thinNotes(shifted, {}, NoteThin::EvenBars, -2.0) == 8);
+    CHECK(shifted[2].start == doctest::Approx(6.0));  // the two hidden notes before the clip's start come first
+    // Only the chosen notes.
+    auto some = line;
+    CHECK(thinNotes(some, {4, 5}, NoteThin::OddBars) == 2);
+    CHECK(some.size() == 14);
+}

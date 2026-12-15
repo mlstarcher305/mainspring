@@ -133,10 +133,15 @@ int rotateNotes(std::vector<ClipNote>& notes, const std::vector<int>& which, dou
 // a chord stays whole) and every second place goes, the first stays.
 // OnBeats: a note goes unless it starts within 1/32 of a whole quarter of
 // the clock; `offset` is where the notes' zero lies on the clock (the clip's
-// start less its offset). Returns how many notes went away.
-enum class NoteThin { EveryOther, OnBeats };
+// start less its offset). OddBars and EvenBars leave room for an answer:
+// counted in bars of `bar` quarters from `offset` before the notes' zero
+// (for these two, the clip's offset negated, so the count starts where the
+// clip does), OddBars keeps the notes that start in the first, third, fifth
+// bar and EvenBars those in the bars between. Returns how many notes went
+// away.
+enum class NoteThin { EveryOther, OnBeats, OddBars, EvenBars };
 int thinNotes(std::vector<ClipNote>& notes, const std::vector<int>& which = {}, NoteThin keep = NoteThin::EveryOther,
-              double offset = 0.0);
+              double offset = 0.0, double bar = 4.0);
 
 // One part in another's rhythm: the pitches of `notes` played where `rhythm`
 // plays. `rhythm` is the other part as heard (starts from 0), `rhythmSpan` its

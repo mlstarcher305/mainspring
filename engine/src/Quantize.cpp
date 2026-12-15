@@ -483,11 +483,19 @@ int foldNotes(std::vector<ClipNote>& notes, const std::vector<int>& which, int l
     return moved;
 }
 
-int thinNotes(std::vector<ClipNote>& notes, const std::vector<int>& which, NoteThin keep, double offset) {
+int thinNotes(std::vector<ClipNote>& notes, const std::vector<int>& which, NoteThin keep, double offset, double bar) {
     auto chosen = chosenNotes(notes, which);
     std::vector<bool> gone(notes.size(), false);
     int removed = 0;
-    if (keep == NoteThin::OnBeats) {
+    if (keep == NoteThin::OddBars || keep == NoteThin::EvenBars) {
+        if (!(bar > 0.0)) return 0;
+        for (size_t i : chosen) {
+            // A note played a hair before the bar line belongs to the bar it leads into.
+            const long long index = static_cast<long long>(std::floor((notes[i].start + offset) / bar + 1.0 / 64.0));
+            const bool odd = ((index % 2) + 2) % 2 == 0;  // the first bar is index 0
+            if (odd != (keep == NoteThin::OddBars)) gone[i] = true, ++removed;
+        }
+    } else if (keep == NoteThin::OnBeats) {
         for (size_t i : chosen) {
             const double at = notes[i].start + offset;
             if (std::abs(at - std::round(at)) > 1.0 / 32.0) gone[i] = true, ++removed;

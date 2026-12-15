@@ -722,8 +722,9 @@ public:
     // Returns how many notes went away, -1 when it is not a MIDI clip.
     int keepClipNoteLine(const std::string& trackId, const std::string& clipId, NoteLine line, const std::vector<int>& which = {});
     // Thins a MIDI clip's notes out (thinNotes): every other place, or only
-    // the notes on the clock's beats. Returns how many notes went away, -1
-    // when it is not a MIDI clip.
+    // the notes on the clock's beats, or only every other bar counted from
+    // the clip's start (in bars of the meter there). Returns how many notes
+    // went away, -1 when it is not a MIDI clip.
     // Rotates a MIDI clip's notes (rotateNotes) within its content: the loop
     // when it loops, else offset plus length. Returns how many notes moved,
     // -1 when it is not a MIDI clip.
