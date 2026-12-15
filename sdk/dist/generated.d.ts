@@ -4598,6 +4598,21 @@ export type MarkersDoubleOctaveResult = {
     notes: number;
     marker: Marker;
 };
+/** Parameters of markers.swapParts. */
+export interface MarkersSwapPartsParams {
+    /** The marker the section starts at. */
+    id: MarkerId;
+    /** One of the two tracks. */
+    track: TrackId;
+    /** The track it trades with. */
+    with: TrackId;
+}
+/** Result of markers.swapParts. */
+export type MarkersSwapPartsResult = {
+    /** How many clips changed tracks. */
+    clips: number;
+    marker: Marker;
+};
 /** Parameters of markers.turnChords. */
 export interface MarkersTurnChordsParams {
     /** The marker the section starts at. */
@@ -6723,6 +6738,10 @@ export interface Methods {
         params: MarkersDoubleOctaveParams;
         result: MarkersDoubleOctaveResult;
     };
+    "markers.swapParts": {
+        params: MarkersSwapPartsParams;
+        result: MarkersSwapPartsResult;
+    };
     "markers.turnChords": {
         params: MarkersTurnChordsParams;
         result: MarkersTurnChordsResult;
@@ -8846,6 +8865,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         doubleOctave: (params: MarkersDoubleOctaveParams) => Promise<MarkersDoubleOctaveResult>;
+        /**
+         * Two tracks trade what they play in one section.
+         * The keys take the guitar's line for the bridge and the guitar takes the keys' part: both tracks' clips are cut at the section's edges and the pieces inside change tracks, while everything outside the section stays where it is. A track with nothing in the section simply receives the other one's part. `tracks.swapClips` does the same over the whole song. One undo step. `clips` is how many clips changed tracks. Refused when the marker starts no section, when the tracks do not hold MIDI or follow different clocks, when one is a drum track and the other plays notes, or when neither has a clip in the section.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        swapParts: (params: MarkersSwapPartsParams) => Promise<MarkersSwapPartsResult>;
         /**
          * Play a section's chords in another shape.
          * A second verse that should not sound like the first, with the harmony unchanged: the chords the chosen parts play in the section are turned as `clips.turnChords` does. `up` and `down` move each chord one inversion (the lowest note goes up an octave, or the highest comes down), `open` spreads each chord by dropping its second note from the top an octave, `close` brings each back within an octave, and `smooth` moves each chord the least from the one before it. Single notes are not chords and stay, so a bass line or a melody is untouched. Clips are cut at the section's edges and unlinked; clips written as a pattern and looped clips stay as they are. One undo step. `notes` is how many moved: 0 when no chord plays in the section, and then no undo step is taken. Refused when the marker starts no section or a named track is a drum track or holds no MIDI.

@@ -1400,6 +1400,27 @@ private:
                     if (safe && safe->owner_.host_.session().staggerSection(marker.id, out, error) < 0)
                         safe->owner_.host_.log(juce::String(error));
                 });
+            // Two players swap for this section: each pair of tracks that play notes, where at least one plays here.
+            {
+                juce::PopupMenu trades;
+                const auto& tracks = owner_.state_.tracks;
+                const auto here = [&](const TrackInfo& t) { return !owner_.host_.session().clipsBetween({t.id}, sectionFrom, sectionTo).empty(); };
+                for (size_t i = 0; i < tracks.size(); ++i)
+                    for (size_t j = i + 1; j < tracks.size(); ++j) {
+                        const auto& one = tracks[i];
+                        const auto& two = tracks[j];
+                        if (one.kind != "midi" || two.kind != "midi" || one.clock != two.clock) continue;
+                        if (!owner_.host_.session().transposesWithSong(one.id) || !owner_.host_.session().transposesWithSong(two.id)) continue;
+                        if (!here(one) && !here(two)) continue;
+                        trades.addItem(juce::String(one.name.empty() ? one.id : one.name) + " and " + juce::String(two.name.empty() ? two.id : two.name),
+                                       [safe, marker, a = one.id, b = two.id] {
+                                           std::string error;
+                                           if (safe && safe->owner_.host_.session().swapSectionParts(marker.id, a, b, error) < 0)
+                                               safe->owner_.host_.log("Trade parts: " + juce::String(error));
+                                       });
+                    }
+                playing.addSubMenu("Trade parts here", trades, section && trades.getNumItems() > 0);
+            }
             // The tracks with nothing here get a part from the chords under the section.
             if (!owner_.state_.clocks.empty()) {
                 const std::string clockId = owner_.state_.clocks.front().id;

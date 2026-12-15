@@ -86,6 +86,11 @@ Right-click a marker:
   end). The clips are cut on those bar lines and the waiting pieces are muted, so **Every track** brings
   everything back. Over the API: `markers.stagger {id, direction}` with `in` or `out`; it needs two tracks
   playing and a section of two bars or more.
+  **Trade parts here** lists the pairs of tracks that play notes, and picking one swaps what the two play
+  in this section alone: the keys take the guitar's line for the bridge and the guitar takes the keys'
+  part, while both play their own parts everywhere else. A track with nothing in the section simply
+  receives the other one's part. Over the API: `markers.swapParts {id, track, with}`, which returns how
+  many clips changed tracks (`tracks.swapClips` trades over the whole song).
   At the bottom, **Write a part on every empty track** gives each track with nothing in the section a part
   from the chords under it, picked by the track's name ([CHORDS.md](CHORDS.md), "A part on every empty
   track"); over the API that is `clips.partsFromChords` with the section's `from` and `to` in quarters.

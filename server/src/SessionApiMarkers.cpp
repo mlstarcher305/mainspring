@@ -723,6 +723,15 @@ void SessionApi::bindMarkers() {
         if (notes < 0) throw ApiError(errc::InvalidValue, error);
         return json{{"notes", notes}, {"marker", markerJson(find(id))}};
     });
+    api_.on("markers.swapParts", [this, find](const json& p, CallContext&) {
+        const std::string id = p["id"].get<std::string>();
+        find(id);
+        const std::string a = track(session_.state(), p["track"]).id, b = track(session_.state(), p["with"]).id;
+        std::string error;
+        const int clips = session_.swapSectionParts(id, a, b, error);
+        if (clips < 0) throw ApiError(errc::InvalidValue, error);
+        return json{{"clips", clips}, {"marker", markerJson(find(id))}};
+    });
     api_.on("markers.doubleOctave", [this, find](const json& p, CallContext&) {
         const std::string id = p["id"].get<std::string>();
         find(id);

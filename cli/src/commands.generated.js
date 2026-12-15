@@ -9352,6 +9352,49 @@ export const commands = [
   },
   {
     "namespace": "markers",
+    "verb": "swap-parts",
+    "method": "markers.swapParts",
+    "summary": "Two tracks trade what they play in one section.",
+    "description": "The keys take the guitar's line for the bridge and the guitar takes the keys' part: both tracks' clips are cut at the section's edges and the pieces inside change tracks, while everything outside the section stays where it is. A track with nothing in the section simply receives the other one's part. `tracks.swapClips` does the same over the whole song. One undo step. `clips` is how many clips changed tracks. Refused when the marker starts no section, when the tracks do not hold MIDI or follow different clocks, when one is a drum track and the other plays notes, or when neither has a clip in the section.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The marker the section starts at."
+      },
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "One of the two tracks."
+      },
+      {
+        "name": "with",
+        "flag": "with",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track it trades with."
+      }
+    ],
+    "example": {
+      "name": "A new keys track takes the first track's line for the verse",
+      "argv": [
+        "markers",
+        "swap-parts",
+        "m1",
+        "drums",
+        "t3"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
     "verb": "turn-chords",
     "method": "markers.turnChords",
     "summary": "Play a section's chords in another shape.",

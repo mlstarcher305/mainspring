@@ -2071,6 +2071,77 @@ int Session::sectionDrumFeel(const std::string& markerId, bool halfTime, std::st
     return changed;
 }
 
+int Session::swapSectionParts(const std::string& markerId, const std::string& a, const std::string& b, std::string& error) {
+    double from = 0.0, to = 0.0;
+    if (!sectionRange(markerId, from, to)) {
+        error = "No section starts at marker '" + markerId + "'";
+        return -1;
+    }
+    const TrackModel* one = findModel(a);
+    const TrackModel* two = findModel(b);
+    if (!one || !two) {
+        error = "no track '" + (one ? b : a) + "'";
+        return -1;
+    }
+    if (a == b) {
+        error = "a track cannot trade parts with itself";
+        return -1;
+    }
+    bool midiA = false, midiB = false;
+    for (const auto& t : state().tracks) {
+        if (t.id == a) midiA = t.holdsType("midi");
+        if (t.id == b) midiB = t.holdsType("midi");
+    }
+    if (!midiA || !midiB || one->clock != two->clock) {
+        error = "both tracks must hold MIDI clips and follow the same clock";
+        return -1;
+    }
+    if (transposesWithSong(a) != transposesWithSong(b)) {
+        error = "a drum track and a track that plays notes cannot trade parts";
+        return -1;
+    }
+    const std::vector<ClipRef> here = clipsBetween({a, b}, from, to);
+    if (here.empty()) {
+        error = "neither track has a clip in the section";
+        return -1;
+    }
+    for (const auto& r : here)
+        for (const TrackModel* m : {one, two})
+            for (const auto& c : m->clips)
+                if (m->id == r.track && c.id == r.clip && c.type != Clip::Type::Midi) {
+                    error = "only MIDI clips can trade tracks";
+                    return -1;
+                }
+    EditScope editScope(*this, "Trade parts in a section");
+    splitClipsAt(here, {from, to});
+    TrackModel* first = findModel(a);
+    TrackModel* second = findModel(b);
+    if (!first || !second) return 0;
+    // The pieces that now lie inside the section leave their track for the other one.
+    const auto inside = [&](const TrackModel& m, const Clip& c) {
+        return secondsAt(m.clock, c.start) >= from - 1e-4 && secondsAt(m.clock, clipEndQuarter(m, c)) <= to + 1e-4;
+    };
+    const auto take = [&](TrackModel& m) {
+        std::vector<Clip> out;
+        for (auto it = m.clips.begin(); it != m.clips.end();) {
+            if (inside(m, *it)) {
+                out.push_back(std::move(*it));
+                it = m.clips.erase(it);
+            } else {
+                ++it;
+            }
+        }
+        return out;
+    };
+    std::vector<Clip> fromFirst = take(*first), fromSecond = take(*second);
+    const int moved = static_cast<int>(fromFirst.size() + fromSecond.size());
+    for (auto& c : fromFirst) second->clips.push_back(std::move(c));
+    for (auto& c : fromSecond) first->clips.push_back(std::move(c));
+    clipsChanged(*first);
+    clipsChanged(*second);
+    return moved;
+}
+
 int Session::simplerSectionDrums(const std::string& markerId, std::string& error, bool apply, bool toRide) {
     double a = 0.0, b = 0.0;
     if (!sectionRange(markerId, a, b)) {

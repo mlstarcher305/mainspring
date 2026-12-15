@@ -334,6 +334,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#markers.buildInto">markers.buildInto</a>
 <a href="#markers.scaleVelocities">markers.scaleVelocities</a>
 <a href="#markers.doubleOctave">markers.doubleOctave</a>
+<a href="#markers.swapParts">markers.swapParts</a>
 <a href="#markers.turnChords">markers.turnChords</a>
 <a href="#markers.sketchSong">markers.sketchSong</a>
 <a href="#markers.arrangeByName">markers.arrangeByName</a>
@@ -15991,6 +15992,52 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;method&quot;: &quot;markers.doubleOctave&quot;,
   &quot;params&quot;: {
     &quot;id&quot;: &quot;m9&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="markers.swapParts"><h3>markers.swapParts</h3><p class="sum">Two tracks trade what they play in one section.</p>
+<p class="desc">The keys take the guitar's line for the bridge and the guitar takes the keys' part: both tracks' clips are cut at the section's edges and the pieces inside change tracks, while everything outside the section stays where it is. A track with nothing in the section simply receives the other one's part. `tracks.swapClips` does the same over the whole song. One undo step. `clips` is how many clips changed tracks. Refused when the marker starts no section, when the tracks do not hold MIDI or follow different clocks, when one is a drum track and the other plays notes, or when neither has a clip in the section.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>id</code> <span class="req">required</span></td><td><code>MarkerId</code></td><td>The marker the section starts at. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>One of the two tracks. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>with</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track it trades with. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ /** How many clips changed tracks. */ clips: number; marker: Marker; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A new keys track takes the first track's line for the verse <span style="font-weight:400">(after tracks.add, clips.addMidi, markers.add, markers.add)</span></div>
+<pre>await ms.markers.swapParts({ id: &quot;m1&quot;, track: &quot;drums&quot;, with: &quot;t3&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.swapParts&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;m1&quot;,
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;with&quot;: &quot;t3&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;clips&quot;: 1,
+  &quot;marker&quot;: {
+    &quot;colour&quot;: null,
+    &quot;end&quot;: null,
+    &quot;id&quot;: &quot;m1&quot;,
+    &quot;name&quot;: &quot;Verse&quot;,
+    &quot;seconds&quot;: 2
+  }
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown marker is not found <span style="font-weight:400">(after tracks.add)</span></div>
+<pre>await ms.markers.swapParts({ id: &quot;m9&quot;, track: &quot;drums&quot;, with: &quot;t3&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.swapParts&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;m9&quot;,
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;with&quot;: &quot;t3&quot;
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
 </section>

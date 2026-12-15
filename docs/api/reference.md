@@ -18681,6 +18681,79 @@ await ms.markers.doubleOctave({ id: "m9" });
 // error 1001
 ```
 
+### markers.swapParts
+
+Two tracks trade what they play in one section. The keys take the guitar's line for the bridge and the guitar takes the keys' part: both tracks' clips are cut at the section's edges and the pieces inside change tracks, while everything outside the section stays where it is. A track with nothing in the section simply receives the other one's part. `tracks.swapClips` does the same over the whole song. One undo step. `clips` is how many clips changed tracks. Refused when the marker starts no section, when the tracks do not hold MIDI or follow different clocks, when one is a drum track and the other plays notes, or when neither has a clip in the section.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `MarkerId` | yes | The marker the section starts at. (1 to 64 characters) |
+| `track` | `TrackId` | yes | One of the two tracks. (1 to 64 characters) |
+| `with` | `TrackId` | yes | The track it trades with. (1 to 64 characters) |
+
+Result: `{ /** How many clips changed tracks. */ clips: number; marker: Marker; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, A new keys track takes the first track's line for the verse (after tracks.add, clips.addMidi, markers.add, markers.add):
+
+```ts
+await ms.markers.swapParts({ id: "m1", track: "drums", with: "t3" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.swapParts",
+  "params": {
+    "id": "m1",
+    "track": "drums",
+    "with": "t3"
+  }
+}
+```
+
+```json
+{
+  "clips": 1,
+  "marker": {
+    "colour": null,
+    "end": null,
+    "id": "m1",
+    "name": "Verse",
+    "seconds": 2
+  }
+}
+```
+
+Example, An unknown marker is not found (after tracks.add):
+
+```ts
+await ms.markers.swapParts({ id: "m9", track: "drums", with: "t3" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.swapParts",
+  "params": {
+    "id": "m9",
+    "track": "drums",
+    "with": "t3"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
 ### markers.turnChords
 
 Play a section's chords in another shape. A second verse that should not sound like the first, with the harmony unchanged: the chords the chosen parts play in the section are turned as `clips.turnChords` does. `up` and `down` move each chord one inversion (the lowest note goes up an octave, or the highest comes down), `open` spreads each chord by dropping its second note from the top an octave, `close` brings each back within an octave, and `smooth` moves each chord the least from the one before it. Single notes are not chords and stay, so a bass line or a melody is untouched. Clips are cut at the section's edges and unlinked; clips written as a pattern and looped clips stay as they are. One undo step. `notes` is how many moved: 0 when no chord plays in the section, and then no undo step is taken. Refused when the marker starts no section or a named track is a drum track or holds no MIDI.

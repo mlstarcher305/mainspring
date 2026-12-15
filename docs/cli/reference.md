@@ -4173,6 +4173,24 @@ Example, the verse's notes get their octave above:
 signalbox markers double-octave m1
 ```
 
+### signalbox markers swap-parts
+
+Two tracks trade what they play in one section.
+
+```
+signalbox markers swap-parts <id> <track> <with>
+```
+
+- `<id>` (string): The marker the section starts at.
+- `<track>` (string): One of the two tracks.
+- `<with>` (string): The track it trades with.
+
+Example, a new keys track takes the first track's line for the verse:
+
+```sh
+signalbox markers swap-parts m1 drums t3
+```
+
 ### signalbox markers turn-chords
 
 Play a section's chords in another shape.

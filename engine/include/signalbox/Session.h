@@ -1175,6 +1175,16 @@ public:
     // With `toRide` nothing is taken out: the closed and pedal hi-hats (42, 44) move to the ride cymbal (51)
     // instead, the lift a chorus gets from a drummer's right hand (undo step "Ride cymbal").
     int simplerSectionDrums(const std::string& markerId, std::string& error, bool apply = true, bool toRide = false);
+    // Two tracks trade what they play in one section: the keys take the
+    // guitar's line for the bridge and the guitar takes the keys' part. Both
+    // tracks' clips are cut at the section's edges and the pieces inside
+    // change tracks; everything outside the section stays. The tracks must
+    // hold MIDI, follow one clock and both play notes or both be drum tracks,
+    // as for swapTrackClips. One undo step, "Trade parts in a section".
+    // Returns the clips that changed tracks, or -1 with `error` when the
+    // marker starts no section, the tracks cannot trade, or neither has a
+    // clip in the section.
+    int swapSectionParts(const std::string& markerId, const std::string& a, const std::string& b, std::string& error);
     // Takes a section out with its marker (deleteTime over it). One undo step.
     bool deleteSection(const std::string& markerId, std::string& error);
     // Swaps a section with the one after it (`later`) or before it, with

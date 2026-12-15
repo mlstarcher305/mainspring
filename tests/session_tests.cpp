@@ -7156,3 +7156,55 @@ TEST_CASE("an answering line: chord tones climb where the highest other part res
     for (const auto& t : s.state().tracks)
         if (t.id == keys) CHECK(t.clips.empty());
 }
+
+TEST_CASE("two tracks trade parts in one section and keep them everywhere else") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string guitar = s.addTrack(TrackKind::Midi, "Guitar");
+    const std::string kit = s.addTrack("trigger", "Kit");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == keys) clock = t.clock;
+    // Keys play 60 through twelve bars; the guitar plays 72 only in the middle four.
+    s.addMidiClip(keys, 0.0, 48.0, {ClipNote{0.0, 1.0, 60, 0.8f}, ClipNote{16.0, 1.0, 60, 0.8f}, ClipNote{32.0, 1.0, 60, 0.8f}});
+    s.addMidiClip(guitar, 16.0, 16.0, {ClipNote{0.0, 1.0, 72, 0.8f}});
+    s.addMidiClip(kit, 0.0, 48.0, {ClipNote{0.0, 0.25, 36, 0.8f}});
+    s.addMarker(0.0, "Verse");
+    const std::string bridge = s.addMarker(s.secondsAt(clock, 16.0), "Bridge");
+    s.addMarker(s.secondsAt(clock, 32.0), "Verse");
+    std::string error;
+    // A drum track cannot trade with a track that plays notes, and nothing is recorded for the attempt.
+    const size_t steps = s.history().undo.size();
+    CHECK(s.swapSectionParts(bridge, keys, kit, error) == -1);
+    CHECK(s.swapSectionParts(bridge, keys, keys, error) == -1);
+    CHECK(s.swapSectionParts("nope", keys, guitar, error) == -1);
+    CHECK(s.history().undo.size() == steps);
+    REQUIRE_MESSAGE(s.swapSectionParts(bridge, keys, guitar, error) == 2, error);
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(s.history().undo.back() == "Trade parts in a section");
+    for (const auto& t : s.state().tracks) {
+        if (t.id == keys) {
+            // The verses either side, and the guitar's line in the bridge.
+            REQUIRE(t.clips.size() == 3);
+            for (const auto& c : t.clips) {
+                const bool middle = c.start == doctest::Approx(16.0);
+                REQUIRE(!c.notes.empty());
+                CHECK(c.notes[0].pitch == (middle ? 72 : 60));
+            }
+        }
+        if (t.id == guitar) {
+            REQUIRE(t.clips.size() == 1);
+            CHECK(t.clips[0].start == doctest::Approx(16.0));
+            CHECK(t.clips[0].length == doctest::Approx(16.0));
+            CHECK(t.clips[0].notes[0].pitch == 60);
+        }
+    }
+    s.undo();
+    for (const auto& t : s.state().tracks) {
+        if (t.id == keys) CHECK(t.clips.size() == 1);
+        if (t.id == guitar) CHECK(t.clips.size() == 1);
+    }
+}
