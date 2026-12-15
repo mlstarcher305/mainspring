@@ -3759,6 +3759,251 @@ await ms.tracks.transpose({ track: "bells", semitones: 12 });
 // error 1004
 ```
 
+### tracks.swapClips
+
+Two tracks trade their parts. Every clip of one track goes to the other and the other's come back, each in the same place, so the bass line can be heard on the keys or the arpeggio on another instrument without copying anything by hand. Sounds, effects, mix strips and automation stay with their tracks; the clips keep their ids, links and names. Both tracks must follow the same clock and be of one sort (two tracks that play notes, or two drum tracks) and hold MIDI clips only. One undo step; calling it again trades them back.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | One of the two tracks. (1 to 64 characters) |
+| `with` | `TrackId` | yes | The other track. (1 to 64 characters) |
+
+Result: `{ /** How many clips changed tracks. */ clips: number; /** The two tracks as they are now, in the order given. */ tracks: Track[]; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, The drums track's line on a new track (after tracks.add, clips.addMidi):
+
+```ts
+await ms.tracks.swapClips({ track: "drums", with: "t3" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.swapClips",
+  "params": {
+    "track": "drums",
+    "with": "t3"
+  }
+}
+```
+
+```json
+{
+  "clips": 1,
+  "tracks": [
+    {
+      "armed": false,
+      "clips": [],
+      "clock": "a",
+      "gain": 0.8,
+      "id": "drums",
+      "input": {
+        "left": -1,
+        "midi": false,
+        "right": -1
+      },
+      "kind": "midi",
+      "look": {
+        "colour": "",
+        "editor": "piano-roll",
+        "holds": [
+          "midi"
+        ],
+        "kindName": "MIDI",
+        "lane": "notes"
+      },
+      "midiEffects": [],
+      "monitor": "auto",
+      "muted": false,
+      "name": "drums",
+      "pan": 0,
+      "player": "stretch",
+      "slots": [
+        {
+          "bypassedForCpu": false,
+          "error": "",
+          "index": 0,
+          "kind": "builtin",
+          "loaded": "Click",
+          "loading": false,
+          "name": "click",
+          "sandbox": false
+        },
+        {
+          "bypassedForCpu": false,
+          "error": "",
+          "index": 1,
+          "kind": "",
+          "loaded": "",
+          "loading": false,
+          "name": "",
+          "sandbox": false
+        },
+        {
+          "bypassedForCpu": false,
+          "error": "",
+          "index": 2,
+          "kind": "",
+          "loaded": "",
+          "loading": false,
+          "name": "",
+          "sandbox": false
+        },
+        {
+          "bypassedForCpu": false,
+          "error": "",
+          "index": 3,
+          "kind": "",
+          "loaded": "",
+          "loading": false,
+          "name": "",
+          "sandbox": false
+        },
+        {
+          "bypassedForCpu": false,
+          "error": "",
+          "index": 4,
+          "kind": "",
+          "loaded": "",
+          "loading": false,
+          "name": "",
+          "sandbox": false
+        }
+      ],
+      "solo": false
+    },
+    {
+      "armed": false,
+      "clips": [
+        {
+          "id": "c1",
+          "lane": 0,
+          "length": 4,
+          "muted": false,
+          "name": "drums",
+          "notes": [
+            {
+              "length": 1,
+              "pitch": 60,
+              "start": 0,
+              "velocity": 0.8
+            }
+          ],
+          "start": 0,
+          "type": "midi"
+        }
+      ],
+      "clock": "a",
+      "gain": 0.8,
+      "id": "t3",
+      "input": {
+        "left": -1,
+        "midi": true,
+        "right": -1
+      },
+      "kind": "midi",
+      "look": {
+        "colour": "",
+        "editor": "piano-roll",
+        "holds": [
+          "midi"
+        ],
+        "kindName": "MIDI",
+        "lane": "notes"
+      },
+      "midiEffects": [],
+      "monitor": "auto",
+      "muted": false,
+      "name": "Keys",
+      "pan": 0,
+      "player": "stretch",
+      "slots": [
+        {
+          "bypassedForCpu": false,
+          "error": "",
+          "index": 0,
+          "kind": "builtin",
+          "loaded": "Basic synth",
+          "loading": false,
+          "name": "synth",
+          "sandbox": false
+        },
+        {
+          "bypassedForCpu": false,
+          "error": "",
+          "index": 1,
+          "kind": "",
+          "loaded": "",
+          "loading": false,
+          "name": "",
+          "sandbox": false
+        },
+        {
+          "bypassedForCpu": false,
+          "error": "",
+          "index": 2,
+          "kind": "",
+          "loaded": "",
+          "loading": false,
+          "name": "",
+          "sandbox": false
+        },
+        {
+          "bypassedForCpu": false,
+          "error": "",
+          "index": 3,
+          "kind": "",
+          "loaded": "",
+          "loading": false,
+          "name": "",
+          "sandbox": false
+        },
+        {
+          "bypassedForCpu": false,
+          "error": "",
+          "index": 4,
+          "kind": "",
+          "loaded": "",
+          "loading": false,
+          "name": "",
+          "sandbox": false
+        }
+      ],
+      "solo": false
+    }
+  ]
+}
+```
+
+Example, Tracks on different clocks cannot trade:
+
+```ts
+await ms.tracks.swapClips({ track: "drums", with: "bells" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.swapClips",
+  "params": {
+    "track": "drums",
+    "with": "bells"
+  }
+}
+```
+
+```json
+// error 1004
+```
+
 ### tracks.remove
 
 Remove a track and its clips.
@@ -16948,7 +17193,7 @@ Turn the bar before a section to the chord that pulls into it. The harmony's way
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `id` | `MarkerId` | yes | The marker the break leads into. (1 to 64 characters) |
+| `id` | `MarkerId` | yes | The marker the section starts at. (1 to 64 characters) |
 | `fit` | `boolean` | no | Move the notes the parts play in that bar onto the new chord. Default true. |
 
 Result: `{ /** The chord written, by name. */ chord: string; /** Where it starts, in quarters of the clock. */ at: number; /** How many notes were moved onto it. */ notes: number; marker: Marker; }`
@@ -17004,6 +17249,105 @@ await ms.markers.turnaround({ id: "m9" });
   "method": "markers.turnaround",
   "params": {
     "id": "m9"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### markers.pickup
+
+Lead one track into a section: three notes that walk up to its first note there. A pickup is the few notes a player adds before the bar line so a section does not start cold. The track gets three eighth notes in the last beat and a half before the marker, walking up the scale into the first note it plays in the section (the top note when it starts on a chord; the note must start within the section's first bar). The scale is the key at the marker, or on a clock without a key the major or minor scale of the chord sounding there. What the track played in that beat and a half is cut away, and the notes go in a new clip named "Pickup", a little softer than the note they lead to. One undo step. Refused for a track that is not a pitched MIDI track, when the track plays nothing in the section's first bar, when there is no room before the marker, and when the clock has neither a key nor chords.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `MarkerId` | yes | The marker the section starts at. (1 to 64 characters) |
+| `track` | `TrackId` | yes | The pitched MIDI track that plays the pickup. (1 to 64 characters) |
+
+Result: `{ track: TrackId; /** The new clip with the three notes. */ clip: Clip; marker: Marker; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Walk up to the chorus's first note (after clocks.setKey, clips.addMidi, markers.add):
+
+```ts
+await ms.markers.pickup({ id: "m1", track: "drums" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.pickup",
+  "params": {
+    "id": "m1",
+    "track": "drums"
+  }
+}
+```
+
+```json
+{
+  "clip": {
+    "id": "c2",
+    "lane": 0,
+    "length": 1.5,
+    "muted": false,
+    "name": "Pickup",
+    "notes": [
+      {
+        "length": 0.5,
+        "pitch": 62,
+        "start": 0,
+        "velocity": 0.56
+      },
+      {
+        "length": 0.5,
+        "pitch": 64,
+        "start": 0.5,
+        "velocity": 0.64
+      },
+      {
+        "length": 0.5,
+        "pitch": 65,
+        "start": 1,
+        "velocity": 0.72
+      }
+    ],
+    "start": 2.5,
+    "type": "midi"
+  },
+  "marker": {
+    "colour": null,
+    "end": null,
+    "id": "m1",
+    "name": "Chorus",
+    "seconds": 2
+  },
+  "track": "drums"
+}
+```
+
+Example, An unknown marker is not found:
+
+```ts
+await ms.markers.pickup({ id: "m9", track: "drums" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.pickup",
+  "params": {
+    "id": "m9",
+    "track": "drums"
   }
 }
 ```

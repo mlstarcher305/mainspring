@@ -2083,6 +2083,20 @@ export type TracksTransposeResult = {
     clips: number;
     track: Track;
 };
+/** Parameters of tracks.swapClips. */
+export interface TracksSwapClipsParams {
+    /** One of the two tracks. */
+    track: TrackId;
+    /** The other track. */
+    with: TrackId;
+}
+/** Result of tracks.swapClips. */
+export type TracksSwapClipsResult = {
+    /** How many clips changed tracks. */
+    clips: number;
+    /** The two tracks as they are now, in the order given. */
+    tracks: Track[];
+};
 /** Parameters of tracks.remove. */
 export interface TracksRemoveParams {
     /** The track's id. */
@@ -4376,7 +4390,7 @@ export type MarkersBreakBeforeResult = {
 };
 /** Parameters of markers.turnaround. */
 export interface MarkersTurnaroundParams {
-    /** The marker the break leads into. */
+    /** The marker the section starts at. */
     id: MarkerId;
     /** Move the notes the parts play in that bar onto the new chord. Default true. */
     fit?: boolean;
@@ -4389,6 +4403,20 @@ export type MarkersTurnaroundResult = {
     at: number;
     /** How many notes were moved onto it. */
     notes: number;
+    marker: Marker;
+};
+/** Parameters of markers.pickup. */
+export interface MarkersPickupParams {
+    /** The marker the section starts at. */
+    id: MarkerId;
+    /** The pitched MIDI track that plays the pickup. */
+    track: TrackId;
+}
+/** Result of markers.pickup. */
+export type MarkersPickupResult = {
+    track: TrackId;
+    /** The new clip with the three notes. */
+    clip: Clip;
     marker: Marker;
 };
 /** Parameters of markers.buildInto. */
@@ -5709,6 +5737,10 @@ export interface Methods {
         params: TracksTransposeParams;
         result: TracksTransposeResult;
     };
+    "tracks.swapClips": {
+        params: TracksSwapClipsParams;
+        result: TracksSwapClipsResult;
+    };
     "tracks.remove": {
         params: TracksRemoveParams;
         result: TracksRemoveResult;
@@ -6428,6 +6460,10 @@ export interface Methods {
     "markers.turnaround": {
         params: MarkersTurnaroundParams;
         result: MarkersTurnaroundResult;
+    };
+    "markers.pickup": {
+        params: MarkersPickupParams;
+        result: MarkersPickupResult;
     };
     "markers.buildInto": {
         params: MarkersBuildIntoParams;
@@ -7204,6 +7240,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         transpose: (params: TracksTransposeParams) => Promise<TracksTransposeResult>;
+        /**
+         * Two tracks trade their parts.
+         * Every clip of one track goes to the other and the other's come back, each in the same place, so the bass line can be heard on the keys or the arpeggio on another instrument without copying anything by hand. Sounds, effects, mix strips and automation stay with their tracks; the clips keep their ids, links and names. Both tracks must follow the same clock and be of one sort (two tracks that play notes, or two drum tracks) and hold MIDI clips only. One undo step; calling it again trades them back.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        swapClips: (params: TracksSwapClipsParams) => Promise<TracksSwapClipsResult>;
         /**
          * Remove a track and its clips.
          * Errors: NotFound, ShowLocked.
@@ -8454,6 +8496,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         turnaround: (params: MarkersTurnaroundParams) => Promise<MarkersTurnaroundResult>;
+        /**
+         * Lead one track into a section: three notes that walk up to its first note there.
+         * A pickup is the few notes a player adds before the bar line so a section does not start cold. The track gets three eighth notes in the last beat and a half before the marker, walking up the scale into the first note it plays in the section (the top note when it starts on a chord; the note must start within the section's first bar). The scale is the key at the marker, or on a clock without a key the major or minor scale of the chord sounding there. What the track played in that beat and a half is cut away, and the notes go in a new clip named "Pickup", a little softer than the note they lead to. One undo step. Refused for a track that is not a pitched MIDI track, when the track plays nothing in the section's first bar, when there is no room before the marker, and when the clock has neither a key nor chords.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        pickup: (params: MarkersPickupParams) => Promise<MarkersPickupResult>;
         /**
          * Make the bars before a marker grow louder, so its section arrives on a build.
          * The opposite of a break: the music swells into the section. The notes in the last `bars` bars (1 to 4, default 1) of the first clock before the marker get louder as the marker comes closer, from 55 percent of their velocity at the start of the stretch to 110 percent just before the marker. MIDI clips there are cut at the stretch's edges and a linked piece is unlinked, so the same clip elsewhere stays as it was; clips written as a pattern and audio clips are left alone. One undo step. `notes` is how many notes changed: 0 when no notes play there, and then no undo step is taken. Calling it again deepens the build.

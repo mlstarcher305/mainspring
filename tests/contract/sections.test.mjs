@@ -320,3 +320,40 @@ test('a turnaround puts the dominant of the section\'s first chord in the bar be
     await ok(s, 'clocks.setKey', { clock: 'a', root: 2, scale: 'minor' });
     assert.equal((await ok(s, 'markers.turnaround', { id: chorus.id })).chord, 'A7');
   }));
+
+test('a pickup walks one track up the scale into a section\'s first note', () =>
+  withServer([], async (s) => {
+    // Clock a: 120 BPM in 4/4, so a marker at 4 seconds is quarter 8.
+    const lead = await ok(s, 'tracks.add', { kind: 'midi', name: 'Lead', clock: 'a' });
+    await ok(s, 'clips.addMidi', { track: lead.id, start: 0, length: 8, notes: [{ start: 0, length: 8, pitch: 57, velocity: 0.8 }] });
+    // The section starts with a rest; its first note is the A a quarter in.
+    await ok(s, 'clips.addMidi', { track: lead.id, start: 8, length: 8, notes: [{ start: 1, length: 2, pitch: 69, velocity: 1 }] });
+    const chorus = await ok(s, 'markers.add', { seconds: 4, name: 'Chorus' });
+    // Neither a key nor chords yet.
+    assert.equal((await s.rpc('markers.pickup', { id: chorus.id, track: lead.id })).error?.code, 1004);
+    await ok(s, 'clocks.setKey', { clock: 'a', root: 9, scale: 'minor' });
+    const before = (await ok(s, 'project.history', {})).undo.length;
+
+    const r = await ok(s, 'markers.pickup', { id: chorus.id, track: lead.id });
+    assert.equal(r.track, lead.id);
+    assert.equal(r.clip.name, 'Pickup');
+    assert.deepEqual([r.clip.start, r.clip.length], [6.5, 1.5]);
+    // A minor below A: E, F, G.
+    assert.deepEqual(r.clip.notes.map((n) => [n.start, n.length, n.pitch]), [[0, 0.5, 64], [0.5, 0.5, 65], [1, 0.5, 67]]);
+    assert.ok(r.clip.notes.every((n) => n.velocity < 1));
+    const clips = (await ok(s, 'tracks.get', { track: lead.id })).clips;
+    assert.equal(clips.length, 3);
+    assert.equal(clips.find((c) => c.start === 0).length, 6.5, 'the long note makes room');
+    const history = (await ok(s, 'project.history', {})).undo;
+    assert.equal(history.length, before + 1);
+    assert.equal(history.at(-1), 'Pickup');
+
+    // Not for drums, for a track that rests through the first bar, or at the start of the song.
+    assert.equal((await s.rpc('markers.pickup', { id: chorus.id, track: 'bells' })).error?.code, 1004);
+    const kit = await ok(s, 'tracks.add', { kind: 'trigger', name: 'Kit', clock: 'a' });
+    assert.equal((await s.rpc('markers.pickup', { id: chorus.id, track: kit.id })).error?.code, 1004);
+    const top = await ok(s, 'markers.add', { seconds: 0, name: 'Verse' });
+    assert.equal((await s.rpc('markers.pickup', { id: top.id, track: lead.id })).error?.code, 1004);
+    assert.equal((await s.rpc('markers.pickup', { id: 'm99', track: lead.id })).error?.code, 1001);
+    assert.equal((await s.rpc('markers.pickup', { id: chorus.id, track: 't99' })).error?.code, 1001);
+  }));

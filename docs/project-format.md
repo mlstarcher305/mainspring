@@ -258,3 +258,4 @@ and to `.git/config` (or with `git config`):
 ## Other programs
 
 To move a song to or from Bitwig Studio, Studio One or Cubase, see [DAWPROJECT.md](DAWPROJECT.md).
+For a plain MIDI file of the notes, which nearly every music program reads, see [MIDI-FILES.md](MIDI-FILES.md).

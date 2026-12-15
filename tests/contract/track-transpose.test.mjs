@@ -63,3 +63,29 @@ test('a clip linked to one on another track is unlinked, so the other track stay
     assert.deepEqual(pitches(moved.track.clips[0]), [72, 79]);
     assert.deepEqual(pitches((await ok(s, 'tracks.get', { track: other.id })).clips[0]), [60, 67]);
   }));
+
+test('two tracks trade their parts and trade them back', () =>
+  withServer([], async (s) => {
+    const keys = await ok(s, 'tracks.add', { kind: 'midi', name: 'Keys', clock: 'a' });
+    const bass = await ok(s, 'tracks.add', { kind: 'midi', name: 'Bass', clock: 'a' });
+    const line = await ok(s, 'clips.addMidi', { track: bass.id, start: 0, length: 4, notes: [{ start: 0, length: 1, pitch: 36 }] });
+    const chords = await ok(s, 'clips.addMidi', { track: keys.id, start: 4, length: 4, notes: [{ start: 0, length: 4, pitch: 64 }] });
+    const before = (await ok(s, 'project.history', {})).undo.length;
+
+    const r = await ok(s, 'tracks.swapClips', { track: keys.id, with: bass.id });
+    assert.equal(r.clips, 2);
+    assert.deepEqual(r.tracks.map((t) => t.id), [keys.id, bass.id]);
+    assert.deepEqual(r.tracks[0].clips.map((c) => [c.id, c.start]), [[line.id, 0]]);
+    assert.deepEqual(r.tracks[1].clips.map((c) => [c.id, c.start]), [[chords.id, 4]]);
+    const history = (await ok(s, 'project.history', {})).undo;
+    assert.equal(history.length, before + 1);
+    assert.equal(history.at(-1), 'Trade parts');
+    await ok(s, 'project.undo', {});
+    assert.deepEqual((await ok(s, 'tracks.get', { track: bass.id })).clips.map((c) => c.id), [line.id]);
+
+    assert.equal((await s.rpc('tracks.swapClips', { track: keys.id, with: keys.id })).error?.code, 1004);
+    assert.equal((await s.rpc('tracks.swapClips', { track: keys.id, with: 'bells' })).error?.code, 1004, 'another clock');
+    assert.equal((await s.rpc('tracks.swapClips', { track: keys.id, with: 'nothing' })).error?.code, 1001);
+    const kit = await ok(s, 'tracks.add', { kind: 'trigger', name: 'Kit', clock: 'a' });
+    assert.equal((await s.rpc('tracks.swapClips', { track: keys.id, with: kit.id })).error?.code, 1004, 'drums and notes');
+  }));

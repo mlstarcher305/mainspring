@@ -84,7 +84,7 @@ files. They call the same public API as everything else, with the permissions th
 
 | Kind | Is | How | Example |
 | --- | --- | --- | --- |
-| Program | Code that edits the project, follows the clocks or bridges to something else, and is never in the live audio or note path | `"entry": "main.js"` | Euclidean rhythm, MIDI file import, Fader swell, HTTP bridge |
+| Program | Code that edits the project, follows the clocks or bridges to something else, and is never in the live audio or note path | `"entry": "main.js"` | Euclidean rhythm, MIDI files, Fader swell, HTTP bridge |
 | Output driver | A program that registers an **output port** and sends each frame to a device at its timestamp | `ports.register`, the `ports.frame` event | DMX lights, OSC out ([SIGNALS.md](SIGNALS.md)) |
 | Signal track type | A preset of the signal kind for one device: its lanes, addresses and port | `signals.registerType`, from the driver | DMX's "RGB light" |
 | View | A web page shown inside the window | `"panel"` and `"views"` | Step sequencer, Tap tempo |

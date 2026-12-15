@@ -1452,6 +1452,23 @@ private:
                 else safe->owner_.host_.log("Wrote " + juce::String(signalbox::chordName(chord.root, chord.type)) + " in the bar before");
                 safe->owner_.repaint();
             });
+            // And one player's: three notes that walk up into the first note a track plays here.
+            juce::PopupMenu pickups;
+            for (const auto& t : owner_.state_.tracks) {
+                if (t.kind != "midi" || !owner_.host_.session().transposesWithSong(t.id)) continue;
+                bool sounding = false;
+                for (const auto& r : owner_.host_.session().clipsBetween({t.id}, sectionFrom, sectionTo))
+                    for (const auto& c : t.clips)
+                        if (c.id == r.clip && !c.muted) sounding = true;
+                if (!sounding) continue;
+                pickups.addItem(juce::String(t.name.empty() ? t.id : t.name), [safe, marker, id = t.id] {
+                    if (!safe) return;
+                    std::string error, clip;
+                    if (safe->owner_.host_.session().pickupIntoSection(marker.id, id, clip, error) < 0) safe->owner_.host_.log(juce::String(error));
+                    safe->owner_.repaint();
+                });
+            }
+            menu.addSubMenu("A pickup into this section on", pickups, open && section && marker.seconds > 1e-3 && pickups.getNumItems() > 0);
         }
         {
             // And the third: the bars before it grow louder.
@@ -4298,6 +4315,20 @@ juce::PopupMenu ArrangeView::headerMenu(const std::string& trackId) {
                     if (safe->host_.session().transposeTrack(trackId, semitones, error) < 0) safe->host_.log("Transpose: " + juce::String(error));
                 });
             m.addSubMenu("Move this track's notes", moves, open);
+            // This track's part on another instrument and that one's here: the pitched tracks of the same clock.
+            juce::PopupMenu trades;
+            for (const auto& other : state_.tracks) {
+                if (other.id == trackId || !other.holdsType("midi") || !host_.session().transposesWithSong(other.id)) continue;
+                bool sameClock = false;
+                for (const auto& mine : state_.tracks) sameClock = sameClock || (mine.id == trackId && mine.clock == other.clock);
+                if (!sameClock) continue;
+                trades.addItem(juce::String(other.name.empty() ? other.id : other.name), [safe, trackId, with = other.id] {
+                    if (!safe) return;
+                    std::string error;
+                    if (safe->host_.session().swapTrackClips(trackId, with, error) < 0) safe->host_.log("Trade parts: " + juce::String(error));
+                });
+            }
+            m.addSubMenu("Trade parts with", trades, open && trades.getNumItems() > 0);
         }
         // Tidying up: the tracks nothing was written on (not offered while the whole project is empty).
         {

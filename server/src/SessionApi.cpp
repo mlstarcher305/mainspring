@@ -917,6 +917,16 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         const SessionState s = session_.state();
         return json{{"clips", moved}, {"track", fullTrack(s, track(s, json(id)))}};
     });
+    api_.on("tracks.swapClips", [fullTrack, this](const json& p, CallContext&) {
+        track(session_.state(), p["track"]);
+        track(session_.state(), p["with"]);
+        const std::string a = p["track"].get<std::string>(), b = p["with"].get<std::string>();
+        std::string error;
+        const int moved = session_.swapTrackClips(a, b, error);
+        if (moved < 0) throw ApiError(errc::InvalidValue, error);
+        const SessionState s = session_.state();
+        return json{{"clips", moved}, {"tracks", json::array({fullTrack(s, track(s, json(a))), fullTrack(s, track(s, json(b)))})}};
+    });
     api_.on("clips.toTracksByPitch", [this](const json& p, CallContext&) {
         const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
         clipById(t, c);
