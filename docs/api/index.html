@@ -298,6 +298,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#markers.list">markers.list</a>
 <a href="#markers.add">markers.add</a>
 <a href="#markers.writeForm">markers.writeForm</a>
+<a href="#markers.fromClips">markers.fromClips</a>
 <a href="#markers.form">markers.form</a>
 <a href="#markers.outline">markers.outline</a>
 <a href="#markers.update">markers.update</a>
@@ -13843,6 +13844,51 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;params&quot;: {
     &quot;text&quot;: &quot; | &quot;
   }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="markers.fromClips"><h3>markers.fromClips</h3><p class="sum">Mark the sections of a song arranged without markers, from where the playing tracks change.</p>
+<p class="desc">For a song that was built by arranging clips and never given markers. Bar by bar of the clock, the tracks with a clip that is not muted are taken, and a marker goes on each bar line where that set of tracks differs from the bar before: where the drums come in, where the lead drops out. Stretches with the same tracks playing get the same letter and colour (A, B, A, C), so a returning verse shows as one; a stretch where nothing plays gets no marker. The letters are names to replace (`markers.update`, or `markers.writeForm` with `replace`), and from there every section tool works. One undo step. Refused when the song already has markers, when it holds no clips, or when the same tracks play from start to end.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends markers.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>clock</code></td><td><code>ClockId</code></td><td>The clock whose bars are counted. The first clock when left out. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ clock: ClockId; /** The new markers in order. */ markers: Marker[]; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">The bells come in at bar 3 <span style="font-weight:400">(after tracks.add, clips.addMidi, clips.addMidi)</span></div>
+<pre>await ms.markers.fromClips();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.fromClips&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;clock&quot;: &quot;a&quot;,
+  &quot;markers&quot;: [
+    {
+      &quot;id&quot;: &quot;m1&quot;,
+      &quot;name&quot;: &quot;A&quot;,
+      &quot;seconds&quot;: 0,
+      &quot;colour&quot;: 0,
+      &quot;end&quot;: null
+    },
+    {
+      &quot;id&quot;: &quot;m2&quot;,
+      &quot;name&quot;: &quot;B&quot;,
+      &quot;seconds&quot;: 4,
+      &quot;colour&quot;: 1,
+      &quot;end&quot;: null
+    }
+  ]
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A song with nothing on it is refused</div>
+<pre>await ms.markers.fromClips();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.fromClips&quot;,
+  &quot;params&quot;: {}
 }</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
 </section>
 <section class="m" id="markers.form"><h3>markers.form</h3><p class="sum">Read the song's sections back as text.</p>

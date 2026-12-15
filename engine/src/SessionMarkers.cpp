@@ -137,6 +137,79 @@ std::vector<std::string> Session::writeSongForm(const std::string& clock, const 
     return ids;
 }
 
+std::vector<std::string> Session::markSectionsFromClips(const std::string& clock, std::string& error) {
+    const ClockModel* c = findClockModel(clock);
+    if (!c) {
+        error = "no clock '" + clock + "'";
+        return {};
+    }
+    if (!markers_.empty()) {
+        error = "the song has markers already: edit them, or remove them first";
+        return {};
+    }
+    std::shared_ptr<const TimeMap> map;
+    double bar = 4.0;
+    for (const auto& info : state().clocks)
+        if (info.id == c->id) {
+            map = info.map;
+            bar = Meter{info.numerator, info.denominator}.quartersPerBar();
+        }
+    const auto barQuarter = [&](int b) { return map ? map->barQuarter(b) : b * bar; };
+    const auto barAt = [&](double q) { return map ? map->barAt(q) : static_cast<int>(std::floor(q / bar + 1e-9)); };
+    // Each sounding clip as a stretch of seconds, by track.
+    struct Stretch {
+        size_t track;
+        double from, to;
+    };
+    std::vector<Stretch> stretches;
+    double songEnd = 0.0;
+    for (size_t i = 0; i < tracks_.size(); ++i)
+        for (const auto& clip : tracks_[i].clips) {
+            if (clip.muted) continue;
+            const double from = secondsAt(tracks_[i].clock, clip.start), to = secondsAt(tracks_[i].clock, clipEndQuarter(tracks_[i], clip));
+            stretches.push_back({i, from, to});
+            songEnd = std::max(songEnd, to);
+        }
+    if (stretches.empty()) {
+        error = "nothing plays yet: there are no clips to tell sections from";
+        return {};
+    }
+    const int bars = std::min(barAt(quarterAt(c->id, songEnd) - 1e-6) + 1, 4000);
+    // Which tracks sound in each bar; a clip counts where it covers a sixteenth of the bar or more.
+    std::vector<std::vector<bool>> sounding(static_cast<size_t>(bars), std::vector<bool>(tracks_.size(), false));
+    for (int b = 0; b < bars; ++b) {
+        const double from = secondsAt(c->id, barQuarter(b)), to = secondsAt(c->id, barQuarter(b + 1));
+        for (const auto& s : stretches)
+            if (std::min(s.to, to) - std::max(s.from, from) > (to - from) / 16.0) sounding[static_cast<size_t>(b)][s.track] = true;
+    }
+    struct Section {
+        int bar;
+        std::vector<bool> tracks;
+    };
+    std::vector<Section> sections;
+    const std::vector<bool> silent(tracks_.size(), false);
+    for (int b = 0; b < bars; ++b) {
+        const auto& now = sounding[static_cast<size_t>(b)];
+        if (b > 0 && now == sounding[static_cast<size_t>(b - 1)]) continue;
+        if (now != silent) sections.push_back({b, now});
+    }
+    if (sections.size() < 2) {
+        error = "the same tracks play from start to end, so nothing tells one section from the next";
+        return {};
+    }
+    EditScope editScope(*this, "Mark sections");
+    std::vector<std::vector<bool>> known;
+    std::vector<std::string> ids;
+    for (const auto& section : sections) {
+        auto found = std::find(known.begin(), known.end(), section.tracks);
+        if (found == known.end()) found = known.insert(known.end(), section.tracks);
+        const int letter = static_cast<int>(found - known.begin());
+        const std::string name = letter < 26 ? std::string(1, static_cast<char>('A' + letter)) : "Section " + std::to_string(letter + 1);
+        ids.push_back(addMarker(secondsAt(c->id, barQuarter(section.bar)), name, letter % 6));
+    }
+    return ids;
+}
+
 std::string Session::songForm(const std::string& clock, double& atSeconds) const {
     const ClockModel* c = findClockModel(clock);
     if (!c || markers_.empty()) return {};

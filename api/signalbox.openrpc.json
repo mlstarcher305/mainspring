@@ -26529,6 +26529,139 @@
       ]
     },
     {
+      "name": "markers.fromClips",
+      "summary": "Mark the sections of a song arranged without markers, from where the playing tracks change.",
+      "description": "For a song that was built by arranging clips and never given markers. Bar by bar of the clock, the tracks with a clip that is not muted are taken, and a marker goes on each bar line where that set of tracks differs from the bar before: where the drums come in, where the lead drops out. Stretches with the same tracks playing get the same letter and colour (A, B, A, C), so a returning verse shows as one; a stretch where nothing plays gets no marker. The letters are names to replace (`markers.update`, or `markers.writeForm` with `replace`), and from there every section tool works. One undo step. Refused when the song already has markers, when it holds no clips, or when the same tracks play from start to end.",
+      "params": [
+        {
+          "name": "clock",
+          "description": "The clock whose bars are counted. The first clock when left out.",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/ClockId"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "clock",
+            "markers"
+          ],
+          "properties": {
+            "clock": {
+              "$ref": "#/components/schemas/ClockId"
+            },
+            "markers": {
+              "type": "array",
+              "description": "The new markers in order.",
+              "items": {
+                "$ref": "#/components/schemas/Marker"
+              }
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "markers.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "The bells come in at bar 3",
+          "params": [],
+          "x-setup": [
+            {
+              "method": "tracks.add",
+              "params": {
+                "kind": "midi",
+                "name": "Keys",
+                "clock": "a"
+              }
+            },
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 16,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 1,
+                    "pitch": 60
+                  }
+                ]
+              }
+            },
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "t3",
+                "start": 8,
+                "length": 8,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 1,
+                    "pitch": 64
+                  }
+                ]
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "clock": "a",
+              "markers": [
+                {
+                  "id": "m1",
+                  "name": "A",
+                  "seconds": 0,
+                  "colour": 0,
+                  "end": null
+                },
+                {
+                  "id": "m2",
+                  "name": "B",
+                  "seconds": 4,
+                  "colour": 1,
+                  "end": null
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/markers/0/name",
+            "/markers/1/seconds",
+            "/markers/1/name",
+            "/markers/1/colour"
+          ]
+        },
+        {
+          "name": "A song with nothing on it is refused",
+          "params": [],
+          "x-error": 1004
+        }
+      ]
+    },
+    {
       "name": "markers.form",
       "summary": "Read the song's sections back as text.",
       "description": "The markers as a form, `Intro 4 | Verse 8 | Chorus 8`: each marker's name and how many bars of the clock lie between it and the next marker (to the nearest bar, one at least). A last marker named `End` closes the form and is not a section; without one, the last section runs to the end of the last clip, and has no number when nothing follows its marker. Change the text and hand it to `markers.writeForm` with `at` to lay the song out again. Changes nothing. `text` is empty when the project has no markers.",

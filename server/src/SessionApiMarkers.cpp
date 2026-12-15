@@ -62,6 +62,17 @@ void SessionApi::bindMarkers() {
         for (const auto& id : ids) made.push_back(markerJson(find(id)));
         return json{{"clock", clockId}, {"markers", made}};
     });
+    api_.on("markers.fromClips", [this, find](const json& p, CallContext&) {
+        const SessionState state = session_.state();
+        if (state.clocks.empty()) throw ApiError(errc::InvalidValue, "The project has no clock");
+        const std::string clockId = p.contains("clock") ? clock(state, p["clock"]).id : state.clocks.front().id;
+        std::string error;
+        const auto ids = session_.markSectionsFromClips(clockId, error);
+        if (ids.empty()) throw ApiError(errc::InvalidValue, error);
+        json made = json::array();
+        for (const auto& id : ids) made.push_back(markerJson(find(id)));
+        return json{{"clock", clockId}, {"markers", made}};
+    });
     api_.on("markers.form", [this](const json& p, CallContext&) {
         const SessionState state = session_.state();
         if (state.clocks.empty()) throw ApiError(errc::InvalidValue, "The project has no clock");

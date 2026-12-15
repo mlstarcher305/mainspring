@@ -1296,6 +1296,15 @@ public:
     // is taken as it is; -1 removes the end). An end at or before the marker
     // is refused.
     bool updateMarker(const MarkerInfo& marker, std::string& error, bool endAsGiven = false);
+    // Marks the sections of a song that was arranged without markers, from
+    // where the set of sounding tracks changes: bar by bar of `clock`, the
+    // tracks with a clip that is not muted are taken, and a marker goes on
+    // each bar line where that set differs from the bar before. Stretches
+    // with the same tracks get the same letter (A, B, A, C) and colour; a
+    // stretch where nothing plays gets no marker. One undo step. Returns the
+    // new markers' ids in order; empty with `error` when the song has markers
+    // already, holds no clips, or the same tracks play from start to end.
+    std::vector<std::string> markSectionsFromClips(const std::string& clock, std::string& error);
     // Lays a song's form out as markers: one at the start of each section of
     // `text` (see parseSongForm in SongForm.h), counted in bars of `clock`
     // from the bar line at or after `atSeconds`, and one named "End" where the

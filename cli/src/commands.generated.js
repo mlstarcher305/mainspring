@@ -8087,6 +8087,30 @@ export const commands = [
   },
   {
     "namespace": "markers",
+    "verb": "from-clips",
+    "method": "markers.fromClips",
+    "summary": "Mark the sections of a song arranged without markers, from where the playing tracks change.",
+    "description": "For a song that was built by arranging clips and never given markers. Bar by bar of the clock, the tracks with a clip that is not muted are taken, and a marker goes on each bar line where that set of tracks differs from the bar before: where the drums come in, where the lead drops out. Stretches with the same tracks playing get the same letter and colour (A, B, A, C), so a returning verse shows as one; a stretch where nothing plays gets no marker. The letters are names to replace (`markers.update`, or `markers.writeForm` with `replace`), and from there every section tool works. One undo step. Refused when the song already has markers, when it holds no clips, or when the same tracks play from start to end.",
+    "params": [
+      {
+        "name": "clock",
+        "flag": "clock",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "The clock whose bars are counted. The first clock when left out."
+      }
+    ],
+    "example": {
+      "name": "The bells come in at bar 3",
+      "argv": [
+        "markers",
+        "from-clips"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
     "verb": "form",
     "method": "markers.form",
     "summary": "Read the song's sections back as text.",

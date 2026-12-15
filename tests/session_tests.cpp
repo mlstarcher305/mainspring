@@ -5614,3 +5614,38 @@ TEST_CASE("a section broken down to its drums and built back up") {
     CHECK(s.breakDownSection(verse, "drums", error) == -1);
     CHECK(error.find("drum") != std::string::npos);
 }
+
+TEST_CASE("sections marked from where the playing tracks change") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string drums = s.addTrack("trigger", "Kit");
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    std::string clock, error;
+    for (const auto& t : s.state().tracks)
+        if (t.id == keys) clock = t.clock;
+    CHECK(s.markSectionsFromClips(clock, error).empty());  // nothing plays yet
+    // Keys alone for two bars, a bar of silence, both for two bars, keys alone again for one.
+    s.addMidiClip(keys, 0.0, 8.0, {});
+    s.addMidiClip(keys, 12.0, 12.0, {});
+    s.addMidiClip(drums, 12.0, 8.0, {});
+    CHECK(s.markSectionsFromClips("nope", error).empty());
+    const size_t steps = s.history().undo.size();
+    const auto ids = s.markSectionsFromClips(clock, error);
+    REQUIRE(ids.size() == 3);
+    CHECK(s.history().undo.size() == steps + 1);
+    const auto markers = s.markers();
+    REQUIRE(markers.size() == 3);
+    const char* names[] = {"A", "B", "A"};
+    const double bars[] = {0.0, 3.0, 5.0};
+    for (size_t i = 0; i < 3; ++i) {
+        CHECK(markers[i].name == names[i]);
+        CHECK(markers[i].seconds == doctest::Approx(s.secondsAt(clock, bars[i] * 4.0)));
+        CHECK(markers[i].colour == (i == 1 ? 1 : 0));
+    }
+    CHECK(s.markSectionsFromClips(clock, error).empty());  // there are markers now
+    CHECK(error.find("markers already") != std::string::npos);
+    s.undo();
+    CHECK(s.markers().empty());
+}

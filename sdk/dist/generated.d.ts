@@ -4088,6 +4088,17 @@ export type MarkersWriteFormResult = {
     /** The new markers in order, the End marker last. */
     markers: Marker[];
 };
+/** Parameters of markers.fromClips. */
+export interface MarkersFromClipsParams {
+    /** The clock whose bars are counted. The first clock when left out. */
+    clock?: ClockId;
+}
+/** Result of markers.fromClips. */
+export type MarkersFromClipsResult = {
+    clock: ClockId;
+    /** The new markers in order. */
+    markers: Marker[];
+};
 /** Parameters of markers.form. */
 export interface MarkersFormParams {
     /** The clock whose bars are counted. The first clock when left out. */
@@ -6261,6 +6272,10 @@ export interface Methods {
         params: MarkersWriteFormParams;
         result: MarkersWriteFormResult;
     };
+    "markers.fromClips": {
+        params: MarkersFromClipsParams;
+        result: MarkersFromClipsResult;
+    };
     "markers.form": {
         params: MarkersFormParams;
         result: MarkersFormResult;
@@ -8220,6 +8235,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         writeForm: (params: MarkersWriteFormParams) => Promise<MarkersWriteFormResult>;
+        /**
+         * Mark the sections of a song arranged without markers, from where the playing tracks change.
+         * For a song that was built by arranging clips and never given markers. Bar by bar of the clock, the tracks with a clip that is not muted are taken, and a marker goes on each bar line where that set of tracks differs from the bar before: where the drums come in, where the lead drops out. Stretches with the same tracks playing get the same letter and colour (A, B, A, C), so a returning verse shows as one; a stretch where nothing plays gets no marker. The letters are names to replace (`markers.update`, or `markers.writeForm` with `replace`), and from there every section tool works. One undo step. Refused when the song already has markers, when it holds no clips, or when the same tracks play from start to end.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        fromClips: (params?: MarkersFromClipsParams) => Promise<MarkersFromClipsResult>;
         /**
          * Read the song's sections back as text.
          * The markers as a form, `Intro 4 | Verse 8 | Chorus 8`: each marker's name and how many bars of the clock lie between it and the next marker (to the nearest bar, one at least). A last marker named `End` closes the form and is not a section; without one, the last section runs to the end of the last clip, and has no number when nothing follows its marker. Change the text and hand it to `markers.writeForm` with `at` to lay the song out again. Changes nothing. `text` is empty when the project has no markers.

@@ -4979,6 +4979,15 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
     m.addItem("Type the song's sections...", open, false, [safe, at] {
         if (safe) safe->typeSongForm(at);
     });
+    // A song arranged without markers: one where the set of playing tracks changes.
+    if (host_.session().markers().empty())
+        m.addItem("Mark the sections where the tracks change", open, false, [safe] {
+            if (!safe) return;
+            std::string error;
+            if (safe->host_.session().markSectionsFromClips(safe->referenceClock(), error).empty())
+                safe->host_.log("Mark sections: " + juce::String(error));
+            safe->markerLane_->repaint();
+        });
     // One last held chord after the last clip, on every track that plays.
     m.addItem("End the song on a held chord", open, false, [safe] {
         if (!safe) return;

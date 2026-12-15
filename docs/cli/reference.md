@@ -3558,6 +3558,22 @@ Example, a short song at 120 BPM in 4/4:
 signalbox markers write-form 'Intro 2 | Verse 4 | Chorus 4 | Verse 4'
 ```
 
+### signalbox markers from-clips
+
+Mark the sections of a song arranged without markers, from where the playing tracks change.
+
+```
+signalbox markers from-clips [--clock <string>]
+```
+
+- `--clock` (string): The clock whose bars are counted. The first clock when left out.
+
+Example, the bells come in at bar 3:
+
+```sh
+signalbox markers from-clips
+```
+
 ### signalbox markers form
 
 Read the song's sections back as text.
