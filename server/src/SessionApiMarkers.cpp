@@ -270,16 +270,21 @@ void SessionApi::bindMarkers() {
             double total = 0.0;
             std::vector<std::pair<const TrackInfo*, std::array<double, 12>>> parts;
             std::vector<std::pair<const TrackInfo*, double>> registers;  // each part's mean pitch
+            bool tune = false;  // a part above the bass that moves one note at a time
             for (const auto& t : state.tracks) {
                 if (t.clock != c.id || !session_.transposesWithSong(t.id)) continue;
                 std::array<double, 12> held{};
                 double sum = 0.0;
                 double pitches = 0.0;
                 int count = 0;
+                int together = 0;  // notes that start with the note before them: chords
                 for (const auto& clip : t.clips) {
                     if (clip.type != Clip::Type::Midi || clip.muted) continue;
+                    double before = -1.0e9;
                     for (const auto& n : clip.notes) {
                         if (n.start < clip.offset - 1e-6 || n.start >= clip.offset + clip.length - 1e-6) continue;
+                        if (std::abs(n.start - before) < 0.05) ++together;
+                        before = n.start;
                         held[static_cast<size_t>(((n.pitch % 12) + 12) % 12)] += n.length;
                         sum += n.length;
                         pitches += n.pitch;
@@ -288,6 +293,7 @@ void SessionApi::bindMarkers() {
                 }
                 if (sum > 0.0) parts.emplace_back(&t, held);
                 if (sum > 0.0) registers.emplace_back(&t, pitches / count);
+                if (count >= 4 && pitches / count >= 55.0 && together * 4 < count && sum / count <= 1.5) tune = true;
                 total += sum;
             }
             if (parts.empty()) continue;
@@ -305,6 +311,16 @@ void SessionApi::bindMarkers() {
                 else if (lowNames.size() >= 2)
                     add("lowClash", list(lowNames) + (lowNames.size() == 2 ? " both" : " all") + " play mostly below C3, where parts crowd each other.",
                         json{{"tracks", lowIds}, {"clock", c.id}}, "clips.foldNotes");
+            }
+            // Chords and a bass but nothing to sing: no part above the bass moves a note at a time. Audio cannot be read, so a recorded track counts as the tune.
+            if (registers.size() >= 3 && !tune && !c.chords.empty()) {
+                bool recorded = false;
+                for (const auto& t : state.tracks)
+                    if (t.clock == c.id)
+                        for (const auto& clip : t.clips) recorded = recorded || (clip.type == Clip::Type::Audio && !clip.muted);
+                if (!recorded)
+                    add("noTune", "No part on clock " + c.id + " carries a tune: the parts above the bass play chords or long notes.", json{{"clock", c.id}},
+                        "clips.fromChords");
             }
             const auto key = c.keyAt(0.0);
             const ScaleDef* scale = findScale(key.second);

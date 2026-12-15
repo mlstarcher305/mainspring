@@ -226,6 +226,9 @@ await sb.tracks.roughLevels({});      // drums in front, the bass just under, th
 console.log((await sb.project.review({})).text);
 ```
 
+What the review still lists after these is the tune: the Vocal track is empty (`emptyTracks`) and no part
+carries a melody (`noTune`). Record one, or sketch one as in "A tune and its answer" above.
+
 Write the fills and crashes after the parts sit out, so the crashes land only where the drums really
 come in.
 In the app these are **Set the verses and the last chorus apart** (right-click the timeline), **Add a drum fill before this section** > **A fill before every section** and

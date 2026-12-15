@@ -274,3 +274,23 @@ test('a verse that repeats the first note for note is noticed until the sections
     r = await ok(s, 'project.review', {});
     assert.ok(!kinds(r).includes('sameVerses'));
   }));
+
+test('chords and a bass with nothing to sing are noticed until a part moves a note at a time or something is recorded', () =>
+  withServer([], async (s) => {
+    const add = async (name) => (await ok(s, 'tracks.add', { kind: 'midi', name, clock: 'a' })).id;
+    const [keys, pad, bass] = [await add('Keys'), await add('Pad'), await add('Bass')];
+    await ok(s, 'clocks.writeChords', { clock: 'a', text: 'C | F | G | C' });
+    await ok(s, 'clips.fromChords', { track: keys, part: 'chords' });
+    await ok(s, 'clips.fromChords', { track: pad, part: 'line' });
+    await ok(s, 'clips.fromChords', { track: bass, part: 'bass' });
+    let r = await ok(s, 'project.review', {});
+    const none = r.findings.find((f) => f.kind === 'noTune');
+    assert.equal(none?.clock, 'a');
+    assert.equal(none.method, 'clips.fromChords');
+    assert.match(r.text, /tune/);
+
+    const lead = await add('Lead');
+    await ok(s, 'clips.fromChords', { track: lead, part: 'melody' });
+    r = await ok(s, 'project.review', {});
+    assert.ok(!r.findings.some((f) => f.kind === 'noTune'));
+  }));

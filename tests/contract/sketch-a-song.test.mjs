@@ -139,8 +139,8 @@ test('the guide\'s finishing touches: fills, crashes, levels by section name and
     const balance = await ok(s, 'tracks.roughLevels', {});
     assert.deepEqual([...new Set(balance.tracks.map((t) => t.role))].sort(), ['bass', 'support']);
     const after = (await ok(s, 'project.review', {})).findings.map((f) => f.kind);
-    // What is left is the audio track nobody has recorded on yet.
-    assert.deepEqual(after, ['emptyTracks']);
+    // What is left is the tune: the audio track nobody has recorded on yet, and no part that carries a melody.
+    assert.deepEqual([...after].sort(), ['emptyTracks', 'noTune']);
   }));
 
 test('the guide\'s longer form: a bridge before the last chorus and that chorus again a tone up', () =>
@@ -245,6 +245,9 @@ test('the guide\'s tune and its answer: a melody, a line in its gaps, and the tw
     await ok(s, 'clocks.writeChart', { clock, text: chart });
     await ok(s, 'clips.partsFromChords', { clock });
 
+    const missing = (await ok(s, 'project.review', {})).findings.find((f) => f.kind === 'noTune');
+    assert.equal(missing?.method, 'clips.fromChords');
+    assert.equal(missing.clock, clock);
     const lead = await ok(s, 'tracks.add', { kind: 'midi', name: 'Lead', clock });
     const tune = await ok(s, 'clips.fromChords', { track: lead.id, part: 'melody' });
     assert.equal(tune.length, 72, 'the whole chart');
@@ -265,4 +268,5 @@ test('the guide\'s tune and its answer: a melody, a line in its gaps, and the tw
     const names = async (track) => (await ok(s, 'tracks.get', { track })).clips.sort((a, b) => a.start - b.start).map((c) => [Math.round(c.start * 1000) / 1000, c.name]);
     assert.deepEqual(await names(lead.id), [[0, 'Melody'], [32, 'Answer'], [48, 'Melody']]);
     assert.deepEqual(await names(fills.id), [[0, 'Answer'], [32, 'Melody'], [48, 'Answer']]);
+    assert.ok(!(await ok(s, 'project.review', {})).findings.some((f) => f.kind === 'noTune'), 'the song has its tune');
   }));

@@ -346,7 +346,9 @@ The song is 16 bars long (48 seconds).
 `project.review` is the companion that says what stands out: a track with notes and no instrument, a muted
 track that holds clips, tracks without clips, a clock whose parts play but which has no key or no chords, a
 part that spends a fifth or more of its notes outside the key, three or more pitched parts with none of
-them in the bass register (or with two or more crowding it), a part whose notes are all hit equally hard
+them in the bass register (or with two or more crowding it), chords and a bass with no part above them
+that moves a note at a time and no recording that could be the singer (`noTune`; `clips.fromChords` with
+the part `melody` sketches a tune), a part whose notes are all hit equally hard
 (sixteen notes or more with one velocity), a long song without markers, a section where
 nothing plays, sections that all have the same tracks (pointing at `markers.arrangeByName` when the
 sections have names such as Intro and Verse to go by), drums that play straight into every section with
