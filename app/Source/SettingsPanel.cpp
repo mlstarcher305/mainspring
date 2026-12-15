@@ -331,8 +331,13 @@ SettingsPanel::SettingsPanel(SettingsHost host) : host_(std::move(host)) {
 SettingsPanel::~SettingsPanel() = default;
 
 void SettingsPanel::showPage(const juce::String& idAndGroup) {
-    const juce::String id = idAndGroup.upToFirstOccurrenceOf(":", false, false);
-    const juce::String group = idAndGroup.fromFirstOccurrenceOf(":", false, false);
+    juce::String id = idAndGroup.upToFirstOccurrenceOf(":", false, false);
+    juce::String group = idAndGroup.fromFirstOccurrenceOf(":", false, false);
+    // Signalbox's own instruments and effects moved from Extensions to Plugins.
+    if (id == "extensions" && group == "sounds") {
+        id = "plugins";
+        group = "signalbox";
+    }
     int index = 0;
     for (int i = 0; i < static_cast<int>(std::size(kPages)); ++i)
         if (id == kPages[i].id) index = i;

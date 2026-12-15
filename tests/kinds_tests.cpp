@@ -77,8 +77,9 @@ TEST_SUITE("kinds") {
         CHECK(k.find("audio")->holdsAudio());
         CHECK(k.find("audio")->audioInput);
         CHECK(k.find("midi")->midiInput);
-        REQUIRE(k.find("midi")->slots.size() == 1);
-        CHECK(k.find("midi")->slots[0].name == "synth");
+        // The MIDI kind names no sound: its instrument is a plugin the track
+        // holds, the session's default instrument when the track is new.
+        CHECK(k.find("midi")->slots.empty());
         REQUIRE(k.find("trigger")->slots.size() == 1);
         CHECK(k.find("trigger")->slots[0].kind == "drums");
         CHECK(k.find("trigger")->slots[0].code == "boom");
@@ -119,6 +120,38 @@ TEST_SUITE("kinds") {
         CHECK(!s.addTrack(TrackKind::Midi, "Keys").empty());
         CHECK(s.state().tracks.back().kind == "midi");
         CHECK(s.addTrack("no-such-kind").empty());
+    }
+
+    TEST_CASE("a new MIDI track starts with the default instrument, not one its kind names") {
+        Session s;
+        // The built-in synth unless changed.
+        const TrackInfo* t = trackById(s.state(), s.addTrack("midi"));
+        REQUIRE(t);
+        CHECK(t->slots[0].spec.kind == "builtin");
+        CHECK(t->slots[0].spec.name == "synth");
+
+        SlotSpec drums;
+        drums.kind = "drums";
+        drums.name = "Drum Machine";
+        drums.code = "boom";
+        s.setDefaultInstrument(drums);
+        const std::string m = s.addTrack("midi");
+        const std::string au = s.addTrack("audio");
+        const auto st = s.state();
+        t = trackById(st, m);
+        REQUIRE(t);
+        CHECK(t->slots[0].spec.kind == "drums");
+        // Audio tracks hold no notes, so get no instrument.
+        const TrackInfo* a = trackById(st, au);
+        REQUIRE(a);
+        CHECK(a->slots[0].spec.empty());
+        // A kind that names its own instrument keeps it (the trigger kind's Drum Machine).
+        s.setDefaultInstrument({});
+        const std::string tr = s.addTrack("trigger");
+        const std::string none = s.addTrack("midi");
+        const auto st2 = s.state();
+        CHECK(trackById(st2, tr)->slots[0].spec.kind == "drums");
+        CHECK(trackById(st2, none)->slots[0].spec.empty());
     }
 
     TEST_CASE("a kind package from a folder: its own inputs, slots, look and mixer strip") {

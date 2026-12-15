@@ -42,8 +42,14 @@ Hard rules:
 
 ## Other standing rules
 
-- "Extensions" is the user-facing word for everything people add. "Plugins" means third-party AU, VST3 and CLAP
-  only.
+- **An instrument or effect is a plugin, whatever its format** (Matthew, 2026-12-14; replaces "plugins means
+  third-party only"). "Plugins" means anything that makes or changes sound in a slot: Signalbox's own (the
+  built-in Synth, Drum Machine and Click, and the bundled Faust and WebAssembly modules) and third-party AU,
+  VST3 and CLAP alike. They are listed together in the Library and the slot menus, with the maker and format
+  beside each, and managed in Settings > Plugins (Signalbox's own under its Signalbox tab). "Extensions"
+  means the things that change how Signalbox and its tracks work: programs, track kinds, signal track types,
+  output drivers, views, themes and layouts, managed in Settings > Extensions. A track kind never owns a
+  sound: a new MIDI track gets the session's default instrument (`Session::defaultInstrument`).
 - No permanently visible instruction text in the app. Use tooltips and short empty states.
 - Channel volume on a mixer strip is a fader beside the meter plus a dB number field that reads it out and
   can be dragged or typed (Matthew, 2026-12-14; replaces the number-only rule of PR 68). Pan is a centred

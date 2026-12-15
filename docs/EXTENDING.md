@@ -35,10 +35,17 @@ a MIDI effect.
 
 ### Things that run in real time, inside the engine
 
-These are **modules**: one Faust (`.dsp`) or WebAssembly (`.wasm`) file each, sandboxed, loaded on the audio
-thread. A module has parameters, and Signalbox draws them as knobs on the device card, automates them,
-MIDI-learns them and saves them, with no extra work. Third-party AU, VST3 and CLAP **plugins** fill the same three
-roles.
+These are **plugins**. Signalbox's own plugins are **modules**: one Faust (`.dsp`) or WebAssembly (`.wasm`)
+file each, sandboxed, loaded on the audio thread. A module has parameters, and Signalbox draws them as knobs
+on the device card, automates them, MIDI-learns them and saves them, with no extra work. Third-party AU, VST3
+and CLAP plugins fill the same three roles, and people find them all in one list: the Library and the slot
+menus show every instrument or effect together, with its maker and format, and Settings > Plugins manages
+them (Signalbox's own under its Signalbox tab, not under Settings > Extensions).
+
+The word to use: an instrument or an effect is a **plugin**, whatever its format. An **extension** changes
+how Signalbox or its tracks work (a program, a track kind, a driver, a view, a theme). A track kind holds
+notes, audio or signals and says how they are edited; it never owns a sound. A new MIDI track starts with
+the default instrument, which is a plugin like any other and can be swapped for one.
 
 | Kind | Is | Put it in | Loads with | Read |
 | --- | --- | --- | --- | --- |

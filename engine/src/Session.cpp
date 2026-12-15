@@ -1291,6 +1291,12 @@ std::string Session::addKindTrack(const TrackKindDef& kind, const std::string& n
             spec.path = (fs::path(kind.folder) / spec.path).lexically_normal().string();
         setSlot(id, ss.slot, spec);
     }
+    // The instrument is a plugin the track holds, not part of its kind: a
+    // note track whose kind names none starts with the default instrument.
+    const bool holdsNotes = std::find(kind.holds.begin(), kind.holds.end(), "midi") != kind.holds.end();
+    const bool namesInstrument =
+        std::any_of(kind.slots.begin(), kind.slots.end(), [](const auto& ss) { return ss.slot == 0; });
+    if (holdsNotes && !namesInstrument && !defaultInstrument_.empty()) setSlot(id, 0, defaultInstrument_);
     for (const auto& ss : kind.midiEffects) {
         SlotSpec spec;
         spec.kind = ss.kind;

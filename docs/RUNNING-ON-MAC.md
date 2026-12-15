@@ -80,13 +80,13 @@ track's lane draws its own clock's bar lines, so you can see the two grids drift
    plugin in the download folder is found automatically because it sits next to the app; your installed
    plugins are scanned too. With a large collection the first scan takes a few minutes; after that only new or
    changed plugins are scanned.
-2. In the two-clocks demo, on **A-click** choose **FX > Slot 1 > Plugin effects > Signalbox Sync Delay**. Do
+2. In the two-clocks demo, on **A-click** choose **FX > Slot 1 > AU, VST3 and CLAP > Signalbox Sync Delay**. Do
    the same on **B-click**.
 3. The echoes land an eighth note after each click, at each track's own tempo (120 BPM on A, 90 BPM on B).
    Click **Edit** on the track to open the plugin and raise its mix to hear the echoes clearly.
 4. Try one of your own tempo-synced effects (a synced delay, a tremolo or filter LFO) on a B track and change
    B's tempo or link. Instrument plugins replace a MIDI track's sound: pick them with the track's instrument
-   button (it says **synth** at first) under **Plugin instruments**.
+   button (it says **synth** at first) under **AU, VST3 and CLAP**.
 5. Crash-safe plugins: in the same menu, **Run in its own process (crash-safe)** moves a loaded plugin into a
    helper process, keeping its settings. If it crashes there, only that slot stops (an effect passes audio
    through, an instrument goes quiet) and the rest keeps playing; choose the plugin again to restart it. A

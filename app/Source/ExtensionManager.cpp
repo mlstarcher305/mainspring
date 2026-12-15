@@ -36,7 +36,7 @@ struct Group {
 const Group kGroups[] = {
     {"extensions", "Extensions", "Small programs that add features. Each runs on its own and can only do what it was allowed to."},
     {"tracks", "Track types", "The kinds of track you can add. Some come from extensions and play out to hardware such as lights."},
-    {"sounds", "Sounds and effects", "Faust and WebAssembly instruments and effects you can load into a track."},
+    {"sounds", "Signalbox plugins", "Instruments and effects in Signalbox's own formats, Faust and WebAssembly. They sit beside AU, VST3 and CLAP plugins in the Library and the slot menus."},
     {"looks", "Themes and layouts", "Themes set the colours and fonts; layouts arrange the window."},
 };
 
@@ -51,7 +51,7 @@ juce::String typeLabel(const std::string& type) {
     if (type == "extension") return "Extension";
     if (type == "kind") return "Track kind";
     if (type == "signal-type") return "Signal track";
-    if (type == "module") return "Sound module";
+    if (type == "module") return "Signalbox plugin";
     if (type == "theme") return "Theme";
     if (type == "layout") return "Layout";
     return juce::String(type);
@@ -666,8 +666,10 @@ ExtensionManager::ExtensionManager(api::ApiHost& host, juce::File bundled, juce:
     subtitle_.setText("Everything that adds to Signalbox on this computer. Switch things on and off, or remove them.",
                       juce::dontSendNotification);
     nodeStatus_.setJustificationType(juce::Justification::centredRight);
-    const juce::StringArray chipNames{"All", "Extensions", "Track types", "Sounds", "Themes and layouts"};
-    const juce::StringArray chipIds{"all", "extensions", "tracks", "sounds", "looks"};
+    // Signalbox's own instruments and effects are plugins, so they are not
+    // listed here: Settings > Plugins > Signalbox shows them (setSoundsOnly).
+    const juce::StringArray chipNames{"All", "Extensions", "Track types", "Themes and layouts"};
+    const juce::StringArray chipIds{"all", "extensions", "tracks", "looks"};
     for (int i = 0; i < chipNames.size(); ++i) {
         auto* b = chips_.add(new juce::TextButton(chipNames[i]));
         b->setRadioGroupId(9101);
@@ -717,10 +719,22 @@ void ExtensionManager::lookAndFeelChanged() {
 }
 
 void ExtensionManager::setFilter(const juce::String& group) {
-    filter_ = group;
-    const juce::StringArray ids{"all", "extensions", "tracks", "sounds", "looks"};
-    for (int i = 0; i < chips_.size(); ++i) chips_[i]->setToggleState(ids[i] == group, juce::dontSendNotification);
+    filter_ = soundsOnly_ ? juce::String("sounds") : (group == "sounds" ? juce::String("all") : group);
+    const juce::StringArray ids{"all", "extensions", "tracks", "looks"};
+    for (int i = 0; i < chips_.size(); ++i) chips_[i]->setToggleState(ids[i] == filter_, juce::dontSendNotification);
     rebuildRows();
+}
+
+void ExtensionManager::setSoundsOnly() {
+    soundsOnly_ = true;
+    title_.setText({}, juce::dontSendNotification);  // the Plugins page has the title
+    subtitle_.setText("Instruments and effects that come with Signalbox, and Faust or WebAssembly ones you add.",
+                      juce::dontSendNotification);
+    nodeStatus_.setText({}, juce::dontSendNotification);
+    for (auto* b : chips_) b->setVisible(false);
+    add_.setTooltip("Open the folder Faust and WebAssembly plugins are read from");
+    setFilter("sounds");
+    resized();
 }
 
 std::vector<ExtensionManager::Example> ExtensionManager::scanExamples() const {
@@ -789,7 +803,9 @@ void ExtensionManager::refresh(bool force) {
 }
 
 bool ExtensionManager::visible(const json& item) const {
-    if (filter_ != "all" && groupOf(item.value("type", "")) != filter_) return false;
+    const auto group = groupOf(item.value("type", ""));
+    if ((group == "sounds") != soundsOnly_) return false;
+    if (filter_ != "all" && group != filter_) return false;
     const auto q = search_.getText().trim();
     if (q.isEmpty()) return true;
     return str(item, "name").containsIgnoreCase(q) || str(item, "description").containsIgnoreCase(q) ||
@@ -811,6 +827,7 @@ void ExtensionManager::rebuildRows() {
     bool any = false;
     for (const auto& group : kGroups) {
         if (filter_ != "all" && filter_ != group.id) continue;
+        if ((juce::String(group.id) == "sounds") != soundsOnly_) continue;
         std::vector<const json*> in;
         for (const auto& it : items_)
             if (groupOf(it.value("type", "")) == group.id && visible(it)) in.push_back(&it);
@@ -823,7 +840,7 @@ void ExtensionManager::rebuildRows() {
     }
     // Examples not installed yet come last, under All and Extensions.
     std::vector<const Example*> examples;
-    if ((filter_ == "all" || filter_ == "extensions") && host_.extensions())
+    if ((filter_ == "all" || filter_ == "extensions") && !soundsOnly_ && host_.extensions())
         for (const auto& ex : examples_) {
             const std::string id = "extension:" + ex.manifest.value("id", "");
             const bool have = std::any_of(items_.begin(), items_.end(), [&](const json& e) { return e.value("id", "") == id; });
@@ -1044,6 +1061,24 @@ void ExtensionManager::installFolder(const juce::File& folder) {
 
 void ExtensionManager::showAddMenu() {
     juce::PopupMenu m;
+    if (soundsOnly_) {
+        const auto p = folders_.value("modules", std::string());
+        const juce::File dir = p.empty() ? juce::File() : juce::File(juce::String::fromUTF8(p.c_str()));
+        m.addItem("Open the Signalbox plugins folder (Faust and Wasm)", dir != juce::File(), false, [dir] {
+            dir.createDirectory();
+            dir.revealToUser();
+        });
+        m.addItem("Read the folder again", [this] {
+            try {
+                call("library.reload", json::object());
+            } catch (const std::exception& e) {
+                alert(e.what());
+            }
+            refresh(true);
+        });
+        m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(add_));
+        return;
+    }
     m.addItem("Install an extension from a folder...", host_.extensions() != nullptr && !locked(), false, [this] {
         chooser_ = std::make_unique<juce::FileChooser>("Choose an extension folder (it holds signalbox-extension.json)",
                                                        installRoot_);
@@ -1066,7 +1101,6 @@ void ExtensionManager::showAddMenu() {
     };
     folder("Open the extensions folder", installRoot_);
     folder("Open the track kinds folder", fromList("kinds"));
-    folder("Open the sounds folder (Faust and Wasm)", fromList("modules"));
     folder("Open the themes folder", fromList("themes"));
     folder("Open the layouts folder", fromList("layouts"));
     m.addSeparator();
@@ -1094,14 +1128,14 @@ void ExtensionManager::resized() {
     auto r = getLocalBounds();
     auto top = r.removeFromTop(26);
     add_.setBounds(top.removeFromRight(80).withSizeKeepingCentre(80, 26));
-    title_.setBounds(top.removeFromLeft(160));
+    title_.setBounds(top.removeFromLeft(220));
     nodeStatus_.setBounds(top.withTrimmedRight(10));
     subtitle_.setBounds(r.removeFromTop(22));
     r.removeFromTop(8);
     auto bar = r.removeFromTop(26);
     search_.setBounds(bar.removeFromRight(160));
     bar.removeFromRight(8);
-    const int widths[] = {44, 86, 92, 66, 140};
+    const int widths[] = {44, 86, 92, 140};
     for (int i = 0; i < chips_.size(); ++i) {
         chips_[i]->setBounds(bar.removeFromLeft(widths[i]));
         bar.removeFromLeft(4);

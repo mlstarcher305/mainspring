@@ -17,8 +17,8 @@ namespace signalbox::app {
 // The library browser (view id "browser", in the left rail by default): one
 // search box, a list of categories, and the chosen category's section.
 //
-// Built in: Favorites, Recent, Instruments (built-in, Signalbox sounds,
-// plugin instruments), Effects (Signalbox sounds, plugin effects) and Tags.
+// Built in: Favorites, Recent, Instruments (every instrument plugin, Signalbox
+// and third-party, in one list), Effects (audio effect plugins, MIDI effects) and Tags.
 // Other parts of the app add sections with addSection (plugins by vendor,
 // samples, folders). Everything in it drags onto tracks, device slots and
 // mixer slots as a LibraryItem; double-click puts it on the selected track.
@@ -33,7 +33,6 @@ public:
         std::function<std::vector<LibraryItem>(const LibraryItem&)> presets;  // the presets of one of those sounds
         std::function<void(const LibraryItem&)> activate;               // onto the selected track
         std::function<void()> managePlugins;                            // Settings page for plugins
-        std::function<void()> manageSounds;                             // Settings > Extensions > Sounds
     };
     explicit LibraryView(Host host);
     ~LibraryView() override;

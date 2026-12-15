@@ -1,10 +1,9 @@
 {
   "id": "midi",
   "name": "MIDI",
-  "description": "Records and plays notes into an instrument. Starts with the built-in synth.",
+  "description": "Records and plays notes into an instrument plugin in its first slot. New tracks start with the default instrument.",
   "holds": ["midi"],
   "inputs": { "audio": false, "midi": true },
-  "slots": [{ "slot": 0, "kind": "builtin", "name": "synth" }],
   "editor": "piano-roll",
   "lane": "notes"
 }

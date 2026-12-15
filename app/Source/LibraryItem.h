@@ -73,7 +73,7 @@ struct LibraryItem {
         i.name = name;
         i.file = f;
         i.instrument = instrument;
-        i.detail = kind == "wasm" ? "Wasm" : "Faust";
+        i.detail = kind == "wasm" ? "Signalbox, Wasm" : "Signalbox, Faust";
         i.spec.kind = kind;
         i.spec.name = name.toStdString();
         i.spec.path = f.getFullPathName().toStdString();
@@ -96,7 +96,7 @@ struct LibraryItem {
         i.kind = Kind::Builtin;
         i.name = displayName;
         i.instrument = true;
-        i.detail = "Built in";
+        i.detail = "Signalbox";
         i.spec.kind = "builtin";
         i.spec.name = builtinName.toStdString();
         return i;

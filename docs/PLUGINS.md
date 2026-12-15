@@ -1,9 +1,18 @@
 # Plugins
 
-"Plugins" in Signalbox means third-party VST3 plugins, Audio Units and CLAP
-plugins.
-Everything else people add (track types, Faust and Wasm sounds, themes,
-extensions) is an extension, managed in Settings > Extensions.
+A plugin in Signalbox is anything that makes or changes sound in a slot,
+whatever its format: Signalbox's own (the built-in Synth, Drum Machine and
+Click, and the bundled Faust and WebAssembly instruments and effects) and
+third-party VST3 plugins, Audio Units and CLAP plugins. The Library and the
+slot menus list them together, with the maker and format beside each, and
+**Settings > Plugins** manages them: its **Signalbox** tab holds Signalbox's
+own (switch them on or off, open their folder, remove ones you added), and
+the **AU, VST3 and CLAP** tab holds what the scan found.
+
+Things that change how Signalbox and its tracks work (programs, track types,
+drivers, views, themes, layouts) are extensions, managed in Settings >
+Extensions. A track type never owns a sound: a new MIDI track starts with the
+default instrument, a plugin like any other.
 
 ## Finding plugins
 
