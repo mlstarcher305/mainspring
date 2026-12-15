@@ -4390,7 +4390,7 @@ export type MarkersBreakBeforeResult = {
 };
 /** Parameters of markers.turnaround. */
 export interface MarkersTurnaroundParams {
-    /** The marker the break leads into. */
+    /** The marker the section starts at. */
     id: MarkerId;
     /** Move the notes the parts play in that bar onto the new chord. Default true. */
     fit?: boolean;
@@ -4403,6 +4403,20 @@ export type MarkersTurnaroundResult = {
     at: number;
     /** How many notes were moved onto it. */
     notes: number;
+    marker: Marker;
+};
+/** Parameters of markers.pickup. */
+export interface MarkersPickupParams {
+    /** The marker the section starts at. */
+    id: MarkerId;
+    /** The pitched MIDI track that plays the pickup. */
+    track: TrackId;
+}
+/** Result of markers.pickup. */
+export type MarkersPickupResult = {
+    track: TrackId;
+    /** The new clip with the three notes. */
+    clip: Clip;
     marker: Marker;
 };
 /** Parameters of markers.buildInto. */
@@ -6447,6 +6461,10 @@ export interface Methods {
         params: MarkersTurnaroundParams;
         result: MarkersTurnaroundResult;
     };
+    "markers.pickup": {
+        params: MarkersPickupParams;
+        result: MarkersPickupResult;
+    };
     "markers.buildInto": {
         params: MarkersBuildIntoParams;
         result: MarkersBuildIntoResult;
@@ -8478,6 +8496,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         turnaround: (params: MarkersTurnaroundParams) => Promise<MarkersTurnaroundResult>;
+        /**
+         * Lead one track into a section: three notes that walk up to its first note there.
+         * A pickup is the few notes a player adds before the bar line so a section does not start cold. The track gets three eighth notes in the last beat and a half before the marker, walking up the scale into the first note it plays in the section (the top note when it starts on a chord; the note must start within the section's first bar). The scale is the key at the marker, or on a clock without a key the major or minor scale of the chord sounding there. What the track played in that beat and a half is cut away, and the notes go in a new clip named "Pickup", a little softer than the note they lead to. One undo step. Refused for a track that is not a pitched MIDI track, when the track plays nothing in the section's first bar, when there is no room before the marker, and when the clock has neither a key nor chords.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        pickup: (params: MarkersPickupParams) => Promise<MarkersPickupResult>;
         /**
          * Make the bars before a marker grow louder, so its section arrives on a build.
          * The opposite of a break: the music swells into the section. The notes in the last `bars` bars (1 to 4, default 1) of the first clock before the marker get louder as the marker comes closer, from 55 percent of their velocity at the start of the stretch to 110 percent just before the marker. MIDI clips there are cut at the stretch's edges and a linked piece is unlinked, so the same clip elsewhere stays as it was; clips written as a pattern and audio clips are left alone. One undo step. `notes` is how many notes changed: 0 when no notes play there, and then no undo step is taken. Calling it again deepens the build.

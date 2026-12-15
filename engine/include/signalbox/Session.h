@@ -1141,6 +1141,18 @@ public:
     // the clock has neither chords nor key, or the bar already holds that
     // dominant in any colour (a seventh chord on the same root).
     int turnaroundBeforeSection(const std::string& markerId, bool fitParts, ChordPoint& chord, std::string& error);
+    // A pickup into a section on one pitched MIDI track: three eighth notes
+    // in the last beat and a half before the marker that walk up the scale
+    // into the first note the track plays in the section (the highest of the
+    // notes that start first, within the section's first bar). The scale is
+    // the key there, or without a key the major or minor scale of the chord
+    // sounding at the marker. What the track played in that stretch is cut
+    // away and the notes go in a new clip named "Pickup", whose id `clip`
+    // gets. One undo step, "Pickup". Returns the notes written, or -1 with
+    // `error` when the marker or track is unknown, the track is not a
+    // pitched MIDI track, it plays nothing in the section's first bar, there
+    // is no room before the marker, or the clock has neither key nor chords.
+    int pickupIntoSection(const std::string& markerId, const std::string& trackId, std::string& clip, std::string& error);
     // A build into a section: the notes in the `bars` (1..4) bars of the first
     // clock before the marker grow louder, from 55 percent of their velocity at
     // the start to 110 percent just before the marker. MIDI clips there are cut

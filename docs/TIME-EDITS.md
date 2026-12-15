@@ -142,6 +142,14 @@ Right-click a marker:
   Over the API this is `markers.turnaround` with the marker's `id` (and `fit: false`
   to leave the notes alone); it returns the `chord` written, where it starts (`at`) and how many `notes`
   moved.
+- **A pickup into this section on** is one player's way in. Pick a track from the submenu (the pitched
+  MIDI tracks that play in the section) and it gets three eighth notes in the last beat and a half before
+  the marker, walking up the scale into the first note it plays in the section (the top note when it
+  starts on a chord). The scale is the key at the marker, or without a key the major or minor scale of
+  the chord sounding there. What the track played in that beat and a half is cut away, and the notes go
+  in a clip of their own named "Pickup", a little softer than the note they lead to, so they are easy to
+  edit or delete. Over the API this is `markers.pickup` with the marker's `id` and the `track`; it
+  returns the new `clip`.
 - **A build into this section** does the opposite: the notes in the bar before the marker (or the two or
   four bars before it) grow louder as the section comes closer, from a little over half their velocity up
   to a touch above it. MIDI clips are cut at the edges of that stretch, and a linked piece is unlinked so

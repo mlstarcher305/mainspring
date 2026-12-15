@@ -440,6 +440,118 @@ int Session::turnaroundBeforeSection(const std::string& markerId, bool fitParts,
     return notes;
 }
 
+int Session::pickupIntoSection(const std::string& markerId, const std::string& trackId, std::string& clip, std::string& error) {
+    const MarkerInfo* marker = nullptr;
+    for (const auto& m : markers_)
+        if (m.id == markerId) marker = &m;
+    if (!marker) {
+        error = "No marker '" + markerId + "'";
+        return -1;
+    }
+    const TrackModel* track = nullptr;
+    for (const auto& t : tracks_)
+        if (t.id == trackId) track = &t;
+    if (!track) {
+        error = "No track '" + trackId + "'";
+        return -1;
+    }
+    if (track->kind != "midi" || !transposesWithSong(trackId)) {
+        error = "A pickup needs a MIDI track that plays pitches";
+        return -1;
+    }
+    ClockInfo info;
+    bool found = false;
+    for (const auto& c : state().clocks)
+        if (c.id == track->clock) info = c, found = true;
+    if (!found) {
+        error = "The track has no clock";
+        return -1;
+    }
+    const double at = marker->seconds;
+    const double q = quarterAt(info.id, at);
+    const double span = 1.5;
+    if (q - span < -1e-9) {
+        error = "There is no room for a pickup before this marker";
+        return -1;
+    }
+    // The note the section starts on: the first the track plays in its first bar, the top one of a chord.
+    const Meter meter = info.map ? info.map->meterAt(q + 1e-6) : Meter{info.numerator, info.denominator};
+    const double barEnd = q + meter.quartersPerBar();
+    // A chord's notes may be rolled a little: those within a 32nd of the first count as starting with it.
+    std::vector<std::pair<double, ClipNote>> first;
+    for (const auto& c : track->clips) {
+        if (c.type != Clip::Type::Midi || c.muted || c.start >= barEnd || c.start + c.length <= q) continue;
+        std::vector<ClipNote> notes;
+        std::vector<ClipControl> controls;
+        heardContent(c, notes, controls);
+        for (const auto& n : notes) {
+            const double on = c.start + n.start;
+            if (on >= q - 1e-6 && on < barEnd - 1e-6) first.emplace_back(on, n);
+        }
+    }
+    const bool any = !first.empty();
+    ClipNote target;
+    if (any) {
+        double earliest = first.front().first;
+        for (const auto& [on, n] : first) earliest = std::min(earliest, on);
+        target.pitch = -1;
+        for (const auto& [on, n] : first)
+            if (on <= earliest + 0.125 && n.pitch > target.pitch) target = n;
+    }
+    if (!any) {
+        error = "The track plays nothing in the first bar of this section";
+        return -1;
+    }
+    // The scale to walk up: the key there, else the scale of the chord sounding at the marker.
+    int root = info.keyRoot;
+    std::string scale = info.keyScale;
+    for (const auto& k : info.keyChanges)
+        if (k.quarter <= q + 1e-9) root = k.root, scale = k.scale;
+    unsigned mask = 0;
+    if (const ScaleDef* key = scale.empty() ? nullptr : findScale(scale)) mask = key->mask;
+    if (!mask) {
+        const ChordPoint* sounding = nullptr;
+        for (const auto& c : info.chords)
+            if (c.quarter <= q + 1e-6) sounding = &c;
+        const ChordDef* def = sounding ? findChord(sounding->type) : nullptr;
+        if (!def) {
+            error = "The clock has no key and no chords to take the pickup's notes from";
+            return -1;
+        }
+        root = sounding->root;
+        const bool minor = (def->mask & (1u << 3)) && !(def->mask & (1u << 4));
+        if (const ScaleDef* made = findScale(minor ? "minor" : "major")) mask = made->mask;
+        if (!mask) mask = minor ? 0x5AD : 0xAB5;
+    }
+    auto inScale = [&](int pitch) { return (mask >> (((pitch - root) % 12 + 12) % 12)) & 1u; };
+    std::vector<int> pitches;
+    for (int pitch = target.pitch - 1; pitch >= 0 && pitches.size() < 3; --pitch)
+        if (inScale(pitch)) pitches.push_back(pitch);
+    if (pitches.size() < 3) {
+        error = "The section's first note is too low for a pickup";
+        return -1;
+    }
+    std::reverse(pitches.begin(), pitches.end());
+    std::vector<ClipNote> notes;
+    for (size_t i = 0; i < pitches.size(); ++i) {
+        ClipNote n;
+        n.start = 0.5 * static_cast<double>(i);
+        n.length = 0.5;
+        n.pitch = pitches[i];
+        n.velocity = std::clamp(target.velocity * (0.7f + 0.1f * static_cast<float>(i)), 0.05f, 1.0f);
+        notes.push_back(n);
+    }
+    EditScope editScope(*this, "Pickup");
+    clearTime({trackId}, secondsAt(info.id, q - span), at);
+    clip = addMidiClip(trackId, q - span, span, notes);
+    if (clip.empty()) {
+        error = "The pickup could not be written";
+        return -1;
+    }
+    renameClip(trackId, clip, "Pickup");
+    return static_cast<int>(notes.size());
+}
+
 int Session::breakBeforeSection(const std::string& markerId, bool wholeBar, int who, std::string& error) {
     const MarkerInfo* marker = nullptr;
     for (const auto& m : markers_)

@@ -29685,7 +29685,7 @@
       "params": [
         {
           "name": "id",
-          "description": "The marker the break leads into.",
+          "description": "The marker the section starts at.",
           "required": true,
           "schema": {
             "$ref": "#/components/schemas/MarkerId"
@@ -29800,6 +29800,181 @@
             {
               "name": "id",
               "value": "m9"
+            }
+          ],
+          "x-error": 1001
+        }
+      ]
+    },
+    {
+      "name": "markers.pickup",
+      "summary": "Lead one track into a section: three notes that walk up to its first note there.",
+      "description": "A pickup is the few notes a player adds before the bar line so a section does not start cold. The track gets three eighth notes in the last beat and a half before the marker, walking up the scale into the first note it plays in the section (the top note when it starts on a chord; the note must start within the section's first bar). The scale is the key at the marker, or on a clock without a key the major or minor scale of the chord sounding there. What the track played in that beat and a half is cut away, and the notes go in a new clip named \"Pickup\", a little softer than the note they lead to. One undo step. Refused for a track that is not a pitched MIDI track, when the track plays nothing in the section's first bar, when there is no room before the marker, and when the clock has neither a key nor chords.",
+      "params": [
+        {
+          "name": "id",
+          "description": "The marker the section starts at.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/MarkerId"
+          }
+        },
+        {
+          "name": "track",
+          "description": "The pitched MIDI track that plays the pickup.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "track",
+            "clip",
+            "marker"
+          ],
+          "properties": {
+            "track": {
+              "$ref": "#/components/schemas/TrackId"
+            },
+            "clip": {
+              "$ref": "#/components/schemas/Clip",
+              "description": "The new clip with the three notes."
+            },
+            "marker": {
+              "$ref": "#/components/schemas/Marker"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "Walk up to the chorus's first note",
+          "params": [
+            {
+              "name": "id",
+              "value": "m1"
+            },
+            {
+              "name": "track",
+              "value": "drums"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clocks.setKey",
+              "params": {
+                "clock": "a",
+                "root": 0,
+                "scale": "major"
+              }
+            },
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 4,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 2,
+                    "pitch": 67,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            },
+            {
+              "method": "markers.add",
+              "params": {
+                "seconds": 2,
+                "name": "Chorus"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "clip": {
+                "id": "c2",
+                "lane": 0,
+                "length": 1.5,
+                "muted": false,
+                "name": "Pickup",
+                "notes": [
+                  {
+                    "length": 0.5,
+                    "pitch": 62,
+                    "start": 0,
+                    "velocity": 0.56
+                  },
+                  {
+                    "length": 0.5,
+                    "pitch": 64,
+                    "start": 0.5,
+                    "velocity": 0.64
+                  },
+                  {
+                    "length": 0.5,
+                    "pitch": 65,
+                    "start": 1,
+                    "velocity": 0.72
+                  }
+                ],
+                "start": 2.5,
+                "type": "midi"
+              },
+              "marker": {
+                "colour": null,
+                "end": null,
+                "id": "m1",
+                "name": "Chorus",
+                "seconds": 2
+              },
+              "track": "drums"
+            }
+          },
+          "x-check": [
+            "/track",
+            "/clip/name",
+            "/clip/start",
+            "/clip/notes/0/pitch",
+            "/clip/notes/2/pitch"
+          ]
+        },
+        {
+          "name": "An unknown marker is not found",
+          "params": [
+            {
+              "name": "id",
+              "value": "m9"
+            },
+            {
+              "name": "track",
+              "value": "drums"
             }
           ],
           "x-error": 1001

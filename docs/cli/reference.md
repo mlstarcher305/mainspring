@@ -3924,13 +3924,30 @@ Turn the bar before a section to the chord that pulls into it.
 signalbox markers turnaround <id> [--fit]
 ```
 
-- `<id>` (string): The marker the break leads into.
+- `<id>` (string): The marker the section starts at.
 - `--fit` (boolean): Move the notes the parts play in that bar onto the new chord. Default true.
 
 Example, g7 before a chorus on C:
 
 ```sh
 signalbox markers turnaround m1
+```
+
+### signalbox markers pickup
+
+Lead one track into a section: three notes that walk up to its first note there.
+
+```
+signalbox markers pickup <id> <track>
+```
+
+- `<id>` (string): The marker the section starts at.
+- `<track>` (string): The pitched MIDI track that plays the pickup.
+
+Example, walk up to the chorus's first note:
+
+```sh
+signalbox markers pickup m1 drums
 ```
 
 ### signalbox markers build-into

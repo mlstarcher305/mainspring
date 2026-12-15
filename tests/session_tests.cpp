@@ -6018,3 +6018,70 @@ TEST_CASE("two tracks trade their parts") {
     s.undo();
     CHECK(ids(keys) == high + "@0 " + high2 + "@8 ");
 }
+
+TEST_CASE("a pickup walks up the scale into a section's first note") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string lead = s.addTrack(TrackKind::Midi, "Lead");
+    const std::string kit = s.addTrack("trigger", "Kit");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == lead) clock = t.clock;
+    std::string error, clip;
+    // Bar one runs to the marker; the section starts on a rolled C major chord whose top note is G4.
+    s.addMidiClip(lead, 0.0, 4.0, {{0.0, 4.0, 60, 0.8f}});
+    s.addMidiClip(lead, 4.0, 4.0, {{0.0, 2.0, 60, 0.8f}, {0.03, 2.0, 64, 0.8f}, {0.06, 2.0, 67, 0.8f}, {2.0, 1.0, 72, 0.8f}});
+    const std::string marker = s.addMarker(s.secondsAt(clock, 4.0), "Chorus");
+    const std::string start = s.addMarker(0.0, "Verse");
+
+    // Neither key nor chords: nothing to take the notes from.
+    CHECK(s.pickupIntoSection(marker, lead, clip, error) == -1);
+    CHECK(s.pickupIntoSection("nope", lead, clip, error) == -1);
+    CHECK(s.pickupIntoSection(marker, kit, clip, error) == -1);
+    REQUIRE(s.setClockKey(clock, 0, "major", error));
+    CHECK(s.pickupIntoSection(start, lead, clip, error) == -1);  // no room before the start
+
+    const size_t steps = s.history().undo.size();
+    REQUIRE(s.pickupIntoSection(marker, lead, clip, error) == 3);
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(s.history().undo.back() == "Pickup");
+    const Clip* made = nullptr;
+    const Clip* before = nullptr;
+    for (const auto& t : s.state().tracks)
+        if (t.id == lead)
+            for (const auto& c : t.clips) {
+                if (c.id == clip) made = &c;
+                else if (c.start < 1e-9) before = &c;
+            }
+    REQUIRE(made);
+    CHECK(made->name == "Pickup");
+    CHECK(made->start == doctest::Approx(2.5));
+    CHECK(made->length == doctest::Approx(1.5));
+    REQUIRE(made->notes.size() == 3);
+    CHECK(made->notes[0].pitch == 62);
+    CHECK(made->notes[1].pitch == 64);
+    CHECK(made->notes[2].pitch == 65);
+    CHECK(made->notes[2].start == doctest::Approx(1.0));
+    CHECK(made->notes[2].velocity > made->notes[0].velocity);
+    CHECK(made->notes[2].velocity < 0.8f);
+    // The long note before it was cut to make room.
+    REQUIRE(before);
+    CHECK(before->length == doctest::Approx(2.5));
+
+    // Without a key the chord at the marker gives the scale: A minor has no F sharp but a G below A.
+    s.undo();
+    REQUIRE(s.setClockKey(clock, 0, "", error));
+    double chordsEnd = 0.0;
+    REQUIRE(s.writeChords(clock, "C | Am", 0.0, chordsEnd, error));
+    REQUIRE(s.pickupIntoSection(marker, lead, clip, error) == 3);
+    for (const auto& t : s.state().tracks)
+        if (t.id == lead)
+            for (const auto& c : t.clips)
+                if (c.id == clip) {
+                    REQUIRE(c.notes.size() == 3);
+                    CHECK(c.notes[0].pitch == 62);
+                    CHECK(c.notes[2].pitch == 65);
+                }
+}

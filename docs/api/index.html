@@ -320,6 +320,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#markers.insertSection">markers.insertSection</a>
 <a href="#markers.breakBefore">markers.breakBefore</a>
 <a href="#markers.turnaround">markers.turnaround</a>
+<a href="#markers.pickup">markers.pickup</a>
 <a href="#markers.buildInto">markers.buildInto</a>
 <a href="#markers.scaleVelocities">markers.scaleVelocities</a>
 <a href="#markers.sketchSong">markers.sketchSong</a>
@@ -14942,7 +14943,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <p class="desc">The harmony's way of setting a section up. The last bar of the first clock before the marker gets the dominant seventh of the chord the section starts on (the chord sounding at the marker, or on a clock without chords the tonic of the key there): G7 before a chorus that starts on C. Chords that were written inside that bar are replaced, the section's first chord is written at the marker when none starts there, and with `fit` (the default) the pitched parts playing in that bar have their notes moved onto the new chord, as `clocks.fitParts` does. One undo step. Refused when the marker is at the start, when the clock has neither chords nor a key, or when the bar already holds that dominant in any colour (G13 or G7b9 before C is left as it is).</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clocks.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>id</code> <span class="req">required</span></td><td><code>MarkerId</code></td><td>The marker the break leads into. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>id</code> <span class="req">required</span></td><td><code>MarkerId</code></td><td>The marker the section starts at. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>fit</code></td><td><code>boolean</code></td><td>Move the notes the parts play in that bar onto the new chord. Default true.</td></tr>
 </table>
 <div>Result: <code>{ /** The chord written, by name. */ chord: string; /** Where it starts, in quarters of the clock. */ at: number; /** How many notes were moved onto it. */ notes: number; marker: Marker; }</code></div>
@@ -14978,6 +14979,78 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;method&quot;: &quot;markers.turnaround&quot;,
   &quot;params&quot;: {
     &quot;id&quot;: &quot;m9&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="markers.pickup"><h3>markers.pickup</h3><p class="sum">Lead one track into a section: three notes that walk up to its first note there.</p>
+<p class="desc">A pickup is the few notes a player adds before the bar line so a section does not start cold. The track gets three eighth notes in the last beat and a half before the marker, walking up the scale into the first note it plays in the section (the top note when it starts on a chord; the note must start within the section's first bar). The scale is the key at the marker, or on a clock without a key the major or minor scale of the chord sounding there. What the track played in that beat and a half is cut away, and the notes go in a new clip named &quot;Pickup&quot;, a little softer than the note they lead to. One undo step. Refused for a track that is not a pitched MIDI track, when the track plays nothing in the section's first bar, when there is no room before the marker, and when the clock has neither a key nor chords.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>id</code> <span class="req">required</span></td><td><code>MarkerId</code></td><td>The marker the section starts at. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The pitched MIDI track that plays the pickup. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ track: TrackId; /** The new clip with the three notes. */ clip: Clip; marker: Marker; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Walk up to the chorus's first note <span style="font-weight:400">(after clocks.setKey, clips.addMidi, markers.add)</span></div>
+<pre>await ms.markers.pickup({ id: &quot;m1&quot;, track: &quot;drums&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.pickup&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;m1&quot;,
+    &quot;track&quot;: &quot;drums&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;clip&quot;: {
+    &quot;id&quot;: &quot;c2&quot;,
+    &quot;lane&quot;: 0,
+    &quot;length&quot;: 1.5,
+    &quot;muted&quot;: false,
+    &quot;name&quot;: &quot;Pickup&quot;,
+    &quot;notes&quot;: [
+      {
+        &quot;length&quot;: 0.5,
+        &quot;pitch&quot;: 62,
+        &quot;start&quot;: 0,
+        &quot;velocity&quot;: 0.56
+      },
+      {
+        &quot;length&quot;: 0.5,
+        &quot;pitch&quot;: 64,
+        &quot;start&quot;: 0.5,
+        &quot;velocity&quot;: 0.64
+      },
+      {
+        &quot;length&quot;: 0.5,
+        &quot;pitch&quot;: 65,
+        &quot;start&quot;: 1,
+        &quot;velocity&quot;: 0.72
+      }
+    ],
+    &quot;start&quot;: 2.5,
+    &quot;type&quot;: &quot;midi&quot;
+  },
+  &quot;marker&quot;: {
+    &quot;colour&quot;: null,
+    &quot;end&quot;: null,
+    &quot;id&quot;: &quot;m1&quot;,
+    &quot;name&quot;: &quot;Chorus&quot;,
+    &quot;seconds&quot;: 2
+  },
+  &quot;track&quot;: &quot;drums&quot;
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown marker is not found</div>
+<pre>await ms.markers.pickup({ id: &quot;m9&quot;, track: &quot;drums&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.pickup&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;m9&quot;,
+    &quot;track&quot;: &quot;drums&quot;
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
 </section>

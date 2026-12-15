@@ -8857,7 +8857,7 @@ export const commands = [
         "required": true,
         "positional": true,
         "type": "string",
-        "description": "The marker the break leads into."
+        "description": "The marker the section starts at."
       },
       {
         "name": "fit",
@@ -8874,6 +8874,40 @@ export const commands = [
         "markers",
         "turnaround",
         "m1"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
+    "verb": "pickup",
+    "method": "markers.pickup",
+    "summary": "Lead one track into a section: three notes that walk up to its first note there.",
+    "description": "A pickup is the few notes a player adds before the bar line so a section does not start cold. The track gets three eighth notes in the last beat and a half before the marker, walking up the scale into the first note it plays in the section (the top note when it starts on a chord; the note must start within the section's first bar). The scale is the key at the marker, or on a clock without a key the major or minor scale of the chord sounding there. What the track played in that beat and a half is cut away, and the notes go in a new clip named \"Pickup\", a little softer than the note they lead to. One undo step. Refused for a track that is not a pitched MIDI track, when the track plays nothing in the section's first bar, when there is no room before the marker, and when the clock has neither a key nor chords.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The marker the section starts at."
+      },
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The pitched MIDI track that plays the pickup."
+      }
+    ],
+    "example": {
+      "name": "Walk up to the chorus's first note",
+      "argv": [
+        "markers",
+        "pickup",
+        "m1",
+        "drums"
       ]
     }
   },

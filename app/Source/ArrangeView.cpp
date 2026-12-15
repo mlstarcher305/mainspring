@@ -1452,6 +1452,23 @@ private:
                 else safe->owner_.host_.log("Wrote " + juce::String(signalbox::chordName(chord.root, chord.type)) + " in the bar before");
                 safe->owner_.repaint();
             });
+            // And one player's: three notes that walk up into the first note a track plays here.
+            juce::PopupMenu pickups;
+            for (const auto& t : owner_.state_.tracks) {
+                if (t.kind != "midi" || !owner_.host_.session().transposesWithSong(t.id)) continue;
+                bool sounding = false;
+                for (const auto& r : owner_.host_.session().clipsBetween({t.id}, sectionFrom, sectionTo))
+                    for (const auto& c : t.clips)
+                        if (c.id == r.clip && !c.muted) sounding = true;
+                if (!sounding) continue;
+                pickups.addItem(juce::String(t.name.empty() ? t.id : t.name), [safe, marker, id = t.id] {
+                    if (!safe) return;
+                    std::string error, clip;
+                    if (safe->owner_.host_.session().pickupIntoSection(marker.id, id, clip, error) < 0) safe->owner_.host_.log(juce::String(error));
+                    safe->owner_.repaint();
+                });
+            }
+            menu.addSubMenu("A pickup into this section on", pickups, open && section && marker.seconds > 1e-3 && pickups.getNumItems() > 0);
         }
         {
             // And the third: the bars before it grow louder.

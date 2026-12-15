@@ -457,6 +457,16 @@ void SessionApi::bindMarkers() {
         if (notes < 0) throw ApiError(errc::InvalidValue, error);
         return json{{"chord", chordName(chord.root, chord.type)}, {"at", chord.quarter}, {"notes", notes}, {"marker", markerJson(find(id))}};
     });
+    api_.on("markers.pickup", [this, find](const json& p, CallContext&) {
+        const std::string id = p["id"].get<std::string>();
+        find(id);
+        track(session_.state(), p["track"]);
+        const std::string t = p["track"].get<std::string>();
+        std::string error, clip;
+        const int notes = session_.pickupIntoSection(id, t, clip, error);
+        if (notes < 0) throw ApiError(errc::InvalidValue, error);
+        return json{{"track", t}, {"clip", clipById(t, clip)}, {"marker", markerJson(find(id))}};
+    });
     api_.on("markers.buildInto", [this, find](const json& p, CallContext&) {
         const std::string id = p["id"].get<std::string>();
         find(id);
