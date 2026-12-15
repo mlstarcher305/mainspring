@@ -1802,7 +1802,7 @@
     {
       "name": "clocks.chordNumerals",
       "summary": "Read a clock's chords as Roman numerals in its key.",
-      "description": "What each chord on the chord lane is in the key at its place: G7 in C major is `V7`, A minor `vi`, Bb `bVII`. Numerals say how a progression works whatever key it is in, which is what an agent needs to compare it with another, continue it or explain it. The numeral counts the steps of the key's own scale when it has seven notes (in A minor, C is `III`) and of the major scale otherwise; small letters mean a minor third; `°` is diminished and `ø` half diminished. `inKey` says whether every tone of the chord is a note of the scale. A chord where the clock has no key has `numeral`, `inKey` and `key` null. `text` is the numerals in order, one space apart. Read-only.",
+      "description": "What each chord on the chord lane is in the key at its place: G7 in C major is `V7`, A minor `vi`, Bb `bVII`. Numerals say how a progression works whatever key it is in, which is what an agent needs to compare it with another, continue it or explain it. The numeral counts the steps of the key's own scale when it has seven notes (in A minor, C is `III`) and of the major scale otherwise; small letters mean a minor third; `\u00b0` is diminished and `\u00f8` half diminished. `inKey` says whether every tone of the chord is a note of the scale. A chord where the clock has no key has `numeral`, `inKey` and `key` null. `text` is the numerals in order, one space apart. Read-only.",
       "params": [
         {
           "name": "clock",
@@ -17088,7 +17088,7 @@
             },
             {
               "name": "length",
-              "value": 1e-7
+              "value": 1e-07
             }
           ],
           "x-setup": [
@@ -29198,6 +29198,134 @@
             "/removed",
             "/marker/seconds",
             "/marker/name"
+          ]
+        },
+        {
+          "name": "An unknown marker is not found",
+          "params": [
+            {
+              "name": "id",
+              "value": "m9"
+            }
+          ],
+          "x-error": 1001
+        }
+      ]
+    },
+    {
+      "name": "markers.turnaround",
+      "summary": "Turn the bar before a section to the chord that pulls into it.",
+      "description": "The harmony's way of setting a section up. The last bar of the first clock before the marker gets the dominant seventh of the chord the section starts on (the chord sounding at the marker, or on a clock without chords the tonic of the key there): G7 before a chorus that starts on C. Chords that were written inside that bar are replaced, the section's first chord is written at the marker when none starts there, and with `fit` (the default) the pitched parts playing in that bar have their notes moved onto the new chord, as `clocks.fitParts` does. One undo step. Refused when the marker is at the start, when the clock has neither chords nor a key, or when the bar already holds that dominant in any colour (G13 or G7b9 before C is left as it is).",
+      "params": [
+        {
+          "name": "id",
+          "description": "The marker the break leads into.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/MarkerId"
+          }
+        },
+        {
+          "name": "fit",
+          "description": "Move the notes the parts play in that bar onto the new chord. Default true.",
+          "required": false,
+          "schema": {
+            "type": "boolean",
+            "default": true
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "chord",
+            "at",
+            "notes",
+            "marker"
+          ],
+          "properties": {
+            "chord": {
+              "type": "string",
+              "description": "The chord written, by name."
+            },
+            "at": {
+              "type": "number",
+              "description": "Where it starts, in quarters of the clock."
+            },
+            "notes": {
+              "type": "integer",
+              "description": "How many notes were moved onto it."
+            },
+            "marker": {
+              "$ref": "#/components/schemas/Marker"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clocks.changed"
+      ],
+      "x-permission": "clocks",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "G7 before a chorus on C",
+          "params": [
+            {
+              "name": "id",
+              "value": "m1"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clocks.writeChords",
+              "params": {
+                "clock": "a",
+                "text": "Am | F | C | C"
+              }
+            },
+            {
+              "method": "markers.add",
+              "params": {
+                "seconds": 4,
+                "name": "Chorus"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "at": 4,
+              "chord": "G7",
+              "marker": {
+                "colour": null,
+                "end": null,
+                "id": "m1",
+                "name": "Chorus",
+                "seconds": 4
+              },
+              "notes": 0
+            }
+          },
+          "x-check": [
+            "/chord",
+            "/at",
+            "/notes"
           ]
         },
         {

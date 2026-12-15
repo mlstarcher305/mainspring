@@ -8773,6 +8773,39 @@ export const commands = [
   },
   {
     "namespace": "markers",
+    "verb": "turnaround",
+    "method": "markers.turnaround",
+    "summary": "Turn the bar before a section to the chord that pulls into it.",
+    "description": "The harmony's way of setting a section up. The last bar of the first clock before the marker gets the dominant seventh of the chord the section starts on (the chord sounding at the marker, or on a clock without chords the tonic of the key there): G7 before a chorus that starts on C. Chords that were written inside that bar are replaced, the section's first chord is written at the marker when none starts there, and with `fit` (the default) the pitched parts playing in that bar have their notes moved onto the new chord, as `clocks.fitParts` does. One undo step. Refused when the marker is at the start, when the clock has neither chords nor a key, or when the bar already holds that dominant in any colour (G13 or G7b9 before C is left as it is).",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The marker the break leads into."
+      },
+      {
+        "name": "fit",
+        "flag": "fit",
+        "required": false,
+        "positional": false,
+        "type": "boolean",
+        "description": "Move the notes the parts play in that bar onto the new chord. Default true."
+      }
+    ],
+    "example": {
+      "name": "G7 before a chorus on C",
+      "argv": [
+        "markers",
+        "turnaround",
+        "m1"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
     "verb": "build-into",
     "method": "markers.buildInto",
     "summary": "Make the bars before a marker grow louder, so its section arrives on a build.",

@@ -1436,6 +1436,15 @@ private:
                     safe->owner_.repaint();
                 });
             menu.addSubMenu("A break before this section", breaks, open && marker.seconds > 1e-3);
+            // The harmony's way in: the bar before the section turns to the dominant of the section's first chord.
+            menu.addItem("A turnaround before this section", open && marker.seconds > 1e-3, false, [safe, marker] {
+                if (!safe) return;
+                std::string error;
+                signalbox::ChordPoint chord;
+                if (safe->owner_.host_.session().turnaroundBeforeSection(marker.id, true, chord, error) < 0) safe->owner_.host_.log(juce::String(error));
+                else safe->owner_.host_.log("Wrote " + juce::String(signalbox::chordName(chord.root, chord.type)) + " in the bar before");
+                safe->owner_.repaint();
+            });
         }
         {
             // And the third: the bars before it grow louder.

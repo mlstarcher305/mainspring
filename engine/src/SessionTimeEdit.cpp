@@ -364,6 +364,82 @@ std::string Session::insertSection(const std::string& beforeMarkerId, int bars, 
     return addMarker(at, name.empty() ? "Section" : name);
 }
 
+int Session::turnaroundBeforeSection(const std::string& markerId, bool fitParts, ChordPoint& chord, std::string& error) {
+    const MarkerInfo* marker = nullptr;
+    for (const auto& m : markers_)
+        if (m.id == markerId) marker = &m;
+    if (!marker) {
+        error = "No marker '" + markerId + "'";
+        return -1;
+    }
+    const auto clocks = state().clocks;
+    if (clocks.empty()) {
+        error = "There is no clock";
+        return -1;
+    }
+    const auto& info = clocks.front();
+    const double q = quarterAt(info.id, marker->seconds);
+    const Meter meter = info.map ? info.map->meterAt(std::max(0.0, q - 1e-6)) : Meter{info.numerator, info.denominator};
+    const double from = q - meter.quartersPerBar();
+    if (from < -1e-9) {
+        error = "There is no bar before this marker for a turnaround";
+        return -1;
+    }
+    // Where the section starts: the chord sounding at the marker, else the key's tonic.
+    std::vector<ChordPoint> chords = info.chords;
+    const ChordPoint* target = nullptr;
+    for (const auto& c : chords)
+        if (c.quarter <= q + 1e-6) target = &c;
+    ChordPoint home{q, 0, "maj", -1};
+    bool startsThere = false;
+    if (target) {
+        home = *target;
+        startsThere = std::abs(target->quarter - q) < 1e-6;
+        home.quarter = q;
+    } else {
+        int keyRoot = info.keyRoot;
+        std::string scale = info.keyScale;
+        for (const auto& k : info.keyChanges)
+            if (k.quarter <= q + 1e-9) keyRoot = k.root, scale = k.scale;
+        const ScaleDef* key = scale.empty() ? nullptr : findScale(scale);
+        if (!key) {
+            error = "The clock has no chords and no key to turn around to";
+            return -1;
+        }
+        home.root = keyRoot;
+        home.type = ((key->mask >> 3) & 1) && !((key->mask >> 4) & 1) ? "min" : "maj";
+    }
+    chord = ChordPoint{std::max(0.0, from), (home.root + 7) % 12, "7", -1};
+    // A dominant of any colour (G13, G7b9) already there is left as it is.
+    const ChordPoint* held = nullptr;
+    bool others = false;
+    for (const auto& c : chords) {
+        if (c.quarter <= chord.quarter + 1e-6) held = &c;
+        else if (c.quarter < q - 1e-6) others = true;
+    }
+    if (const ChordDef* def = held && !others ? findChord(held->type) : nullptr;
+        def && held->root == chord.root && (def->mask & (1u << 4)) && (def->mask & (1u << 10))) {
+        error = "The bar before this marker already holds " + chordName(held->root, held->type);
+        return -1;
+    }
+    std::vector<ChordPoint> next;
+    for (const auto& c : chords)
+        if (c.quarter < chord.quarter - 1e-6 || c.quarter >= q - 1e-6) next.push_back(c);
+    next.push_back(chord);
+    if (!startsThere) next.push_back(home);
+    std::sort(next.begin(), next.end(), [](const ChordPoint& a, const ChordPoint& b) { return a.quarter < b.quarter; });
+    if (next == chords) {
+        error = "The bar before this marker already holds " + chordName(chord.root, chord.type);
+        return -1;
+    }
+    EditScope editScope(*this, "Turnaround");
+    if (!setChords(info.id, next, error)) return -1;
+    int clips = 0, notes = 0;
+    std::string ignored;
+    if (fitParts) fitPartsToChords(info.id, chord.quarter, q, clips, notes, ignored);
+    return notes;
+}
+
 int Session::breakBeforeSection(const std::string& markerId, bool wholeBar, int who, std::string& error) {
     const MarkerInfo* marker = nullptr;
     for (const auto& m : markers_)

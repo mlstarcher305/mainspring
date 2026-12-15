@@ -263,3 +263,60 @@ test('a break silences the bar before a marker, for everything or only the drums
     assert.equal((await s.rpc('markers.breakBefore', { id: 'm99' })).error?.code, 1001);
     assert.equal((await s.rpc('markers.breakBefore', { id: chorus.id, length: 'week' })).error?.code, -32602);
   }));
+
+test('a turnaround puts the dominant of the section\'s first chord in the bar before it', () =>
+  withServer([], async (s) => {
+    // Clock a: 120 BPM in 4/4, so a marker at 4 seconds is quarter 8.
+    await ok(s, 'clocks.writeChords', { clock: 'a', text: 'Am | F Dm | C | G' });
+    const keys = await ok(s, 'tracks.add', { kind: 'midi', name: 'Keys', clock: 'a' });
+    // An F chord through bar two: F, A and C.
+    const clip = await ok(s, 'clips.addMidi', {
+      track: keys.id, start: 4, length: 4,
+      notes: [{ start: 0, length: 4, pitch: 65 }, { start: 0, length: 4, pitch: 69 }, { start: 0, length: 4, pitch: 72 }],
+    });
+    const chorus = await ok(s, 'markers.add', { seconds: 4, name: 'Chorus' });
+    const before = (await ok(s, 'project.history', {})).undo.length;
+
+    const r = await ok(s, 'markers.turnaround', { id: chorus.id });
+    assert.equal(r.chord, 'G7');
+    assert.equal(r.at, 4);
+    assert.ok(r.notes > 0, 'the F chord was moved onto G7');
+    const chords = (await ok(s, 'clocks.get', { clock: 'a' })).chords.map((c) => [c.at, c.name]);
+    assert.deepEqual(chords, [[0, 'Am'], [4, 'G7'], [8, 'C'], [12, 'G']]);
+    const g7 = new Set([7, 11, 2, 5]);
+    const now = (await ok(s, 'tracks.get', { track: keys.id })).clips.find((c) => c.id === clip.id).notes;
+    assert.ok(now.every((n) => g7.has(n.pitch % 12)), JSON.stringify(now.map((n) => n.pitch)));
+    const history = (await ok(s, 'project.history', {})).undo;
+    assert.equal(history.length, before + 1);
+    assert.equal(history.at(-1), 'Turnaround');
+
+    // Again: the bar already holds G7.
+    assert.equal((await s.rpc('markers.turnaround', { id: chorus.id })).error?.code, 1004);
+    await ok(s, 'project.undo', {});
+    // Without fitting the notes stay.
+    const plain = await ok(s, 'markers.turnaround', { id: chorus.id, fit: false });
+    assert.equal(plain.notes, 0);
+    assert.deepEqual((await ok(s, 'tracks.get', { track: keys.id })).clips[0].notes.map((n) => n.pitch), [65, 69, 72]);
+    await ok(s, 'project.undo', {});
+
+    // A marker inside a chord: that chord is written at the marker so the dominant resolves to it.
+    const mid = await ok(s, 'markers.add', { seconds: 7, name: 'Tag' });  // quarter 14, inside the G bar
+    const tag = await ok(s, 'markers.turnaround', { id: mid.id });
+    assert.equal(tag.chord, 'D7');
+    assert.equal(tag.at, 10);
+    assert.deepEqual((await ok(s, 'clocks.get', { clock: 'a' })).chords.map((c) => [c.at, c.name]).slice(-2), [[10, 'D7'], [14, 'G']]);
+    await ok(s, 'project.undo', {});
+
+    // A dominant of another colour is already a turnaround and is left alone.
+    await ok(s, 'clocks.writeChords', { clock: 'a', text: 'Am | G13 | C | G' });
+    assert.equal((await s.rpc('markers.turnaround', { id: chorus.id })).error?.code, 1004);
+    await ok(s, 'project.undo', {});
+    const start = await ok(s, 'markers.add', { seconds: 0, name: 'Intro' });
+    assert.equal((await s.rpc('markers.turnaround', { id: start.id })).error?.code, 1004, 'no bar before the start');
+    assert.equal((await s.rpc('markers.turnaround', { id: 'nothing' })).error?.code, 1001);
+    // On a clock with neither chords nor key there is nothing to turn around to.
+    await ok(s, 'clocks.setChords', { clock: 'a', chords: [] });
+    assert.equal((await s.rpc('markers.turnaround', { id: chorus.id })).error?.code, 1004);
+    await ok(s, 'clocks.setKey', { clock: 'a', root: 2, scale: 'minor' });
+    assert.equal((await ok(s, 'markers.turnaround', { id: chorus.id })).chord, 'A7');
+  }));

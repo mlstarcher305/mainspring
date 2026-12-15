@@ -3882,6 +3882,23 @@ Example, a bar of silence before the chorus:
 signalbox markers break-before m2
 ```
 
+### signalbox markers turnaround
+
+Turn the bar before a section to the chord that pulls into it.
+
+```
+signalbox markers turnaround <id> [--fit]
+```
+
+- `<id>` (string): The marker the break leads into.
+- `--fit` (boolean): Move the notes the parts play in that bar onto the new chord. Default true.
+
+Example, g7 before a chorus on C:
+
+```sh
+signalbox markers turnaround m1
+```
+
 ### signalbox markers build-into
 
 Make the bars before a marker grow louder, so its section arrives on a build.

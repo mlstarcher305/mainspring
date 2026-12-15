@@ -128,6 +128,14 @@ Right-click a marker:
   clock's beat or bar), so reverb and delay tails ring into the gap. Over the API this is
   `markers.breakBefore` with the marker's `id`, `length` (`bar` or `beat`) and `tracks` (`all`, `drums` or
   `others`); it returns how many pieces were `removed`.
+- **A turnaround before this section** is the harmony's way in: the bar before the marker gets the
+  dominant seventh of the chord the section starts on, G7 before a chorus that starts on C (without chords,
+  the dominant of the key there). Chords written inside that bar are replaced, the section's first chord
+  is written at the marker when none starts there, and the pitched parts playing in that bar are moved
+  onto the new chord. A bar that already holds that dominant in any colour (G13, G7b9) is left as it is.
+  Over the API this is `markers.turnaround` with the marker's `id` (and `fit: false`
+  to leave the notes alone); it returns the `chord` written, where it starts (`at`) and how many `notes`
+  moved.
 - **A build into this section** does the opposite: the notes in the bar before the marker (or the two or
   four bars before it) grow louder as the section comes closer, from a little over half their velocity up
   to a touch above it. MIDI clips are cut at the edges of that stretch, and a linked piece is unlinked so

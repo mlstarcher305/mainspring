@@ -317,6 +317,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#markers.resizeSection">markers.resizeSection</a>
 <a href="#markers.insertSection">markers.insertSection</a>
 <a href="#markers.breakBefore">markers.breakBefore</a>
+<a href="#markers.turnaround">markers.turnaround</a>
 <a href="#markers.buildInto">markers.buildInto</a>
 <a href="#markers.scaleVelocities">markers.scaleVelocities</a>
 <a href="#markers.sketchSong">markers.sketchSong</a>
@@ -14670,6 +14671,49 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;jsonrpc&quot;: &quot;2.0&quot;,
   &quot;id&quot;: 1,
   &quot;method&quot;: &quot;markers.breakBefore&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;m9&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="markers.turnaround"><h3>markers.turnaround</h3><p class="sum">Turn the bar before a section to the chord that pulls into it.</p>
+<p class="desc">The harmony's way of setting a section up. The last bar of the first clock before the marker gets the dominant seventh of the chord the section starts on (the chord sounding at the marker, or on a clock without chords the tonic of the key there): G7 before a chorus that starts on C. Chords that were written inside that bar are replaced, the section's first chord is written at the marker when none starts there, and with `fit` (the default) the pitched parts playing in that bar have their notes moved onto the new chord, as `clocks.fitParts` does. One undo step. Refused when the marker is at the start, when the clock has neither chords nor a key, or when the bar already holds that dominant in any colour (G13 or G7b9 before C is left as it is).</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clocks.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>id</code> <span class="req">required</span></td><td><code>MarkerId</code></td><td>The marker the break leads into. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>fit</code></td><td><code>boolean</code></td><td>Move the notes the parts play in that bar onto the new chord. Default true.</td></tr>
+</table>
+<div>Result: <code>{ /** The chord written, by name. */ chord: string; /** Where it starts, in quarters of the clock. */ at: number; /** How many notes were moved onto it. */ notes: number; marker: Marker; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">G7 before a chorus on C <span style="font-weight:400">(after clocks.writeChords, markers.add)</span></div>
+<pre>await ms.markers.turnaround({ id: &quot;m1&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.turnaround&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;m1&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;at&quot;: 4,
+  &quot;chord&quot;: &quot;G7&quot;,
+  &quot;marker&quot;: {
+    &quot;colour&quot;: null,
+    &quot;end&quot;: null,
+    &quot;id&quot;: &quot;m1&quot;,
+    &quot;name&quot;: &quot;Chorus&quot;,
+    &quot;seconds&quot;: 4
+  },
+  &quot;notes&quot;: 0
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown marker is not found</div>
+<pre>await ms.markers.turnaround({ id: &quot;m9&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.turnaround&quot;,
   &quot;params&quot;: {
     &quot;id&quot;: &quot;m9&quot;
   }

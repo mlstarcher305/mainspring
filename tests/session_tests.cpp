@@ -5890,3 +5890,41 @@ TEST_CASE("a count-in is a bar of clicks before the song") {
         if (t.id == kit) CHECK(t.clips.empty());
     }
 }
+
+TEST_CASE("a turnaround writes the dominant of a section's first chord in the bar before") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    std::string clock, error;
+    for (const auto& t : s.state().tracks)
+        if (t.id == keys) clock = t.clock;
+    const std::string chorus = s.addMarker(s.secondsAt(clock, 8.0), "Chorus");
+    const std::string intro = s.addMarker(0.0, "Intro");
+    ChordPoint chord;
+    const size_t steps = s.history().undo.size();
+    // Neither chords nor key, no bar before the start, an unknown marker: refused without an undo step.
+    CHECK(s.turnaroundBeforeSection(chorus, true, chord, error) == -1);
+    CHECK(s.turnaroundBeforeSection(intro, true, chord, error) == -1);
+    CHECK(s.turnaroundBeforeSection("nothing", true, chord, error) == -1);
+    CHECK(s.history().undo.size() == steps);
+
+    double end = 0.0;
+    REQUIRE(s.writeChords(clock, "Dm | Bb | F", 0.0, end, error));
+    const size_t written = s.history().undo.size();
+    CHECK(s.turnaroundBeforeSection(chorus, true, chord, error) == 0);  // no notes there to move
+    CHECK(chord.root == 0);  // C7 leads into F
+    CHECK(chord.type == "7");
+    CHECK(chord.quarter == doctest::Approx(4.0));
+    CHECK(s.history().undo.size() == written + 1);
+    CHECK(s.history().undo.back() == "Turnaround");
+    std::string lane;
+    for (const auto& c : s.state().clocks)
+        if (c.id == clock)
+            for (const auto& p : c.chords) lane += chordName(p.root, p.type) + "@" + std::to_string(static_cast<int>(p.quarter)) + " ";
+    CHECK(lane == "Dm@0 C7@4 F@8 ");
+    // The bar holds it now.
+    CHECK(s.turnaroundBeforeSection(chorus, true, chord, error) == -1);
+    CHECK(s.history().undo.size() == written + 1);
+}

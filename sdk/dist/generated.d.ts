@@ -4361,6 +4361,23 @@ export type MarkersBreakBeforeResult = {
     removed: number;
     marker: Marker;
 };
+/** Parameters of markers.turnaround. */
+export interface MarkersTurnaroundParams {
+    /** The marker the break leads into. */
+    id: MarkerId;
+    /** Move the notes the parts play in that bar onto the new chord. Default true. */
+    fit?: boolean;
+}
+/** Result of markers.turnaround. */
+export type MarkersTurnaroundResult = {
+    /** The chord written, by name. */
+    chord: string;
+    /** Where it starts, in quarters of the clock. */
+    at: number;
+    /** How many notes were moved onto it. */
+    notes: number;
+    marker: Marker;
+};
 /** Parameters of markers.buildInto. */
 export interface MarkersBuildIntoParams {
     /** The marker the build leads into. */
@@ -6391,6 +6408,10 @@ export interface Methods {
         params: MarkersBreakBeforeParams;
         result: MarkersBreakBeforeResult;
     };
+    "markers.turnaround": {
+        params: MarkersTurnaroundParams;
+        result: MarkersTurnaroundResult;
+    };
     "markers.buildInto": {
         params: MarkersBuildIntoParams;
         result: MarkersBuildIntoResult;
@@ -8404,6 +8425,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         breakBefore: (params: MarkersBreakBeforeParams) => Promise<MarkersBreakBeforeResult>;
+        /**
+         * Turn the bar before a section to the chord that pulls into it.
+         * The harmony's way of setting a section up. The last bar of the first clock before the marker gets the dominant seventh of the chord the section starts on (the chord sounding at the marker, or on a clock without chords the tonic of the key there): G7 before a chorus that starts on C. Chords that were written inside that bar are replaced, the section's first chord is written at the marker when none starts there, and with `fit` (the default) the pitched parts playing in that bar have their notes moved onto the new chord, as `clocks.fitParts` does. One undo step. Refused when the marker is at the start, when the clock has neither chords nor a key, or when the bar already holds that dominant in any colour (G13 or G7b9 before C is left as it is).
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        turnaround: (params: MarkersTurnaroundParams) => Promise<MarkersTurnaroundResult>;
         /**
          * Make the bars before a marker grow louder, so its section arrives on a build.
          * The opposite of a break: the music swells into the section. The notes in the last `bars` bars (1 to 4, default 1) of the first clock before the marker get louder as the marker comes closer, from 55 percent of their velocity at the start of the stretch to 110 percent just before the marker. MIDI clips there are cut at the stretch's edges and a linked piece is unlinked, so the same clip elsewhere stays as it was; clips written as a pattern and audio clips are left alone. One undo step. `notes` is how many notes changed: 0 when no notes play there, and then no undo step is taken. Calling it again deepens the build.

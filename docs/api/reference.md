@@ -16873,6 +16873,76 @@ await ms.markers.breakBefore({ id: "m9" });
 // error 1001
 ```
 
+### markers.turnaround
+
+Turn the bar before a section to the chord that pulls into it. The harmony's way of setting a section up. The last bar of the first clock before the marker gets the dominant seventh of the chord the section starts on (the chord sounding at the marker, or on a clock without chords the tonic of the key there): G7 before a chorus that starts on C. Chords that were written inside that bar are replaced, the section's first chord is written at the marker when none starts there, and with `fit` (the default) the pitched parts playing in that bar have their notes moved onto the new chord, as `clocks.fitParts` does. One undo step. Refused when the marker is at the start, when the clock has neither chords nor a key, or when the bar already holds that dominant in any colour (G13 or G7b9 before C is left as it is).
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `MarkerId` | yes | The marker the break leads into. (1 to 64 characters) |
+| `fit` | `boolean` | no | Move the notes the parts play in that bar onto the new chord. Default true. |
+
+Result: `{ /** The chord written, by name. */ chord: string; /** Where it starts, in quarters of the clock. */ at: number; /** How many notes were moved onto it. */ notes: number; marker: Marker; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clocks.changed`
+
+Example, G7 before a chorus on C (after clocks.writeChords, markers.add):
+
+```ts
+await ms.markers.turnaround({ id: "m1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.turnaround",
+  "params": {
+    "id": "m1"
+  }
+}
+```
+
+```json
+{
+  "at": 4,
+  "chord": "G7",
+  "marker": {
+    "colour": null,
+    "end": null,
+    "id": "m1",
+    "name": "Chorus",
+    "seconds": 4
+  },
+  "notes": 0
+}
+```
+
+Example, An unknown marker is not found:
+
+```ts
+await ms.markers.turnaround({ id: "m9" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.turnaround",
+  "params": {
+    "id": "m9"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
 ### markers.buildInto
 
 Make the bars before a marker grow louder, so its section arrives on a build. The opposite of a break: the music swells into the section. The notes in the last `bars` bars (1 to 4, default 1) of the first clock before the marker get louder as the marker comes closer, from 55 percent of their velocity at the start of the stretch to 110 percent just before the marker. MIDI clips there are cut at the stretch's edges and a linked piece is unlinked, so the same clip elsewhere stays as it was; clips written as a pattern and audio clips are left alone. One undo step. `notes` is how many notes changed: 0 when no notes play there, and then no undo step is taken. Calling it again deepens the build.

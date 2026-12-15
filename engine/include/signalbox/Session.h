@@ -1109,6 +1109,18 @@ public:
     // stays. Returns how many clips or pieces went, -1 with `error` when the
     // marker is unknown or at the start, 0 when nothing played there.
     int breakBeforeSection(const std::string& markerId, bool wholeBar, int who, std::string& error);
+    // A turnaround before a section: the last bar of the first clock before
+    // the marker gets the dominant seventh of the chord the section starts on
+    // (the chord sounding at the marker, or without chords the tonic of the
+    // key there), so the harmony pulls into the section. Chords inside that
+    // bar are replaced, the section's first chord is written at the marker
+    // when none starts there, and with `fitParts` the pitched parts playing
+    // in the bar are moved onto the new chord (fitPartsToChords). `chord`
+    // gets the chord written. One undo step, "Turnaround". Returns the notes
+    // moved, or -1 with `error` when the marker is unknown or at the start,
+    // the clock has neither chords nor key, or the bar already holds that
+    // dominant in any colour (a seventh chord on the same root).
+    int turnaroundBeforeSection(const std::string& markerId, bool fitParts, ChordPoint& chord, std::string& error);
     // A build into a section: the notes in the `bars` (1..4) bars of the first
     // clock before the marker grow louder, from 55 percent of their velocity at
     // the start to 110 percent just before the marker. MIDI clips there are cut
