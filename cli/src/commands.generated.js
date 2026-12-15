@@ -612,6 +612,31 @@ export const commands = [
   },
   {
     "namespace": "clocks",
+    "verb": "chord-numerals",
+    "method": "clocks.chordNumerals",
+    "summary": "Read a clock's chords as Roman numerals in its key.",
+    "description": "What each chord on the chord lane is in the key at its place: G7 in C major is `V7`, A minor `vi`, Bb `bVII`. Numerals say how a progression works whatever key it is in, which is what an agent needs to compare it with another, continue it or explain it. The numeral counts the steps of the key's own scale when it has seven notes (in A minor, C is `III`) and of the major scale otherwise; small letters mean a minor third; `°` is diminished and `ø` half diminished. `inKey` says whether every tone of the chord is a note of the scale. A chord where the clock has no key has `numeral`, `inKey` and `key` null. `text` is the numerals in order, one space apart. Read-only.",
+    "params": [
+      {
+        "name": "clock",
+        "flag": "clock",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clock's id."
+      }
+    ],
+    "example": {
+      "name": "Four chords in C major",
+      "argv": [
+        "clocks",
+        "chord-numerals",
+        "a"
+      ]
+    }
+  },
+  {
+    "namespace": "clocks",
     "verb": "set-tuning",
     "method": "clocks.setTuning",
     "summary": "Set or clear the tuning of a clock.",

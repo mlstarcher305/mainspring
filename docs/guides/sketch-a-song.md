@@ -108,7 +108,8 @@ node sketch.mjs
   `markers.resizeSection`, `markers.transposeSection`, `markers.moveSection`,
   `markers.duplicateSection`, `markers.insertSection`, `markers.fadeSection`,
   `markers.breakBefore`, `markers.buildInto`.
-- Chord tools: `clocks.keyChords` lists the chords of the key,
+- Chord tools: `clocks.keyChords` lists the chords of the key, `clocks.chordNumerals` reads the chart as
+  Roman numerals,
   `clocks.colourChords`, `clocks.paceChords`, `clocks.repeatChords` and
   `clocks.stepBass` change the chart. Write the parts after the chart is
   settled; clips do not follow later chord changes (use `clips.fitToChords`

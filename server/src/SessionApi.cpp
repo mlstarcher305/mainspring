@@ -696,6 +696,31 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
             chords.push_back({{"step", static_cast<int>(ch.quarter)}, {"root", ch.root}, {"type", ch.type}, {"name", chordName(ch.root, ch.type)}});
         return json{{"clock", c.id}, {"key", {{"root", key.first}, {"scale", key.second}}}, {"chords", chords}};
     });
+    api_.on("clocks.chordNumerals", [this](const json& p, CallContext&) {
+        const ClockInfo c = clock(session_.state(), p["clock"]);
+        auto chords = c.chords;
+        std::sort(chords.begin(), chords.end(), [](const ChordPoint& x, const ChordPoint& y) { return x.quarter < y.quarter; });
+        json list = json::array();
+        std::string text;
+        for (const auto& ch : chords) {
+            const ChordDef* def = findChord(ch.type);
+            if (!def || def->mask == 0) continue;
+            const auto key = c.keyAt(ch.quarter);
+            const ScaleDef* scale = findScale(key.second);
+            json entry = {{"at", ch.quarter}, {"name", chordName(ch.root, ch.type, ch.bass)}, {"numeral", nullptr}, {"inKey", nullptr}, {"key", nullptr}};
+            if (scale) {
+                bool inKey = true;
+                const std::string numeral = chordNumeral(ch, key.first, scale->mask, &inKey);
+                entry["numeral"] = numeral;
+                entry["inKey"] = inKey;
+                entry["key"] = {{"root", key.first}, {"scale", key.second}};
+                if (!text.empty()) text += " ";
+                text += numeral;
+            }
+            list.push_back(std::move(entry));
+        }
+        return json{{"clock", c.id}, {"chords", list}, {"text", text}};
+    });
     api_.on("clocks.progressions", [this](const json& p, CallContext&) {
         const ClockInfo c = clock(session_.state(), p["clock"]);
         const auto key = c.keyAt(p.value("at", 0.0));

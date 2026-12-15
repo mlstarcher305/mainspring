@@ -100,3 +100,25 @@ test('every part follows the chords after they change, in one undo step', () =>
     assert.equal(history.length, before + 1);
     assert.equal(history.at(-1), 'Fit the parts to the chords');
   }));
+
+test('chord numerals say what each chord is in the key at its place', () =>
+  withServer([], async (s) => {
+    // Without a key the chords are listed with no numerals.
+    await ok(s, 'clocks.writeChords', { clock: 'a', text: 'C | G7 | Am | D7' });
+    const bare = await ok(s, 'clocks.chordNumerals', { clock: 'a' });
+    assert.equal(bare.text, '');
+    assert.deepEqual(bare.chords.map((c) => [c.name, c.numeral, c.inKey, c.key]), [
+      ['C', null, null, null], ['G7', null, null, null], ['Am', null, null, null], ['D7', null, null, null]]);
+
+    await ok(s, 'clocks.setKey', { clock: 'a', root: 0, scale: 'major' });
+    const inC = await ok(s, 'clocks.chordNumerals', { clock: 'a' });
+    assert.equal(inC.text, 'I V7 vi II7');
+    assert.deepEqual(inC.chords.map((c) => c.inKey), [true, true, true, false]);
+    assert.deepEqual(inC.chords.map((c) => c.at), [0, 4, 8, 12]);
+    assert.deepEqual(inC.chords[0].key, { root: 0, scale: 'major' });
+
+    // The same chords in A minor read differently.
+    await ok(s, 'clocks.setKey', { clock: 'a', root: 9, scale: 'minor' });
+    assert.equal((await ok(s, 'clocks.chordNumerals', { clock: 'a' })).text, 'III VII7 i IV7');
+    assert.equal((await s.rpc('clocks.chordNumerals', { clock: 'nope' })).error.code, 1001);
+  }));

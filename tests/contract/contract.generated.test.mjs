@@ -134,6 +134,12 @@ describe("clocks.progressions", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clocks.progressions", { notAParam: 1 }, -32602)));
 });
 
+describe("clocks.chordNumerals", () => {
+  test("example: Four chords in C major", () => withServer([{"method":"clocks.setKey","params":{"clock":"a","root":0,"scale":"major"}},{"method":"clocks.writeChords","params":{"clock":"a","text":"C | G7 | Am | Bb"}}], (s) => expectResult(s, "clocks.chordNumerals", {"clock":"a"}, {"chords":[{"at":0,"inKey":true,"key":{"root":0,"scale":"major"},"name":"C","numeral":"I"},{"at":4,"inKey":true,"key":{"root":0,"scale":"major"},"name":"G7","numeral":"V7"},{"at":8,"inKey":true,"key":{"root":0,"scale":"major"},"name":"Am","numeral":"vi"},{"at":12,"inKey":false,"key":{"root":0,"scale":"major"},"name":"A#","numeral":"bVII"}],"clock":"a","text":"I V7 vi bVII"}, ["/text","/chords/1/numeral","/chords/3/inKey"])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clocks.chordNumerals", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clocks.chordNumerals", { notAParam: 1 }, -32602)));
+});
+
 describe("clocks.setTuning", () => {
   test("example: Put clock a in quarter tones around A 440", () => withServer([], (s) => expectResult(s, "clocks.setTuning", {"clock":"a","preset":"24equal","root":69}, {"id":"a","bpm":120,"meter":{"numerator":4,"denominator":4},"link":null,"quarter":0,"bar":1,"beat":1,"tuning":{"id":"24equal","name":"24 equal steps (quarter tones)","root":69,"cents":[50,100,150,200,250,300,350,400,450,500,550,600,650,700,750,800,850,900,950,1000,1050,1100,1150,1200],"a4":440}}, ["/tuning"])));
   test("emits clocks.changed", () => withServer([], (s) => expectEvent(s, "clocks.setTuning", {"clock":"a","preset":"24equal","root":69}, "clocks.changed")));

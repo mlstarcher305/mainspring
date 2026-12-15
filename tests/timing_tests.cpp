@@ -775,3 +775,37 @@ TEST_CASE("chords are made richer or plainer, by the key when there is one") {
     CHECK(free[1].type == "9");
     CHECK(free[2].type == "m9");
 }
+
+TEST_CASE("chord numerals: a chord's place in its key") {
+    using namespace signalbox;
+    const uint16_t major = findScale("major")->mask, minor = findScale("minor")->mask;
+    auto numeral = [&](int root, const char* type, int keyRoot, uint16_t mask) { return chordNumeral(ChordPoint{0.0, root, type, -1}, keyRoot, mask); };
+    CHECK(numeral(0, "maj", 0, major) == "I");
+    CHECK(numeral(7, "7", 0, major) == "V7");
+    CHECK(numeral(9, "min", 0, major) == "vi");
+    CHECK(numeral(2, "m9", 0, major) == "ii9");
+    CHECK(numeral(5, "maj7", 0, major) == "IVmaj7");
+    CHECK(numeral(11, "dim", 0, major) == "vii\xC2\xB0");
+    CHECK(numeral(11, "m7b5", 0, major) == "vii\xC3\xB8" "7");
+    CHECK(numeral(10, "maj", 0, major) == "bVII");
+    CHECK(numeral(6, "dim7", 0, major) == "bv\xC2\xB0" "7");
+    CHECK(numeral(4, "aug", 0, major) == "III+");
+    CHECK(numeral(7, "sus4", 0, major) == "Vsus4");
+    // The key's own steps: in A minor, C is III and E major is V.
+    CHECK(numeral(0, "maj", 9, minor) == "III");
+    CHECK(numeral(9, "m7", 9, minor) == "i7");
+    CHECK(numeral(4, "maj", 9, minor) == "V");
+    CHECK(numeral(10, "maj", 9, minor) == "bII");
+    // Another key root, a scale without seven notes (counted as major), no chord.
+    CHECK(numeral(9, "7", 2, major) == "V7");
+    CHECK(numeral(7, "min", 0, findScale("minorPentatonic") ? findScale("minorPentatonic")->mask : uint16_t{0x4A9}) == "v");
+    CHECK(numeral(0, "none", 0, major).empty());
+    // In the key or not, the bass note of a slash chord included.
+    bool in = false;
+    chordNumeral(ChordPoint{0.0, 7, "7", -1}, 0, major, &in);
+    CHECK(in);
+    chordNumeral(ChordPoint{0.0, 2, "7", -1}, 0, major, &in);  // D7 has an F sharp
+    CHECK(!in);
+    chordNumeral(ChordPoint{0.0, 0, "maj", 10}, 0, major, &in);  // C over B flat
+    CHECK(!in);
+}

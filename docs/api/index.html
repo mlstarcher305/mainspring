@@ -60,6 +60,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clocks.setKey">clocks.setKey</a>
 <a href="#clocks.keyChords">clocks.keyChords</a>
 <a href="#clocks.progressions">clocks.progressions</a>
+<a href="#clocks.chordNumerals">clocks.chordNumerals</a>
 <a href="#clocks.setTuning">clocks.setTuning</a>
 <a href="#clocks.tunings">clocks.tunings</a>
 <a href="#clocks.setKeyChanges">clocks.setKeyChanges</a>
@@ -1462,6 +1463,71 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;clock&quot;: &quot;a&quot;
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="clocks.chordNumerals"><h3>clocks.chordNumerals</h3><p class="sum">Read a clock's chords as Roman numerals in its key.</p>
+<p class="desc">What each chord on the chord lane is in the key at its place: G7 in C major is `V7`, A minor `vi`, Bb `bVII`. Numerals say how a progression works whatever key it is in, which is what an agent needs to compare it with another, continue it or explain it. The numeral counts the steps of the key's own scale when it has seven notes (in A minor, C is `III`) and of the major scale otherwise; small letters mean a minor third; `°` is diminished and `ø` half diminished. `inKey` says whether every tone of the chord is a note of the scale. A chord where the clock has no key has `numeral`, `inKey` and `key` null. `text` is the numerals in order, one space apart. Read-only.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>clock</code> <span class="req">required</span></td><td><code>ClockId</code></td><td>The clock's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ clock: ClockId; chords: Array&lt;{ /** The quarter of the clock the chord starts at. */ at: number; name: string; numeral: string | null; inKey: boolean | null; key: { root: number; scale: string; } | null; }&gt;; text: string; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Four chords in C major <span style="font-weight:400">(after clocks.setKey, clocks.writeChords)</span></div>
+<pre>await ms.clocks.chordNumerals({ clock: &quot;a&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clocks.chordNumerals&quot;,
+  &quot;params&quot;: {
+    &quot;clock&quot;: &quot;a&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;chords&quot;: [
+    {
+      &quot;at&quot;: 0,
+      &quot;inKey&quot;: true,
+      &quot;key&quot;: {
+        &quot;root&quot;: 0,
+        &quot;scale&quot;: &quot;major&quot;
+      },
+      &quot;name&quot;: &quot;C&quot;,
+      &quot;numeral&quot;: &quot;I&quot;
+    },
+    {
+      &quot;at&quot;: 4,
+      &quot;inKey&quot;: true,
+      &quot;key&quot;: {
+        &quot;root&quot;: 0,
+        &quot;scale&quot;: &quot;major&quot;
+      },
+      &quot;name&quot;: &quot;G7&quot;,
+      &quot;numeral&quot;: &quot;V7&quot;
+    },
+    {
+      &quot;at&quot;: 8,
+      &quot;inKey&quot;: true,
+      &quot;key&quot;: {
+        &quot;root&quot;: 0,
+        &quot;scale&quot;: &quot;major&quot;
+      },
+      &quot;name&quot;: &quot;Am&quot;,
+      &quot;numeral&quot;: &quot;vi&quot;
+    },
+    {
+      &quot;at&quot;: 12,
+      &quot;inKey&quot;: false,
+      &quot;key&quot;: {
+        &quot;root&quot;: 0,
+        &quot;scale&quot;: &quot;major&quot;
+      },
+      &quot;name&quot;: &quot;A#&quot;,
+      &quot;numeral&quot;: &quot;bVII&quot;
+    }
+  ],
+  &quot;clock&quot;: &quot;a&quot;,
+  &quot;text&quot;: &quot;I V7 vi bVII&quot;
+}</pre></div></div>
 </section>
 <section class="m" id="clocks.setTuning"><h3>clocks.setTuning</h3><p class="sum">Set or clear the tuning of a clock.</p>
 <p class="desc">A clock's tuning says where each key sounds when it is not the usual twelve equal steps to the octave. Every note the clock's tracks play (from clips, from their MIDI effects and from a keyboard played live) then sounds at the nearest key to its tuned pitch, on a MIDI channel of its own with a pitch bend for the rest, the way notes with expression do (MPE): the built-in synth, MPE instruments and MPE hardware play it as written. Clips and MIDI effects keep working with the notes as written; the tuning is applied last, just before the instrument. Give one of `preset` (an id from clocks.tunings), `cents` (the steps of one period above the root, rising, the last one the period: 1200 for an octave) or `scala` (the text of a Scala .scl file). With none of them the clock goes back to twelve equal steps. `a4` is concert pitch, with or without one of those: what the A above middle C sounds at in Hz (432, say), which moves every key by the same amount; left out, it is 440. A tuning with N steps repeats every N keys, so with 19 equal steps an octave is 19 keys. `keys` is a keyboard map for when the keys should not simply take the notes one after another: one entry for each key of a round starting at the root, each the note of the scale that key plays (0 is the root's own) or -1 for a key that stays silent; a seven-note scale on the white keys is [0, -1, 1, -1, 2, 3, -1, 4, -1, 5, -1, 6]. It is one undo step and is saved with the project.</p>

@@ -498,6 +498,25 @@ public:
     }
     void mouseMagnify(const juce::MouseEvent& e, float scale) override { owner_.zoom(scale, e.position.x); }
 
+    // Over a chord in a key, the tip says what the chord is in that key ("G7 is V7 in C Major").
+    juce::String getTooltip() override {
+        const ClockInfo* clock = findClock(owner_.state_, owner_.referenceClock());
+        const int index = chordAt(static_cast<float>(getMouseXYRelative().x));
+        if (clock && index >= 0 && index < static_cast<int>(clock->chords.size())) {
+            const ChordPoint& c = clock->chords[static_cast<size_t>(index)];
+            const auto key = clock->keyAt(c.quarter);
+            if (const ScaleDef* scale = findScale(key.second)) {
+                bool inKey = true;
+                const std::string numeral = chordNumeral(c, key.first, scale->mask, &inKey);
+                if (!numeral.empty())
+                    return juce::String(chordName(c.root, c.type, c.bass)) + " is " + juce::String::fromUTF8(numeral.c_str()) + " in " +
+                           juce::String(kNoteNames[static_cast<size_t>(key.first)]) + " " + scale->name +
+                           (inKey ? "" : ", with notes from outside the key");
+            }
+        }
+        return juce::SettableTooltipClient::getTooltip();
+    }
+
 private:
     int chordAt(float x) const {
         const ClockInfo* clock = findClock(owner_.state_, owner_.referenceClock());

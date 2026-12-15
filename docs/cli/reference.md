@@ -308,6 +308,22 @@ Example, in A minor:
 signalbox clocks progressions a
 ```
 
+### signalbox clocks chord-numerals
+
+Read a clock's chords as Roman numerals in its key.
+
+```
+signalbox clocks chord-numerals <clock>
+```
+
+- `<clock>` (string): The clock's id.
+
+Example, four chords in C major:
+
+```sh
+signalbox clocks chord-numerals a
+```
+
 ### signalbox clocks set-tuning
 
 Set or clear the tuning of a clock.

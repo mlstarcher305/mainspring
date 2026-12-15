@@ -1248,6 +1248,86 @@ await ms.clocks.progressions({ clock: "a" });
 // error 1004
 ```
 
+### clocks.chordNumerals
+
+Read a clock's chords as Roman numerals in its key. What each chord on the chord lane is in the key at its place: G7 in C major is `V7`, A minor `vi`, Bb `bVII`. Numerals say how a progression works whatever key it is in, which is what an agent needs to compare it with another, continue it or explain it. The numeral counts the steps of the key's own scale when it has seven notes (in A minor, C is `III`) and of the major scale otherwise; small letters mean a minor third; `°` is diminished and `ø` half diminished. `inKey` says whether every tone of the chord is a note of the scale. A chord where the clock has no key has `numeral`, `inKey` and `key` null. `text` is the numerals in order, one space apart. Read-only.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `clock` | `ClockId` | yes | The clock's id. (1 to 64 characters) |
+
+Result: `{ clock: ClockId; chords: Array<{ /** The quarter of the clock the chord starts at. */ at: number; name: string; numeral: string | null; inKey: boolean | null; key: { root: number; scale: string; } | null; }>; text: string; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: not available.
+
+Example, Four chords in C major (after clocks.setKey, clocks.writeChords):
+
+```ts
+await ms.clocks.chordNumerals({ clock: "a" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.chordNumerals",
+  "params": {
+    "clock": "a"
+  }
+}
+```
+
+```json
+{
+  "chords": [
+    {
+      "at": 0,
+      "inKey": true,
+      "key": {
+        "root": 0,
+        "scale": "major"
+      },
+      "name": "C",
+      "numeral": "I"
+    },
+    {
+      "at": 4,
+      "inKey": true,
+      "key": {
+        "root": 0,
+        "scale": "major"
+      },
+      "name": "G7",
+      "numeral": "V7"
+    },
+    {
+      "at": 8,
+      "inKey": true,
+      "key": {
+        "root": 0,
+        "scale": "major"
+      },
+      "name": "Am",
+      "numeral": "vi"
+    },
+    {
+      "at": 12,
+      "inKey": false,
+      "key": {
+        "root": 0,
+        "scale": "major"
+      },
+      "name": "A#",
+      "numeral": "bVII"
+    }
+  ],
+  "clock": "a",
+  "text": "I V7 vi bVII"
+}
+```
+
 ### clocks.setTuning
 
 Set or clear the tuning of a clock. A clock's tuning says where each key sounds when it is not the usual twelve equal steps to the octave. Every note the clock's tracks play (from clips, from their MIDI effects and from a keyboard played live) then sounds at the nearest key to its tuned pitch, on a MIDI channel of its own with a pitch bend for the rest, the way notes with expression do (MPE): the built-in synth, MPE instruments and MPE hardware play it as written. Clips and MIDI effects keep working with the notes as written; the tuning is applied last, just before the instrument. Give one of `preset` (an id from clocks.tunings), `cents` (the steps of one period above the root, rising, the last one the period: 1200 for an octave) or `scala` (the text of a Scala .scl file). With none of them the clock goes back to twelve equal steps. `a4` is concert pitch, with or without one of those: what the A above middle C sounds at in Hz (432, say), which moves every key by the same amount; left out, it is 440. A tuning with N steps repeats every N keys, so with 19 equal steps an octave is 19 keys. `keys` is a keyboard map for when the keys should not simply take the notes one after another: one entry for each key of a round starting at the root, each the note of the scale that key plays (0 is the root's own) or -1 for a key that stays silent; a seven-note scale on the white keys is [0, -1, 1, -1, 2, 3, -1, 4, -1, 5, -1, 6]. It is one undo step and is saved with the project.

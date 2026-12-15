@@ -224,6 +224,25 @@ two are under a quarter apart, or when the chord is already a dominant on that r
 chord list (`chordSwaps` and `leadIntoNext` in `Scales.h`); from the API, write the chords you want with
 `clocks.setChords`.
 
+### What a chord is in the key
+
+Rest the pointer on a chord in the chord lane and its tip says what the chord is in the key there: "G7 is
+V7 in C Major", "Am is vi in C Major", and for a chord that borrows notes, "D7 is II7 in C Major, with
+notes from outside the key". Roman numerals describe how a progression works whatever key it is in: the
+steps count the key's own scale (in A minor, C is III), small letters mean a minor third, `°` is diminished
+and `ø` half diminished, and a root between two steps is written flat (`bVII`).
+
+Scripts and agents read the whole lane that way, which is the short form to compare, continue or explain
+a progression:
+
+```js
+const { text, chords } = await sb.clocks.chordNumerals({ clock: 'A' });
+// text: "I V7 vi II7"; chords: [{at, name, numeral, inKey, key: {root, scale}}]
+```
+
+A chord where the clock has no key has `numeral`, `inKey` and `key` null. The function behind both is
+`chordNumeral` in `engine/include/signalbox/Scales.h`.
+
 ## Chords from a clip
 
 The other way round: play or draw the chords, then right-click the clip and choose **Write its chords to
