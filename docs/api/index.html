@@ -102,6 +102,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#tracks.update">tracks.update</a>
 <a href="#tracks.spreadPans">tracks.spreadPans</a>
 <a href="#tracks.instrumentsByName">tracks.instrumentsByName</a>
+<a href="#tracks.effectsByName">tracks.effectsByName</a>
 <a href="#tracks.roughLevels">tracks.roughLevels</a>
 <a href="#tracks.levelByListening">tracks.levelByListening</a>
 <a href="#tracks.listening">tracks.listening</a>
@@ -4496,6 +4497,30 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
       &quot;path&quot;: &quot;&quot;
     }
   ]
+}</pre></div></div>
+</section>
+<section class="m" id="tracks.effectsByName"><h3>tracks.effectsByName</h3><p class="sum">Give each track without effects a first effect chain that fits its name</p>
+<p class="desc">Looks at the name of every track that holds MIDI and has no effect after its instrument yet, and loads one of the rack presets that come with Signalbox (`racks.presets`) into the slot after the instrument: a track named Drums, Kit or Beat gets Glue (a compressor and an EQ), Lead, Melody, Solo, Vocal, Flute, Sax, Bells or Kalimba gets Space (an echo into a reverb), Pad, Strings, Choir, Organ, Keys or Synth gets Wide beside dry (a chorused copy with its own reverb beside the sound), and Electric guitar or Lead guitar gets Crunch. Bass, piano and plain guitar tracks, and tracks whose name says nothing, stay dry. Whole words count, in any case. Each chain arrives with its macros, so one or two knobs (its macros, in `racks.get`) take it further or pull it back. A track that already has an effect is left alone. One undo step (&quot;Effects by name&quot;), none when nothing changes; `slot.changed` follows for each track that got a chain. The presets are built from Faust effects: a build without Faust picks nothing. Useful after `tracks.instrumentsByName`, when a sketch has its sounds and is still dry.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>tracks</code></td><td><code>TrackId[]</code></td><td>The tracks to look at. Default: every track. <span style="color:var(--muted)">(each 1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ /** The tracks that got a chain. */ tracks: { id: TrackId; /** The rack preset's name, as `racks.presets` lists it. */ preset: string; /** The slot the rack went into. */ slot: number; }[]; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A track whose name says nothing stays dry <span style="font-weight:400">(after tracks.update)</span></div>
+<pre>await ms.tracks.effectsByName({ tracks: [&quot;drums&quot;] });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;tracks.effectsByName&quot;,
+  &quot;params&quot;: {
+    &quot;tracks&quot;: [
+      &quot;drums&quot;
+    ]
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;tracks&quot;: []
 }</pre></div></div>
 </section>
 <section class="m" id="tracks.roughLevels"><h3>tracks.roughLevels</h3><p class="sum">Set a first balance of the tracks by what each part is.</p>

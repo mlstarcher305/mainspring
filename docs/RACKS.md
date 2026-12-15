@@ -118,7 +118,7 @@ like any other device's, as `param:SLOT:ID`:
 
 `racks.get`, `racks.set`, `racks.group` and `racks.presets` (see [api](api/)). `racks.presets {type?}` lists
 the racks that come with Signalbox, each with a `description` of its macros and the whole `rack`: make a
-rack with `slots.set` and send that `rack` to `racks.set` to load one. A rack is a
+rack with `slots.set` and send that `rack` to `racks.set` to load one. `tracks.effectsByName` loads them on dry tracks by the tracks' names (see [context menus](CONTEXT-MENUS.md)). A rack is a
 slot of kind `rack` whose `code` holds the rack's JSON; `slots.set` with
 kind `rack`, name `audio` or `instrument` and no code loads an empty one.
 `racks.set` takes the whole rack back: devices whose id and source stay the

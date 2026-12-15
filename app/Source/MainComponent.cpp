@@ -1701,6 +1701,19 @@ void MainComponent::instrumentsByName() {
     }
 }
 
+void MainComponent::effectsByName() {
+    if (!api_) return;
+    try {
+        api::CallContext ctx;
+        const api::json done = api_->api().call("tracks.effectsByName", api::json::object(), ctx);
+        juce::StringArray said;
+        for (const auto& t : done["tracks"]) said.add(juce::String(t.value("preset", std::string())));
+        log(said.isEmpty() ? juce::String("No dry track's name asks for an effect chain") : "Effects by name: " + said.joinIntoString(", "));
+    } catch (const std::exception& e) {
+        log("Effects: " + juce::String(e.what()));
+    }
+}
+
 void MainComponent::songFromChart(const juce::String& chart) {
     if (!api_) return;
     try {

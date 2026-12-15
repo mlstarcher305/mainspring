@@ -2288,6 +2288,32 @@ export const commands = [
   },
   {
     "namespace": "tracks",
+    "verb": "effects-by-name",
+    "method": "tracks.effectsByName",
+    "summary": "Give each track without effects a first effect chain that fits its name",
+    "description": "Looks at the name of every track that holds MIDI and has no effect after its instrument yet, and loads one of the rack presets that come with Signalbox (`racks.presets`) into the slot after the instrument: a track named Drums, Kit or Beat gets Glue (a compressor and an EQ), Lead, Melody, Solo, Vocal, Flute, Sax, Bells or Kalimba gets Space (an echo into a reverb), Pad, Strings, Choir, Organ, Keys or Synth gets Wide beside dry (a chorused copy with its own reverb beside the sound), and Electric guitar or Lead guitar gets Crunch. Bass, piano and plain guitar tracks, and tracks whose name says nothing, stay dry. Whole words count, in any case. Each chain arrives with its macros, so one or two knobs (its macros, in `racks.get`) take it further or pull it back. A track that already has an effect is left alone. One undo step (\"Effects by name\"), none when nothing changes; `slot.changed` follows for each track that got a chain. The presets are built from Faust effects: a build without Faust picks nothing. Useful after `tracks.instrumentsByName`, when a sketch has its sounds and is still dry.",
+    "params": [
+      {
+        "name": "tracks",
+        "flag": "tracks",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "The tracks to look at. Default: every track."
+      }
+    ],
+    "example": {
+      "name": "A track whose name says nothing stays dry",
+      "argv": [
+        "tracks",
+        "effects-by-name",
+        "--tracks",
+        "[\"drums\"]"
+      ]
+    }
+  },
+  {
+    "namespace": "tracks",
     "verb": "rough-levels",
     "method": "tracks.roughLevels",
     "summary": "Set a first balance of the tracks by what each part is.",

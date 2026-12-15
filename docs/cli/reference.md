@@ -1041,6 +1041,22 @@ Example, a track named Drums gets the Drum Machine:
 signalbox tracks instruments-by-name --tracks '["t3"]'
 ```
 
+### signalbox tracks effects-by-name
+
+Give each track without effects a first effect chain that fits its name
+
+```
+signalbox tracks effects-by-name [--tracks <json>]
+```
+
+- `--tracks` (json): The tracks to look at. Default: every track.
+
+Example, a track whose name says nothing stays dry:
+
+```sh
+signalbox tracks effects-by-name --tracks '["drums"]'
+```
+
 ### signalbox tracks rough-levels
 
 Set a first balance of the tracks by what each part is.

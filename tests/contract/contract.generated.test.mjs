@@ -452,6 +452,11 @@ describe("tracks.instrumentsByName", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "tracks.instrumentsByName", { notAParam: 1 }, -32602)));
 });
 
+describe("tracks.effectsByName", () => {
+  test("example: A track whose name says nothing stays dry", () => withServer([{"method":"tracks.update","params":{"track":"drums","name":"Sketch"}}], (s) => expectResult(s, "tracks.effectsByName", {"tracks":["drums"]}, {"tracks":[]}, ["/tracks"])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "tracks.effectsByName", { notAParam: 1 }, -32602)));
+});
+
 describe("tracks.roughLevels", () => {
   test("example: The keys step back behind the drums", () => withServer([{"method":"tracks.add","params":{"kind":"trigger","name":"Kit","clock":"a"}},{"method":"clips.addMidi","params":{"track":"t3","start":0,"length":4}},{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4,"notes":[{"start":0,"length":1,"pitch":72,"velocity":0.8}]}}], (s) => expectResult(s, "tracks.roughLevels", {}, {"tracks":[{"gain":0.5,"id":"bells","role":"support"}]}, ["/tracks"])));
   test("emits track.changed", () => withServer([{"method":"tracks.add","params":{"kind":"trigger","name":"Kit","clock":"a"}},{"method":"clips.addMidi","params":{"track":"t3","start":0,"length":4}},{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4,"notes":[{"start":0,"length":1,"pitch":72,"velocity":0.8}]}}], (s) => expectEvent(s, "tracks.roughLevels", {}, "track.changed")));

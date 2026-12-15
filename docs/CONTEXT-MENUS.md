@@ -121,6 +121,25 @@ const { tracks } = await sb.tracks.instrumentsByName({});
 also changes tracks whose instrument is not the default one. It needs the `slots` permission and sends
 `slot.changed` for each. It goes well before `project.fromChart` on tracks just added and named.
 
+## Effects by the tracks' names
+
+The item under it, **Choose effects by the tracks' names**, does the same for a first effect chain. Each
+track that has no effect yet gets one of the [rack presets](RACKS.md) that come with Signalbox, in the slot
+after its instrument: a track named Drums, Kit or Beat gets Glue (a compressor and an EQ); Lead, Melody,
+Solo, Vocal, Flute, Sax, Bells or Kalimba gets Space (an echo into a reverb); Pad, Strings, Choir, Organ,
+Keys or Synth gets Wide beside dry; Electric guitar or Lead guitar gets Crunch. Bass, piano and plain
+guitar stay dry, and so does a track whose name says nothing or that already has an effect. Each chain
+comes with its macro knobs on the device card, so it is quick to turn up, turn down or bypass. It is one
+undo step.
+
+```js
+const { tracks } = await sb.tracks.effectsByName({});
+// [{ id: 't1', preset: 'Glue', slot: 1 }, { id: 't5', preset: 'Space', slot: 1 }]
+```
+
+`tracks.effectsByName {tracks?}` needs the `slots` permission, and `slot.changed` follows for each track.
+The presets are built from Faust effects, so a Signalbox built without Faust picks nothing.
+
 ## Two tracks trade parts
 
 Right-click a track's header and choose **Trade parts with**, then another track: every clip of the one

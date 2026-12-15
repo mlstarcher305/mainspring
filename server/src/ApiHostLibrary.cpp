@@ -719,6 +719,69 @@ void ApiHost::bindLibrary() {
         }
         return json{{"tracks", out}};
     });
+    // The same for a first effect chain: one of the bundled rack presets by the track's name.
+    api_->on("tracks.effectsByName", [this](const json& p, CallContext&) {
+        const SessionState state = session_.state();
+        std::vector<std::string> only;
+        if (p.contains("tracks"))
+            for (const auto& id : p["tracks"]) {
+                const std::string want = id.get<std::string>();
+                if (std::none_of(state.tracks.begin(), state.tracks.end(), [&](const TrackInfo& t) { return t.id == want; }))
+                    throw ApiError(errc::NotFound, "No track " + want);
+                only.push_back(want);
+            }
+        // A word of the name and the preset for it. Bass, piano and plain guitar are left dry.
+        static const std::vector<std::pair<std::string, std::string>> kWords = {
+            {"drums", "Glue"}, {"drum", "Glue"}, {"kit", "Glue"}, {"beat", "Glue"}, {"beats", "Glue"}, {"percussion", "Glue"},
+            {"electric guitar", "Crunch"}, {"lead guitar", "Crunch"}, {"rhythm guitar", "Crunch"},
+            {"lead", "Space"}, {"melody", "Space"}, {"solo", "Space"}, {"vocal", "Space"}, {"vocals", "Space"}, {"vox", "Space"},
+            {"voice", "Space"}, {"flute", "Space"}, {"sax", "Space"}, {"trumpet", "Space"}, {"bells", "Space"}, {"kalimba", "Space"},
+            {"pad", "Wide beside dry"}, {"strings", "Wide beside dry"}, {"choir", "Wide beside dry"}, {"organ", "Wide beside dry"},
+            {"keys", "Wide beside dry"}, {"rhodes", "Wide beside dry"}, {"synth", "Wide beside dry"},
+        };
+        // The presets are made of Faust effects: a build without Faust has nothing to load.
+        const bool can = std::find(options_.capabilities.begin(), options_.capabilities.end(), "faust") != options_.capabilities.end();
+        const auto presets = session_.rackPresets();
+        struct Pick {
+            std::string track, preset;
+            SlotSpec spec;
+        };
+        std::vector<Pick> picks;
+        for (const auto& t : state.tracks) {
+            if (!can) break;
+            if (!only.empty() && std::find(only.begin(), only.end(), t.id) == only.end()) continue;
+            if (!t.holdsType("midi") || t.holdsSignal) continue;
+            // Only a track nobody has given an effect yet.
+            bool dry = true;
+            for (size_t i = 1; i < t.slots.size(); ++i) dry = dry && t.slots[i].spec.empty();
+            if (!dry) continue;
+            std::string name = " ";
+            for (unsigned char c : t.name) name += std::isalnum(c) ? static_cast<char>(std::tolower(c)) : ' ';
+            name += ' ';
+            for (const auto& [word, preset] : kWords) {
+                if (name.find(" " + word + " ") == std::string::npos) continue;
+                for (const auto& r : presets)
+                    if (r.type == "audio" && r.name == preset) {
+                        Pick pick;
+                        pick.track = t.id;
+                        pick.preset = preset;
+                        pick.spec.kind = "rack";
+                        pick.spec.name = "audio";
+                        pick.spec.code = r.rack;
+                        picks.push_back(std::move(pick));
+                    }
+                break;
+            }
+        }
+        json out = json::array();
+        if (!picks.empty()) {
+            session_.beginEdit("Effects by name");
+            for (const auto& pick : picks) session_.setSlot(pick.track, 1, pick.spec);
+            session_.endEdit();
+            for (const auto& pick : picks) out.push_back({{"id", pick.track}, {"preset", pick.preset}, {"slot", 1}});
+        }
+        return json{{"tracks", out}};
+    });
     api_->on("library.list", [this](const json& p, CallContext&) {
         json out = library();
         if (p.contains("type")) {

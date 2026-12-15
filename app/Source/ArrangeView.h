@@ -42,6 +42,8 @@ public:
     virtual void finishSong() {}
     // An instrument for every track that still plays the default one, by the track's name.
     virtual void instrumentsByName() {}
+    // A first effect chain for every track without one, by the track's name.
+    virtual void effectsByName() {}
     // A whole song from a chord chart on the empty tracks, in one undo step (the API's project.fromChart); logs what was made.
     virtual void songFromChart(const juce::String& chart) { (void)chart; }
     // Brings files (audio, Faust) into the project: onto `trackId` at
