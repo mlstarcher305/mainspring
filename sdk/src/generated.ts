@@ -4761,6 +4761,8 @@ export type MarkersOutlineResult = {
     chords: string;
     /** The tracks that sound in it. */
     tracks: TrackId[];
+    /** How hard it is played: the mean velocity of the notes that start in it, to three places. Left out when no note does. Compare the sections to see whether the verses sit under the choruses (`markers.dynamicsByName`). */
+    level?: number;
   }>;
   /** The outline as text, one line a section. */
   text: string;

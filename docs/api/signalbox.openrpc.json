@@ -28107,6 +28107,12 @@
                       "$ref": "#/components/schemas/TrackId"
                     },
                     "description": "The tracks that sound in it."
+                  },
+                  "level": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "How hard it is played: the mean velocity of the notes that start in it, to three places. Left out when no note does. Compare the sections to see whether the verses sit under the choruses (`markers.dynamicsByName`)."
                   }
                 }
               }

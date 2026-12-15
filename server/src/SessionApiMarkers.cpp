@@ -111,6 +111,7 @@ void SessionApi::bindMarkers() {
                                 {"bars", section.bars},
                                 {"chords", section.chords},
                                 {"tracks", tracks}});
+            if (section.level >= 0.0) sections.back()["level"] = std::round(section.level * 1000.0) / 1000.0;
             // One line a section: "Verse: bars 5 to 12. Am F | C G. Drums, Bass, Keys."
             text += (text.empty() ? "" : "\n") + (section.name.empty() ? std::string("(no name)") : section.name) + ": " +
                     (section.bars == 1 ? "bar " + std::to_string(section.bar)

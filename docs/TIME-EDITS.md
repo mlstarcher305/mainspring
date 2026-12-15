@@ -262,7 +262,8 @@ hand back to `markers.writeForm` with `replace: true`, which also clears the mar
 
 `markers.outline {clock?}` returns the arrangement in one read: every section with its marker and name, where
 it is in seconds, its first bar and length in bars, the chords sounding in it bar by bar, and the ids of the
-tracks that sound in it (a clip there that is not muted). What lies before the first marker is a section
+tracks that sound in it (a clip there that is not muted). A section with notes also has a `level`, the
+mean velocity of the notes that start in it from 0 to 1, so the dynamics can be read across the song. What lies before the first marker is a section
 without a marker, and a song with no markers is one section. `text` says the same in a line a section:
 
 ```

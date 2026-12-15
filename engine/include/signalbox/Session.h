@@ -1489,6 +1489,7 @@ public:
         int bar = 1, bars = 0;
         std::string chords;
         std::vector<std::string> tracks;
+        double level = -1.0;  // mean velocity (0..1) of the notes that start in it; -1 without notes
     };
     std::vector<SectionOutline> songOutline(const std::string& clock) const;
     // The song's chords as a chart to read from, play from or paste into a

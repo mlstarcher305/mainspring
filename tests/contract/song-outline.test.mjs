@@ -56,6 +56,15 @@ test('the outline lists each section with its bars, chords and sounding tracks, 
     await ok(s, 'clips.setMuted', { track: bass, clip: low.id, muted: true });
     const muted = (await ok(s, 'markers.outline', { clock: clock.id })).sections;
     assert.deepEqual(muted[2].tracks, [keys]);
+
+    // How hard each section is played: the mean velocity of the notes that start in it, left out without notes.
+    assert.ok(muted.every((x) => !('level' in x)), 'the clips are empty so far');
+    await ok(s, 'clips.addMidi', { track: keys, start: 32, length: 8, notes: [
+      { start: 0, length: 1, pitch: 60, velocity: 0.5 }, { start: 4, length: 1, pitch: 64, velocity: 0.7 }] });
+    await ok(s, 'markers.add', { seconds: 16, name: 'Outro' });
+    const levels = (await ok(s, 'markers.outline', { clock: clock.id })).sections;
+    assert.equal(levels[3].level, 0.6);
+    assert.ok(!('level' in levels[2]));
     assert.equal((await s.rpc('markers.outline', { clock: 'nothing' })).error?.code, 1001);
   }));
 
