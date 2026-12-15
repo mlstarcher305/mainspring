@@ -1108,6 +1108,18 @@ public:
     // repeat's marker in `marker`; -1 with `error` when no section is named
     // for a chorus, the marker starts no section, or it holds no clips.
     int repeatSectionLifted(const std::string& markerId, int semitones, std::string& marker, std::string& error);
+    // A bridge before a chorus: an empty section of `bars` bars (4, 8 or 16)
+    // named Bridge opens before the marker (`beforeMarkerId`; empty: the last
+    // marker named Chorus, Refrain or Hook), gets four chords of the key that
+    // go somewhere else and end on the dominant ("vi | IV | ii | V" in a
+    // major key, "VI | VII | iv | V" in a minor one, each for a quarter of
+    // the bridge), and every track gets a part from them (partsFromChords).
+    // One undo step, "Add a bridge". Returns the bridge's marker, with the
+    // chords as written in `chords` and the clips in `parts`; empty with
+    // `error` when no section is named for a chorus, the first clock has no
+    // key at the marker, or its scale has no such chords.
+    std::string addBridge(const std::string& beforeMarkerId, int bars, std::vector<ChordPartClip>& parts, std::string& chords,
+                          std::string& error);
     int muteSectionTrack(const std::string& markerId, const std::string& trackId, bool muted, std::string& error);
     // A section thinned to some of its parts in one step, each of the others
     // muted there as muteSectionTrack does and the kept ones brought back:

@@ -5207,6 +5207,17 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
             });
         m.addSubMenu("Start the song with a count-in", count, open);
     }
+    // Somewhere else before the last chorus: eight new bars with chords of the key and a part on every track.
+    if (!host_.session().markers().empty())
+        m.addItem("Add a bridge before the last chorus", open, false, [safe] {
+            if (!safe) return;
+            std::vector<signalbox::Session::ChordPartClip> written;
+            std::string chords, error;
+            if (safe->host_.session().addBridge({}, 8, written, chords, error).empty()) safe->host_.log("Bridge: " + juce::String(error));
+            else safe->host_.log("Bridge: " + juce::String(chords));
+            safe->markerLane_->repaint();
+            safe->repaint();
+        });
     // The last chorus once more, a step higher, and the song stays up there.
     if (!host_.session().markers().empty()) {
         juce::PopupMenu lift;

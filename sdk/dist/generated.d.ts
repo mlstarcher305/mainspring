@@ -4342,6 +4342,26 @@ export type MarkersRepeatLiftedResult = {
     /** The repeat's marker. */
     marker: Marker;
 };
+/** Parameters of markers.addBridge. */
+export interface MarkersAddBridgeParams {
+    /** The marker the bridge leads into. Left out: the last marker named Chorus, Refrain or Hook. */
+    before?: MarkerId;
+    /** How long the bridge is. Default 8. */
+    bars?: 4 | 8 | 16;
+}
+/** Result of markers.addBridge. */
+export type MarkersAddBridgeResult = {
+    /** The bridge's marker. */
+    marker: Marker;
+    /** The chords written, bar by bar, by their places in the key. */
+    chords: string;
+    /** What was written, one entry per track. */
+    clips: Array<{
+        track: TrackId;
+        part: "chords" | "arpeggio" | "melody" | "strum" | "line" | "bassFifths" | "beat";
+        clip: Clip;
+    }>;
+};
 /** Parameters of markers.muteTrack. */
 export interface MarkersMuteTrackParams {
     /** The marker the section starts at. */
@@ -6582,6 +6602,10 @@ export interface Methods {
         params: MarkersRepeatLiftedParams;
         result: MarkersRepeatLiftedResult;
     };
+    "markers.addBridge": {
+        params: MarkersAddBridgeParams;
+        result: MarkersAddBridgeResult;
+    };
     "markers.muteTrack": {
         params: MarkersMuteTrackParams;
         result: MarkersMuteTrackResult;
@@ -8649,6 +8673,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         repeatLifted: (params?: MarkersRepeatLiftedParams) => Promise<MarkersRepeatLiftedResult>;
+        /**
+         * Add a bridge before the last chorus: new bars, chords of the key and a part on every track.
+         * A song of verses and choruses wants to go somewhere else once before the end. This opens an empty section of `bars` bars named Bridge before the marker `before` (left out: the last marker whose name starts with Chorus, Refrain or Hook), as `markers.insertSection` does, so everything from there on moves later. It then writes four chords of the key over it on the first clock, each for a quarter of the bridge, that leave home and end on the chord that leads back: `vi | IV | ii | V` in a major key, `VI | VII | iv | V` in a minor one (`chords` returns them as written, to read or to change with `clocks.writeChords`). Last, every track gets a part from those chords, as `clips.partsFromChords` does; `clips` lists them and is empty when no track could take one. One undo step. `markers.arrangeByName` afterwards lets the drums and the lead sit out of it, and `markers.dynamicsByName` brings it down. The app has this on the timeline's menu as Add a bridge before the last chorus. Refused when no section is named for a chorus and no `before` is given, when the first clock has no key at the marker, or when the key's scale has no such chords.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        addBridge: (params?: MarkersAddBridgeParams) => Promise<MarkersAddBridgeResult>;
         /**
          * Silence one track over a section, or bring it back: drop the drums in the intro.
          * A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The track's clips that cross the section's edges are cut there, and its clips inside the section are muted (or, with `muted: false`, unmuted). The rest of the track plays as before, and nothing is removed, so the part can come back. One undo step; none when the clips were already so. Refused when the marker starts no section.

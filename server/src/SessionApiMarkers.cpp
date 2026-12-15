@@ -512,6 +512,17 @@ void SessionApi::bindMarkers() {
         if (clips < 0) throw ApiError(errc::InvalidValue, error);
         return json{{"clips", clips}, {"marker", markerJson(find(made))}};
     });
+    api_.on("markers.addBridge", [this, find](const json& p, CallContext&) {
+        const std::string before = p.value("before", std::string());
+        if (!before.empty()) find(before);
+        std::vector<Session::ChordPartClip> written;
+        std::string chords, error;
+        const std::string made = session_.addBridge(before, p.value("bars", 8), written, chords, error);
+        if (made.empty()) throw ApiError(errc::InvalidValue, error);
+        json clips = json::array();
+        for (const auto& w : written) clips.push_back({{"track", w.track}, {"part", w.part}, {"clip", clipById(w.track, w.clip)}});
+        return json{{"marker", markerJson(find(made))}, {"chords", chords}, {"clips", clips}};
+    });
     api_.on("markers.muteTrack", [this, find](const json& p, CallContext&) {
         const std::string id = p["id"].get<std::string>();
         find(id);

@@ -229,6 +229,14 @@ Right-click a marker:
   right after itself, and the repeat and everything after it go up **A semitone higher** or **A whole tone
   higher**, chords and key included. An outro after the chorus moves later and stays in the new key. Over
   the API: `markers.repeatLifted {id?, semitones?}`, where `id` picks another section to repeat.
+- **Add a bridge before the last chorus**, on the same menu, gives a verse and chorus song the one place it
+  goes somewhere else. Eight empty bars named Bridge open before the last section called Chorus (the rest
+  of the song moves later), four chords of the key are written over them that leave home and end on the
+  chord that leads back (vi, IV, ii and V in a major key; VI, VII, iv and V in a minor one), and every track
+  gets a part from those chords, as **Write a part on every empty track** would. It needs a key (the key
+  button) and is one undo step. Afterwards **Let parts sit out by section name** takes the drums and the
+  lead out of it. Over the API: `markers.addBridge {before?, bars?}` with 4, 8 or 16 bars, which returns the
+  bridge's marker, the chords as written and the clips.
 
 The last marker's section ends where the last clip ends. Each is one step to undo, and they move exactly
 what the time edits above move.

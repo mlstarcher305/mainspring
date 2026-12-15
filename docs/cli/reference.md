@@ -3865,6 +3865,23 @@ Example, the chorus once more, a tone up:
 signalbox markers repeat-lifted
 ```
 
+### signalbox markers add-bridge
+
+Add a bridge before the last chorus: new bars, chords of the key and a part on every track.
+
+```
+signalbox markers add-bridge [--before <string>] [--bars <integer>]
+```
+
+- `--before` (string): The marker the bridge leads into. Left out: the last marker named Chorus, Refrain or Hook.
+- `--bars` (4 | 8 | 16): How long the bridge is. Default 8.
+
+Example, four bars before the chorus:
+
+```sh
+signalbox markers add-bridge --bars 4
+```
+
 ### signalbox markers mute-track
 
 Silence one track over a section, or bring it back: drop the drums in the intro.

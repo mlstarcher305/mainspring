@@ -511,3 +511,42 @@ test('the last chorus is played once more a tone up, and what follows stays up',
     assert.equal((await s.rpc('markers.repeatLifted', { id: 'm99' })).error?.code, 1001);
     assert.equal((await s.rpc('markers.repeatLifted', { semitones: 7 })).error?.code, -32602);
   }));
+
+test('a bridge opens before the last chorus with chords of the key and a part on every track', () =>
+  withServer([], async (s) => {
+    await ok(s, 'project.new', { template: 'band' });
+    const clock = 'A';
+    await ok(s, 'clocks.writeChart', { clock, text: 'Verse:\nC | Am | F | G\nChorus:\nF | G | C | C\nChorus:\nF | G | C | G' });
+    await ok(s, 'clips.partsFromChords', { clock });
+    assert.equal((await s.rpc('markers.addBridge', {})).error?.code, 1004);  // no key to write chords in
+    await ok(s, 'clocks.setKey', { clock, root: 0, scale: 'major' });
+    const before = (await ok(s, 'project.history', {})).undo.length;
+
+    const done = await ok(s, 'markers.addBridge', {});
+    assert.equal(done.marker.name, 'Bridge');
+    assert.equal(done.chords, 'vi | vi | IV | IV | ii | ii | V | V');
+    assert.equal(done.clips.length, 5, 'drums, bass and three pitched parts');
+    assert.ok(done.clips.every((c) => c.clip.start === 32 && c.clip.length === 32));
+    // Verse, Chorus, Bridge, Chorus: the last chorus moved eight bars later.
+    const outline = (await ok(s, 'markers.outline', { clock })).sections;
+    assert.deepEqual(outline.map((x) => [x.name, x.bar, x.bars]), [['Verse', 1, 4], ['Chorus', 5, 4], ['Bridge', 9, 8], ['Chorus', 17, 4]]);
+    assert.equal(outline[2].chords, 'Am | Am | F | F | Dm | Dm | G | G');
+    assert.equal(outline[3].chords, 'F | G | C | G');
+    assert.equal(outline[2].tracks.length, 5);
+    const history = (await ok(s, 'project.history', {})).undo;
+    assert.equal(history.length, before + 1);
+    assert.equal(history.at(-1), 'Add a bridge');
+
+    await ok(s, 'project.undo', {});
+    assert.deepEqual((await ok(s, 'markers.outline', { clock })).sections.map((x) => x.name), ['Verse', 'Chorus', 'Chorus']);
+
+    // Before a marker of one's own choosing, four bars, in a minor key.
+    await ok(s, 'clocks.setKey', { clock, root: 9, scale: 'minor' });
+    const first = (await ok(s, 'markers.list', {})).markers.find((m) => m.name === 'Chorus');
+    const short = await ok(s, 'markers.addBridge', { before: first.id, bars: 4 });
+    assert.equal(short.chords, 'VI | VII | iv | V');
+    assert.equal(short.marker.seconds, first.seconds);
+    assert.equal((await ok(s, 'markers.outline', { clock })).sections[1].chords, 'F | G | Dm | E');
+    assert.equal((await s.rpc('markers.addBridge', { before: 'm99' })).error?.code, 1001);
+    assert.equal((await s.rpc('markers.addBridge', { bars: 5 })).error?.code, -32602);
+  }));

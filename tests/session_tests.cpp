@@ -6684,3 +6684,45 @@ TEST_CASE("the last chorus repeats a tone up in one undo step") {
     s.undo();
     CHECK(s.markers().size() == 2);
 }
+
+TEST_CASE("a bridge opens before the last chorus with chords of the key and a part on each track") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string clock = s.state().tracks.front().clock;
+    std::string error, chords;
+    std::vector<Session::ChordPartClip> parts;
+    s.addMidiClip(keys, 0.0, 32.0, {ClipNote{0.0, 1.0, 60, 0.8f}, ClipNote{16.0, 1.0, 64, 0.8f}});
+    s.addMarker(0.0, "Verse");
+    CHECK(s.addBridge({}, 8, parts, chords, error).empty());  // no chorus by name
+    const std::string chorus = s.addMarker(s.secondsAt(clock, 16.0), "Chorus");
+    CHECK(s.addBridge({}, 8, parts, chords, error).empty());  // no key
+    REQUIRE(s.setClockKey(clock, 0, "major", error));
+    CHECK(s.addBridge({}, 5, parts, chords, error).empty());  // 4, 8 or 16 bars
+    const size_t steps = s.history().undo.size();
+
+    const std::string bridge = s.addBridge({}, 8, parts, chords, error);
+    REQUIRE(!bridge.empty());
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(s.history().undo.back() == "Add a bridge");
+    CHECK(chords == "vi | vi | IV | IV | ii | ii | V | V");
+    REQUIRE(parts.size() == 1);
+    CHECK(parts[0].track == keys);
+    REQUIRE(s.markers().size() == 3);
+    for (const auto& m : s.markers()) {
+        if (m.id == bridge) CHECK(m.seconds == doctest::Approx(s.secondsAt(clock, 16.0)));
+        if (m.id == chorus) CHECK(m.seconds == doctest::Approx(s.secondsAt(clock, 48.0)));
+    }
+    bool found = false;
+    for (const auto& c : s.state().tracks.front().clips)
+        if (c.id == parts[0].clip) {
+            found = true;
+            CHECK(c.start == doctest::Approx(16.0));
+            CHECK(c.length == doctest::Approx(32.0));
+        }
+    CHECK(found);
+    s.undo();
+    CHECK(s.markers().size() == 2);
+}
