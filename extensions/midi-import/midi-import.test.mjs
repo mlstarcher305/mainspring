@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { withExtension, waitFor, trackNamed } from '../../tests/harness/extension.mjs';
-import { parseMidi, writeMidi } from './smf.js';
+import { parseMidi, writeMidi, heardNotes } from './smf.js';
 
 test('reads back what it writes', () => {
   const notes = [
@@ -47,3 +48,63 @@ test('example.mid imports into two tracks', () =>
     assert.equal(chords.clips[0].notes.length, 12);
     assert.equal(chords.clips[0].length, 16);
   }));
+
+test('a tempo track carries the tempo and meter and is not a part', () => {
+  const notes = [{ start: 0, length: 1, pitch: 60, velocity: 1 }];
+  const song = parseMidi(writeMidi([{ name: 'Lead', channel: 0, notes }], 480, { name: 'Song', tempos: [{ at: 0, bpm: 96 }, { at: 8, bpm: 132.5 }], numerator: 6, denominator: 8 }));
+  assert.deepEqual(song.tracks.map((t) => t.name), ['Lead']);
+  assert.deepEqual(song.tempos, [{ at: 0, bpm: 96 }, { at: 8, bpm: 132.5 }]);
+  assert.deepEqual([song.numerator, song.denominator], [6, 8]);
+});
+
+test('a clip gives the notes that are heard: looped, offset and cut at its end', () => {
+  const notes = [
+    { start: 0, length: 0.5, pitch: 36, velocity: 1 },
+    { start: 1.5, length: 1, pitch: 38, velocity: 0.5 },
+    { start: 2, length: 1, pitch: 99, velocity: 1 }, // past the loop: never heard
+  ];
+  assert.deepEqual(
+    heardNotes({ start: 8, length: 5, loop: 2, notes }).map((n) => [n.start, n.length, n.pitch]),
+    [[8, 0.5, 36], [10, 0.5, 36], [12, 0.5, 36], [9.5, 1, 38], [11.5, 1, 38]],
+  );
+  // An offset of 1 starts the clip a quarter into its content; the last note is cut at the clip's end.
+  assert.deepEqual(
+    heardNotes({ start: 4, length: 1, offset: 1, notes }).map((n) => [n.start, n.length, n.pitch]),
+    [[4.5, 0.5, 38]],
+  );
+});
+
+test('export writes the song as it plays, with drums on channel 10', () =>
+  withExtension(
+    'midi-import',
+    {
+      config: { export: 'out.mid' },
+      before: async (ms) => {
+        const { clocks } = await ms.clocks.list();
+        await ms.clocks.setTempo({ clock: clocks[0].id, bpm: 132 });
+        await ms.clocks.setMeter({ clock: clocks[0].id, numerator: 3, denominator: 4 });
+        const lead = await ms.tracks.add({ kind: 'midi', name: 'Lead' });
+        await ms.clips.addMidi({ track: lead.id, start: 6, length: 3, notes: [{ start: 0, length: 1, pitch: 60, velocity: 0.7 }, { start: 2, length: 0.5, pitch: 67, velocity: 0.4 }] });
+        const unused = await ms.clips.addMidi({ track: lead.id, start: 12, length: 3, notes: [{ start: 0, length: 1, pitch: 72, velocity: 0.7 }] });
+        await ms.clips.setMuted({ track: lead.id, clip: unused.id, muted: true });
+        const kit = await ms.tracks.add({ kind: 'trigger', name: 'Kit' });
+        const beat = await ms.clips.addMidi({ track: kit.id, start: 0, length: 6, notes: [] });
+        await ms.clips.setPattern({ track: kit.id, clip: beat.id, pattern: 'bd sd', cycle: 3 });
+        await ms.tracks.add({ kind: 'midi', name: 'Empty' });
+      },
+    },
+    async ({ dir, logs }) => {
+      const path = join(dir, 'out.mid');
+      await waitFor(() => existsSync(path) && logs.some((l) => /Wrote 2 tracks|already up to date/.test(l.line)), 8000, 'the export');
+      const song = parseMidi(readFileSync(path));
+      assert.equal(song.format, 1);
+      assert.deepEqual(song.tempos, [{ at: 0, bpm: 132 }]);
+      assert.deepEqual([song.numerator, song.denominator], [3, 4]);
+      assert.deepEqual(song.tracks.map((t) => [t.name, t.channel]), [['Lead', 0], ['Kit', 9]]);
+      assert.deepEqual(song.tracks[0].notes.map((n) => [n.start, n.length, n.pitch]), [[6, 1, 60], [8, 0.5, 67]]);
+      // The one-bar pattern plays twice in its six quarters.
+      assert.deepEqual(song.tracks[1].notes.map((n) => n.start), [0, 1.5, 3, 4.5]);
+      // The new file in the folder restarts the extension once; the second run must not write again.
+      await waitFor(() => logs.some((l) => /already up to date/.test(l.line)), 8000, 'the second run to leave the file alone');
+    },
+  ));
