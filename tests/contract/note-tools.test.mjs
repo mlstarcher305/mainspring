@@ -388,3 +388,19 @@ test('clips.describe says what a clip plays and changes nothing', () =>
     const missing = await s.rpc('clips.describe', { track: keys.id, clip: 'nope' });
     assert.equal(missing.error?.code, 1001);
   }));
+
+test('thin to every other bar: two copies of a part answer each other', () =>
+  withServer([], async (s) => {
+    const lead = await ok(s, 'tracks.add', { kind: 'midi', name: 'Lead', clock: 'a' });
+    const notes = Array.from({ length: 16 }, (_, k) => ({ start: k, length: 0.5, pitch: 60 + (k % 5) }));
+    const call = await ok(s, 'clips.addMidi', { track: lead.id, start: 4, length: 16, notes });
+    const other = await ok(s, 'tracks.add', { kind: 'midi', name: 'Answer', clock: 'a' });
+    const answer = await ok(s, 'clips.addMidi', { track: other.id, start: 4, length: 16, notes });
+    const first = await ok(s, 'clips.thin', { track: lead.id, clip: call.id, keep: 'oddBars' });
+    assert.equal(first.removed, 8);
+    assert.deepEqual(first.clip.notes.map((n) => n.start), [0, 1, 2, 3, 8, 9, 10, 11]);
+    const second = await ok(s, 'clips.thin', { track: other.id, clip: answer.id, keep: 'evenBars' });
+    assert.deepEqual(second.clip.notes.map((n) => n.start), [4, 5, 6, 7, 12, 13, 14, 15]);
+    await ok(s, 'project.undo', {});
+    assert.equal((await ok(s, 'tracks.get', { track: other.id })).clips[0].notes.length, 16);
+  }));

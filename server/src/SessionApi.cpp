@@ -1130,6 +1130,7 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
             : part == "bassKick"    ? ChordPart::BassKick
             : part == "pedal"       ? ChordPart::Pedal
             : part == "bassOctaves" ? ChordPart::BassOctaves
+            : part == "strum"       ? ChordPart::Strum
                                     : ChordPart::Chords,
             p.value("from", -1.0), p.value("to", -1.0), error, p.value("variation", 0));
         if (id.empty()) throw ApiError(errc::InvalidValue, error);
@@ -1363,7 +1364,8 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         if (clipById(t, c).value("type", "") != "midi") throw ApiError(errc::InvalidValue, "Clip '" + c + "' is not a MIDI clip");
         std::vector<int> which;
         if (!whichNotes(p, which)) return json{{"removed", 0}, {"clip", clipById(t, c)}};
-        const NoteThin keep = p.value("keep", std::string("everyOther")) == "onBeats" ? NoteThin::OnBeats : NoteThin::EveryOther;
+        const std::string kept = p.value("keep", std::string("everyOther"));
+        const NoteThin keep = kept == "onBeats" ? NoteThin::OnBeats : kept == "oddBars" ? NoteThin::OddBars : kept == "evenBars" ? NoteThin::EvenBars : NoteThin::EveryOther;
         return json{{"removed", std::max(0, session_.thinClipNotes(t, c, keep, which))}, {"clip", clipById(t, c)}};
     });
     api_.on("clips.setVelocities", [this, whichNotes](const json& p, CallContext&) {

@@ -5614,3 +5614,68 @@ TEST_CASE("a section broken down to its drums and built back up") {
     CHECK(s.breakDownSection(verse, "drums", error) == -1);
     CHECK(error.find("drum") != std::string::npos);
 }
+
+TEST_CASE("sections marked from where the playing tracks change") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string drums = s.addTrack("trigger", "Kit");
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    std::string clock, error;
+    for (const auto& t : s.state().tracks)
+        if (t.id == keys) clock = t.clock;
+    CHECK(s.markSectionsFromClips(clock, error).empty());  // nothing plays yet
+    // Keys alone for two bars, a bar of silence, both for two bars, keys alone again for one.
+    s.addMidiClip(keys, 0.0, 8.0, {});
+    s.addMidiClip(keys, 12.0, 12.0, {});
+    s.addMidiClip(drums, 12.0, 8.0, {});
+    CHECK(s.markSectionsFromClips("nope", error).empty());
+    const size_t steps = s.history().undo.size();
+    const auto ids = s.markSectionsFromClips(clock, error);
+    REQUIRE(ids.size() == 3);
+    CHECK(s.history().undo.size() == steps + 1);
+    const auto markers = s.markers();
+    REQUIRE(markers.size() == 3);
+    const char* names[] = {"A", "B", "A"};
+    const double bars[] = {0.0, 3.0, 5.0};
+    for (size_t i = 0; i < 3; ++i) {
+        CHECK(markers[i].name == names[i]);
+        CHECK(markers[i].seconds == doctest::Approx(s.secondsAt(clock, bars[i] * 4.0)));
+        CHECK(markers[i].colour == (i == 1 ? 1 : 0));
+    }
+    CHECK(s.markSectionsFromClips(clock, error).empty());  // there are markers now
+    CHECK(error.find("markers already") != std::string::npos);
+    s.undo();
+    CHECK(s.markers().empty());
+}
+
+TEST_CASE("strummed chords: down, down up, up down up from the bar line") {
+    using namespace signalbox;
+    const std::vector<ChordPoint> song = {{0.0, 0, "maj7", -1}, {2.0, 9, "min", -1}};
+    const auto strum = notesFromChords(song, 0.0, 4.0, ChordPart::Strum, 4.0);
+    // Strokes at 0 and 1 (down, four notes of Cmaj7), 1.5 (up, three), then A minor: 2.5 up, 3 down, 3.5 up.
+    std::vector<std::pair<double, int>> strokes;  // where each stroke starts, and how many notes it has
+    for (const auto& n : strum) {
+        const double at = std::round(n.start * 2.0) / 2.0;
+        if (strokes.empty() || std::abs(strokes.back().first - at) > 1e-6) strokes.emplace_back(at, 0);
+        ++strokes.back().second;
+        CHECK(n.start - at >= -1e-9);
+        CHECK(n.start - at < 0.1);
+        CHECK(n.length >= 0.1);
+    }
+    const std::vector<std::pair<double, int>> want = {{0.0, 4}, {1.0, 4}, {1.5, 3}, {2.5, 3}, {3.0, 3}, {3.5, 3}};
+    CHECK(strokes == want);
+    // A down stroke rises and is louder than an up stroke, which falls.
+    CHECK(strum[0].pitch < strum[1].pitch);
+    CHECK(strum[8].pitch > strum[9].pitch);
+    CHECK(strum[0].velocity > strum[8].velocity);
+    CHECK(strum[0].start < strum[1].start);
+    // No stroke of the first chord rings into the second.
+    for (const auto& n : strum)
+        if (n.start < 2.0) CHECK(n.start + n.length <= 2.0 + 1e-9);
+    // A stretch that starts in the middle of a bar keeps the pattern's place in the bar.
+    const auto late = notesFromChords(song, 3.0, 4.0, ChordPart::Strum, 4.0);
+    REQUIRE(!late.empty());
+    CHECK(late.front().start == doctest::Approx(0.0));
+}

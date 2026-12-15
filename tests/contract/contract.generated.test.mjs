@@ -1540,6 +1540,13 @@ describe("markers.writeForm", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "markers.writeForm", { notAParam: 1 }, -32602)));
 });
 
+describe("markers.fromClips", () => {
+  test("example: The bells come in at bar 3", () => withServer([{"method":"tracks.add","params":{"kind":"midi","name":"Keys","clock":"a"}},{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":16,"notes":[{"start":0,"length":1,"pitch":60}]}},{"method":"clips.addMidi","params":{"track":"t3","start":8,"length":8,"notes":[{"start":0,"length":1,"pitch":64}]}}], (s) => expectResult(s, "markers.fromClips", {}, {"clock":"a","markers":[{"id":"m1","name":"A","seconds":0,"colour":0,"end":null},{"id":"m2","name":"B","seconds":4,"colour":1,"end":null}]}, ["/markers/0/name","/markers/1/seconds","/markers/1/name","/markers/1/colour"])));
+  test("emits markers.changed", () => withServer([{"method":"tracks.add","params":{"kind":"midi","name":"Keys","clock":"a"}},{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":16,"notes":[{"start":0,"length":1,"pitch":60}]}},{"method":"clips.addMidi","params":{"track":"t3","start":8,"length":8,"notes":[{"start":0,"length":1,"pitch":64}]}}], (s) => expectEvent(s, "markers.fromClips", {}, "markers.changed")));
+  test("example: A song with nothing on it is refused", () => withServer([], (s) => expectError(s, "markers.fromClips", {}, 1004)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "markers.fromClips", { notAParam: 1 }, -32602)));
+});
+
 describe("markers.form", () => {
   test("example: Two sections and an End marker at 120 BPM in 4/4", () => withServer([{"method":"markers.add","params":{"seconds":2,"name":"Verse"}},{"method":"markers.add","params":{"seconds":10,"name":"Chorus"}},{"method":"markers.add","params":{"seconds":26,"name":"End"}}], (s) => expectResult(s, "markers.form", {}, {"clock":"a","text":"Verse 4 | Chorus 8","at":2}, ["/clock","/text","/at"])));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "markers.form", { notAParam: 1 }, -32602)));

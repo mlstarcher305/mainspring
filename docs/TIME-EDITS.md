@@ -167,6 +167,14 @@ colour, a part with no number gets eight bars, and markers that were in the way 
 `markers.writeForm {text, clock?, at?}`; the reader behind it is `parseSongForm` in
 `engine/include/signalbox/SongForm.h`.
 
+A song that was arranged first and never given markers can have them found. While there are no markers
+the same menu has **Mark the sections where the tracks change**: bar by bar it looks at which tracks have a
+clip playing, and puts a marker on each bar line where that set changes, where the drums come in or the
+lead drops out. Stretches with the same tracks playing get the same letter and colour (A, B, A, C), so a
+verse that comes back shows as one, and a stretch of silence gets no marker. Rename the letters and every
+section tool on a marker's menu works from there. Over the API this is `markers.fromClips {clock?}`; it is
+refused when the same tracks play from start to end.
+
 Once there are markers, the same menu has **Edit the song's sections...**: the form the markers make now is
 already in the box (`Intro 4 | Verse 8 | Chorus 8`), so making the second verse twice as long or adding a
 bridge is a matter of changing the text. It is written again from the first marker and replaces every marker there was. Only the markers move;

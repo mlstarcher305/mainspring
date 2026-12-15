@@ -132,3 +132,19 @@ test('a bass line in octaves bounces between the bass note and the octave above'
     assert.equal(line.name, 'Bass line');
     assert.deepEqual(line.notes.map((n) => [n.start, n.pitch]), [[0, 29], [0.5, 41], [1, 29], [1.5, 41], [2, 29], [2.5, 41], [3, 29], [3.5, 41]]);
   }));
+
+test('strummed chords play down and up strokes from the bar line', () =>
+  withServer([], async (s) => {
+    const guitar = await ok(s, 'tracks.add', { kind: 'midi', name: 'Guitar', clock: 'a' });
+    await ok(s, 'clocks.writeChords', { clock: 'a', text: 'C | G' });
+    const strum = await ok(s, 'clips.fromChords', { track: guitar.id, part: 'strum' });
+    assert.equal(strum.name, 'Strum');
+    assert.equal(strum.length, 8);
+    // Six strokes a bar: three notes down, three up for a triad.
+    assert.equal(strum.notes.length, 2 * 6 * 3);
+    const places = [...new Set(strum.notes.map((n) => Math.round(n.start * 2) / 2))];
+    assert.deepEqual(places, [0, 1, 1.5, 2.5, 3, 3.5, 4, 5, 5.5, 6.5, 7, 7.5]);
+    const first = strum.notes.slice(0, 3).map((n) => n.pitch);
+    assert.deepEqual(first, [...first].sort((a, b) => a - b));
+    assert.deepEqual([...new Set(first.map((p) => p % 12))].sort((a, b) => a - b), [0, 4, 7]);
+  }));

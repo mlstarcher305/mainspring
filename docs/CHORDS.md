@@ -71,7 +71,7 @@ signalbox clocks set-chords A '[{"at":0,"root":0,"type":"maj"},{"at":4,"root":9,
 ## Chords as notes
 
 `clips.fromChords {track, part?, from?, to?}` makes a MIDI clip on the track from the chords of its clock.
-`part` is `chords` (the default), `bass`, `arpeggio`, `stabs`, `offbeat`, `bassEighths`, `bassFifths`, `bassWalk`, `bassOctaves`, `bassKick`, `pedal`, `melody` or `line`; `from` and `to` are quarters of the clock and default
+`part` is `chords` (the default), `bass`, `arpeggio`, `stabs`, `offbeat`, `bassEighths`, `bassFifths`, `strum`, `bassWalk`, `bassOctaves`, `bassKick`, `pedal`, `melody` or `line`; `from` and `to` are quarters of the clock and default
 to the first chord and the end of the bar the last chord starts in. It returns the clip. The notes are
 ordinary notes afterwards, so the other note tools ([QUANTIZE.md](QUANTIZE.md)) work on them.
 
@@ -85,6 +85,12 @@ signalbox clips from-chords bass --part bass
 on the same clock play in the stretch (note 36, the `bd` of a pattern), each held until the next kick or
 for a quarter. Change the beat and write it again to get the new rhythm. It needs a kick to follow, so it
 is refused on a stretch without one; in the chord menu it is **Bass line on the kick drum**.
+
+`strum` plays the chords the way a rhythm guitar does: down strokes on beats 1, 2 and 4, up strokes on the
+eighths between them (down, down up, up down up), counted from the bar line so a chord that changes in the
+middle of a bar takes over the pattern where it is. Up strokes are softer and catch the top three notes,
+and the notes of each stroke start a little apart, as strings do. In the chord menu it is **Strummed
+chords**; it suits the Guitar and any plucked or struck instrument.
 
 `bassOctaves` plays the bass note in eighths, low on each quarter and an octave up on the eighth after
 it: the bouncing bass of disco and house, which sits well on the Disco and Four on the floor beats. In the

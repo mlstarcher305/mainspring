@@ -1115,7 +1115,7 @@ signalbox clips from-chords <track> [--part <string>] [--from <number>] [--to <n
 ```
 
 - `<track>` (string): A track that holds MIDI clips. The chords are those of its clock.
-- `--part` ("chords" | "bass" | "arpeggio" | "stabs" | "offbeat" | "bassEighths" | "bassFifths" | "bassWalk" | "melody" | "line" | "bassKick" | "pedal" | "bassOctaves"): What to write. Default chords.
+- `--part` ("chords" | "bass" | "arpeggio" | "stabs" | "offbeat" | "bassEighths" | "bassFifths" | "bassWalk" | "melody" | "line" | "bassKick" | "pedal" | "bassOctaves" | "strum"): What to write. Default chords.
 - `--from` (number): Where the clip starts, in quarters of the track's clock. Default: the first chord.
 - `--to` (number): Where it ends. Default: the end of the bar the last chord starts in.
 - `--variation` (integer): For the `melody` part: which of eight tunes to write over the same chords. 0 is the first; the others start from another note, order the bars' rhythms differently or turn the phrases the other way. For the `arpeggio` part: the shape, 0 up (the default), 1 down, 2 up and down, 3 broken (low, top, middle, top), 4 up in sixteenths, 5 up over two octaves; 6 and 7 are 0 and 1 again. Other parts ignore it.
@@ -1267,7 +1267,7 @@ signalbox clips thin <track> <clip> [--keep <string>] [--notes <json>]
 
 - `<track>` (string): The track's id.
 - `<clip>` (string): The clip's id.
-- `--keep` ("everyOther" | "onBeats"): What stays. Default `everyOther`.
+- `--keep` ("everyOther" | "onBeats" | "oddBars" | "evenBars"): What stays. Default `everyOther`.
 - `--notes` (json): Indices into the clip's notes to work on. Leave out for every note.
 
 Example, eighths become quarters:
@@ -3556,6 +3556,22 @@ Example, a short song at 120 BPM in 4/4:
 
 ```sh
 signalbox markers write-form 'Intro 2 | Verse 4 | Chorus 4 | Verse 4'
+```
+
+### signalbox markers from-clips
+
+Mark the sections of a song arranged without markers, from where the playing tracks change.
+
+```
+signalbox markers from-clips [--clock <string>]
+```
+
+- `--clock` (string): The clock whose bars are counted. The first clock when left out.
+
+Example, the bells come in at bar 3:
+
+```sh
+signalbox markers from-clips
 ```
 
 ### signalbox markers form

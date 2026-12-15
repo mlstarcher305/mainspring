@@ -62,3 +62,36 @@ test('the form is read back from the markers and can be written again', () =>
     await ok(s, 'markers.remove', { id: again.markers[3].id });
     assert.equal((await ok(s, 'markers.form', { clock: clock.id })).text, 'Intro 2 | Verse 8 | Chorus');
   }));
+
+test('markers.fromClips marks the sections where the playing tracks change', () =>
+  withServer([], async (s) => {
+    const refused = await s.rpc('markers.fromClips', {});
+    assert.equal(refused.error?.code, 1004);
+    const keys = await ok(s, 'tracks.add', { kind: 'midi', name: 'Keys', clock: 'a' });
+    const lead = await ok(s, 'tracks.add', { kind: 'midi', name: 'Lead', clock: 'a' });
+    const n = [{ start: 0, length: 1, pitch: 60 }];
+    // 120 BPM in 4/4: drums throughout, keys from bar 3, lead in bars 5 and 6, then drums and keys again.
+    await ok(s, 'clips.addMidi', { track: 'drums', start: 0, length: 32, notes: n });
+    await ok(s, 'clips.addMidi', { track: keys.id, start: 8, length: 24, notes: n });
+    const solo = await ok(s, 'clips.addMidi', { track: lead.id, start: 16, length: 8, notes: n });
+    const made = await ok(s, 'markers.fromClips', {});
+    assert.deepEqual(made.markers.map((m) => [m.name, m.seconds, m.colour]), [['A', 0, 0], ['B', 4, 1], ['C', 8, 2], ['B', 12, 1]]);
+    assert.equal(made.clock, 'a');
+    // The markers make sections the other tools read.
+    const outline = await ok(s, 'markers.outline', {});
+    assert.deepEqual(outline.sections.map((x) => x.bars), [2, 2, 2, 2]);
+    // With markers there, it is refused; one undo takes them all away.
+    assert.equal((await s.rpc('markers.fromClips', {})).error?.code, 1004);
+    await ok(s, 'project.undo', {});
+    assert.equal((await ok(s, 'markers.list', {})).markers.length, 0);
+    // A muted clip does not count: without the lead the song is A, B.
+    await ok(s, 'clips.setMuted', { track: lead.id, clip: solo.id, muted: true });
+    assert.deepEqual((await ok(s, 'markers.fromClips', {})).markers.map((m) => m.name), ['A', 'B']);
+    await ok(s, 'project.undo', {});
+    // The same tracks from start to end: nothing to tell apart.
+    await ok(s, 'tracks.remove', { track: keys.id });
+    await ok(s, 'tracks.remove', { track: lead.id });
+    const same = await s.rpc('markers.fromClips', {});
+    assert.equal(same.error?.code, 1004);
+    assert.match(same.error.message, /same tracks/);
+  }));

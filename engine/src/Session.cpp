@@ -2159,11 +2159,17 @@ int Session::foldClipNotes(const std::string& trackId, const std::string& clipId
 
 int Session::thinClipNotes(const std::string& trackId, const std::string& clipId, NoteThin keep, const std::vector<int>& which) {
     const TrackModel* m = findModel(trackId);
-    double offset = 0.0;
+    const bool bars = keep == NoteThin::OddBars || keep == NoteThin::EvenBars;
+    double offset = 0.0, bar = 4.0;
     if (m)
         for (const auto& c : m->clips)
-            if (c.id == clipId) offset = c.start - c.offset;
-    return editClipNotes(trackId, clipId, "Thin out", [&](std::vector<ClipNote>& notes) { return thinNotes(notes, which, keep, offset); });
+            if (c.id == clipId) {
+                // Beats are the clock's; bars are counted from where the clip starts.
+                offset = bars ? -c.offset : c.start - c.offset;
+                const ClockModel* clock = findClockModel(m->clock);
+                if (clock && clock->map) bar = clock->map->meterAt(c.start).quartersPerBar();
+            }
+    return editClipNotes(trackId, clipId, "Thin out", [&](std::vector<ClipNote>& notes) { return thinNotes(notes, which, keep, offset, bar); });
 }
 
 int Session::fitClipToChords(const std::string& trackId, const std::string& clipId, const std::vector<int>& which) {

@@ -133,10 +133,15 @@ int rotateNotes(std::vector<ClipNote>& notes, const std::vector<int>& which, dou
 // a chord stays whole) and every second place goes, the first stays.
 // OnBeats: a note goes unless it starts within 1/32 of a whole quarter of
 // the clock; `offset` is where the notes' zero lies on the clock (the clip's
-// start less its offset). Returns how many notes went away.
-enum class NoteThin { EveryOther, OnBeats };
+// start less its offset). OddBars and EvenBars leave room for an answer:
+// counted in bars of `bar` quarters from `offset` before the notes' zero
+// (for these two, the clip's offset negated, so the count starts where the
+// clip does), OddBars keeps the notes that start in the first, third, fifth
+// bar and EvenBars those in the bars between. Returns how many notes went
+// away.
+enum class NoteThin { EveryOther, OnBeats, OddBars, EvenBars };
 int thinNotes(std::vector<ClipNote>& notes, const std::vector<int>& which = {}, NoteThin keep = NoteThin::EveryOther,
-              double offset = 0.0);
+              double offset = 0.0, double bar = 4.0);
 
 // One part in another's rhythm: the pitches of `notes` played where `rhythm`
 // plays. `rhythm` is the other part as heard (starts from 0), `rhythmSpan` its
@@ -214,13 +219,16 @@ int changeNoteVelocities(std::vector<ClipNote>& notes, const std::vector<int>& w
 // line moves by a step or stays where a tone is shared (Dm7 G7 Cmaj7 gives
 // F, F, E). It starts on the third nearest the F above middle C and stays
 // between the A below middle C and the G an octave and a half above it.
+// Strum is the chord strummed like a rhythm guitar: down on beats 1, 2 and 4 of each four quarters, up on the
+// eighths between (down, down up, up down up), the up strokes softer and on the top three notes, each stroke
+// spread a little from string to string.
 // BassOctaves is the bass note in eighths, low on the beat and an octave up between the beats.
 // Pedal holds one low note under every chord: the key's first note, or the first chord's root when
 // there is no key; it is struck again where each chord starts.
 // BassKick is a bass line locked to the kick drum; it needs the kick's hits,
 // so Session::clipFromChords gathers them and calls bassOnHits below
 // (notesFromChords itself writes nothing for it).
-enum class ChordPart { Chords, Bass, Arpeggio, Stabs, Offbeat, BassEighths, BassFifths, BassWalk, Melody, Line, BassKick, Pedal, BassOctaves };
+enum class ChordPart { Chords, Bass, Arpeggio, Stabs, Offbeat, BassEighths, BassFifths, BassWalk, Melody, Line, BassKick, Pedal, BassOctaves, Strum };
 std::vector<ClipNote> notesFromChords(const std::vector<ChordPoint>& chords, double from, double to, ChordPart part,
                                       double bar = 4.0, int keyRoot = 0, uint16_t keyMask = 0, int variation = 0);
 

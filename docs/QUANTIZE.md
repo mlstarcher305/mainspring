@@ -84,8 +84,11 @@ The same menu has the tools that go the other way, off the grid on purpose, and 
   The same submenu thins a busy part out. **Every other note** removes every second place in time and keeps
   the first, so eighths become quarters; notes that start together count as one place and a chord stays
   whole. **The notes on the beat** removes everything that does not start on a quarter of the clock. Both
-  work on the selected notes when there are any. From the API: `clips.thin {track, clip, keep?, notes?}`
-  with `keep` `everyOther` or `onBeats`.
+  work on the selected notes when there are any. **Every other bar** keeps the notes of the first, third and
+  fifth bar of the clip, or of the second, fourth and sixth, and so leaves room for an answer: duplicate a
+  part to another track, keep the first bars on one and the second bars on the other, and the two
+  instruments trade bars. From the API: `clips.thin {track, clip, keep?, notes?}` with `keep` `everyOther`,
+  `onBeats`, `oddBars` or `evenBars`.
 - **Chord inversion.** Up puts the lowest note of each chord on top, an octave or more higher; Down puts
   the highest note underneath. The chord keeps its name and takes its next shape, which is how one chord is
   led smoothly into the next. Choose it again for the inversion after that. Smooth does the leading for a whole progression: each chord's

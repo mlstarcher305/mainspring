@@ -483,11 +483,19 @@ int foldNotes(std::vector<ClipNote>& notes, const std::vector<int>& which, int l
     return moved;
 }
 
-int thinNotes(std::vector<ClipNote>& notes, const std::vector<int>& which, NoteThin keep, double offset) {
+int thinNotes(std::vector<ClipNote>& notes, const std::vector<int>& which, NoteThin keep, double offset, double bar) {
     auto chosen = chosenNotes(notes, which);
     std::vector<bool> gone(notes.size(), false);
     int removed = 0;
-    if (keep == NoteThin::OnBeats) {
+    if (keep == NoteThin::OddBars || keep == NoteThin::EvenBars) {
+        if (!(bar > 0.0)) return 0;
+        for (size_t i : chosen) {
+            // A note played a hair before the bar line belongs to the bar it leads into.
+            const long long index = static_cast<long long>(std::floor((notes[i].start + offset) / bar + 1.0 / 64.0));
+            const bool odd = ((index % 2) + 2) % 2 == 0;  // the first bar is index 0
+            if (odd != (keep == NoteThin::OddBars)) gone[i] = true, ++removed;
+        }
+    } else if (keep == NoteThin::OnBeats) {
         for (size_t i : chosen) {
             const double at = notes[i].start + offset;
             if (std::abs(at - std::round(at)) > 1.0 / 32.0) gone[i] = true, ++removed;
@@ -727,8 +735,39 @@ std::vector<ClipNote> notesFromChords(const std::vector<ChordPoint>& chords, dou
             pitches.push_back(above(28, c.bass >= 0 ? c.bass : c.root));
         } else {
             for (int n = 0; n < 12; ++n)
-                if (def->mask & (1u << n)) pitches.push_back(above(part == ChordPart::Chords ? 53 : 60, c.root + n));
+                if (def->mask & (1u << n)) pitches.push_back(above(part == ChordPart::Chords || part == ChordPart::Strum ? 53 : 60, c.root + n));
             std::sort(pitches.begin(), pitches.end());
+        }
+        if (part == ChordPart::Strum) {
+            // Down, down up, up down up over each four quarters, counted from the bar line.
+            static constexpr struct {
+                double at;
+                bool down;
+            } kStrokes[] = {{0.0, true}, {1.0, true}, {1.5, false}, {2.5, false}, {3.0, true}, {3.5, false}};
+            for (double b = std::floor(start / bar + 1e-9) * bar; b < end - 1e-9; b += bar)
+                for (double group = 0.0; group < bar - 1e-9; group += 4.0)
+                    for (size_t k = 0; k < 6; ++k) {
+                        const double at = b + group + kStrokes[k].at;
+                        if (at >= b + bar - 1e-9 || at < start - 1e-9 || at >= end - 1e-9) continue;
+                        const double next = b + group + (k + 1 < 6 ? kStrokes[k + 1].at : 4.0);
+                        const double room = std::min({next, b + bar, end}) - at;
+                        // An up stroke catches the top strings only, highest first.
+                        std::vector<int> now = pitches;
+                        if (!kStrokes[k].down) {
+                            if (now.size() > 3) now.erase(now.begin(), now.end() - 3);
+                            std::reverse(now.begin(), now.end());
+                        }
+                        for (size_t j = 0; j < now.size(); ++j) {
+                            const double late = 0.02 * static_cast<double>(j);
+                            ClipNote n;
+                            n.start = at - from + late;
+                            n.length = std::max(0.1, room - 0.03 - late);
+                            n.pitch = now[j];
+                            n.velocity = !kStrokes[k].down ? 0.55f : kStrokes[k].at == 0.0 ? 0.85f : 0.72f;
+                            out.push_back(n);
+                        }
+                    }
+            continue;
         }
         if (part == ChordPart::Arpeggio) {
             // The order the tones come in: up (0), down (1), up and down without repeating the ends (2),
