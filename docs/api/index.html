@@ -250,6 +250,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#project.get">project.get</a>
 <a href="#project.describe">project.describe</a>
 <a href="#project.review">project.review</a>
+<a href="#project.finish">project.finish</a>
 <a href="#project.new">project.new</a>
 <a href="#project.templates">project.templates</a>
 <a href="#project.saveTemplate">project.saveTemplate</a>
@@ -12815,6 +12816,76 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;text&quot;: &quot;- bells has no clips.\n- Clock a has no key, so the tools that follow the key have nothing to go by.\n- Clock a has no chords written, though its parts play notes.&quot;
 }</pre></div></div>
 </section>
+<section class="m" id="project.finish"><h3>project.finish</h3><p class="sum">Give a sketched song its finishing touches in one step.</p>
+<p class="desc">Does what `project.review` would send a script to do, for the findings that have one plain answer, as a single undo step (&quot;Finishing touches&quot;). In this order, and each only when it is still to do: the verses and the last chorus are set apart (`markers.varyByName`); when the drums play straight into every section (`noFills`) a fill is written before each section and a crash where the drums start one (`markers.fillBefore`, `markers.crash`); a song that just stops (`abruptEnd`) gets a held last chord of two bars (`clips.addEnding`); the sections are levelled by their names (`markers.dynamicsByName`); and a mix nobody has started gets a first stereo picture and a first balance (`allCentre`: `tracks.spreadPans`; `evenFaders`: `tracks.roughLevels`). `steps` lists what was done, each with the method it stands for and a `count` (changes, clips, notes or tracks, as that method counts them); it is empty, and no undo step is taken, when there was nothing to do, so a second call changes nothing. `findings` and `text` are the review afterwards: what is left is for a person to decide (a tune to write, an empty track, notes that are all hit equally hard). It goes by names, notes and settings, not by listening.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span><span class="tag">sends track.changed</span></div>
+<div>Result: <code>{ /** What was done, in order. */ steps: Array&lt;{ step: &quot;setApart&quot; | &quot;fills&quot; | &quot;crashes&quot; | &quot;ending&quot; | &quot;dynamics&quot; | &quot;pans&quot; | &quot;levels&quot;; /** The method that does this step on its own. */ method: string; /** How much it changed, as that method counts. */ count: number; }&gt;; findings: Array&lt;{ kind: &quot;noInstrument&quot; | &quot;mutedTrack&quot; | &quot;emptyTracks&quot; | &quot;noKey&quot; | &quot;noChords&quot; | &quot;outOfKey&quot; | &quot;noBass&quot; | &quot;lowClash&quot; | &quot;noTune&quot; | &quot;flatDynamics&quot; | &quot;noSections&quot; | &quot;emptySection&quot; | &quot;sameThroughout&quot; | &quot;noFills&quot; | &quot;abruptEnd&quot; | &quot;abruptStart&quot; | &quot;sameVerses&quot; | &quot;evenSections&quot; | &quot;evenFaders&quot; | &quot;allCentre&quot;; text: string; /** The method that usually deals with it. */ method: string | null; track?: TrackId; tracks?: TrackId[]; clock?: ClockId; marker?: string | null; percent?: number; }&gt;; text: string; }</code></div>
+<div style="margin-top:6px">Errors: <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A song sketched from a chart gets fills, an ending, levels and a first mix <span style="font-weight:400">(after project.new, clocks.setKey, clocks.writeChart, clips.partsFromChords, markers.arrangeByName)</span></div>
+<pre>await ms.project.finish();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;project.finish&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;findings&quot;: [
+    {
+      &quot;kind&quot;: &quot;emptyTracks&quot;,
+      &quot;method&quot;: &quot;tracks.removeEmpty&quot;,
+      &quot;text&quot;: &quot;Vocal has no clips.&quot;,
+      &quot;tracks&quot;: [
+        &quot;t6&quot;
+      ]
+    },
+    {
+      &quot;clock&quot;: &quot;A&quot;,
+      &quot;kind&quot;: &quot;noTune&quot;,
+      &quot;method&quot;: &quot;clips.fromChords&quot;,
+      &quot;text&quot;: &quot;No part on clock A carries a tune: the parts above the bass play chords or long notes.&quot;
+    }
+  ],
+  &quot;steps&quot;: [
+    {
+      &quot;count&quot;: 7,
+      &quot;method&quot;: &quot;markers.varyByName&quot;,
+      &quot;step&quot;: &quot;setApart&quot;
+    },
+    {
+      &quot;count&quot;: 4,
+      &quot;method&quot;: &quot;markers.fillBefore&quot;,
+      &quot;step&quot;: &quot;fills&quot;
+    },
+    {
+      &quot;count&quot;: 4,
+      &quot;method&quot;: &quot;markers.crash&quot;,
+      &quot;step&quot;: &quot;crashes&quot;
+    },
+    {
+      &quot;count&quot;: 5,
+      &quot;method&quot;: &quot;clips.addEnding&quot;,
+      &quot;step&quot;: &quot;ending&quot;
+    },
+    {
+      &quot;count&quot;: 337,
+      &quot;method&quot;: &quot;markers.dynamicsByName&quot;,
+      &quot;step&quot;: &quot;dynamics&quot;
+    },
+    {
+      &quot;count&quot;: 2,
+      &quot;method&quot;: &quot;tracks.spreadPans&quot;,
+      &quot;step&quot;: &quot;pans&quot;
+    },
+    {
+      &quot;count&quot;: 4,
+      &quot;method&quot;: &quot;tracks.roughLevels&quot;,
+      &quot;step&quot;: &quot;levels&quot;
+    }
+  ],
+  &quot;text&quot;: &quot;- Vocal has no clips.\n- No part on clock A carries a tune: the parts above the bass play chords or long notes.&quot;
+}</pre></div></div>
+</section>
 <section class="m" id="project.new"><h3>project.new</h3><p class="sum">Start a new project: empty, or from a template.</p>
 <p class="desc">With no template: one clock, one audio track, one MIDI track. With `template`, a copy of that template (see project.templates); the new project is unsaved, so the template itself is never changed. Unsaved changes in the current project are lost.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends project.changed</span><span class="tag">sends tracks.changed</span></div>
@@ -15259,7 +15330,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
 </section>
 <section class="m" id="markers.drumFeel"><h3>markers.drumFeel</h3><p class="sum">Put a section's drums in half time or double time, thin them to the kick and snare, or move the hats to the ride.</p>
-<p class="desc">A half-time chorus or a double-time last verse without rewriting the beat. On each drum track (trigger tracks and tracks with a Drum Machine) the clips are cut at the section's edges, and what they play inside it is changed: `half` spreads it over twice the time, so the first half of each clip fills the clip and the backbeat lands half as often; `double` plays it twice, each time in half the time. A clip written as a pattern keeps its text and gets a cycle twice or half as long; other clips are unlinked and become plain notes. `simple` thins the drums instead: only the kick, rim, snare and clap (notes 35 to 40) and a crash (49, 57) stay, the hats, rides and toms go, and a clip written as a pattern becomes plain notes; a clip that would fall silent or has nothing to lose is left alone, and `clips` is 0 with no undo step when that is all of them. `ride` moves the closed and pedal hi-hats (notes 42 and 44) to the ride cymbal (51) and leaves the rest, which lifts a chorus the way a drummer's right hand does; `clips` is 0 with no undo step when no hi-hat plays there. The tempo, the other tracks and the drums outside the section stay as they are. One undo step. Refused when the marker starts no section or no drum clip plays in it.</p>
+<p class="desc">A half-time chorus or a double-time last verse without rewriting the beat. On each drum track (trigger tracks and tracks with a Drum Machine) the clips are cut at the section's edges, and what they play inside it is changed: `half` spreads it over twice the time, so the first half of each clip fills the clip and the backbeat lands half as often; `double` plays it twice, each time in half the time. A clip written as a pattern keeps its text and gets a cycle twice or half as long; other clips are unlinked and become plain notes. `simple` thins the drums instead: only the kick, rim, snare and clap (notes 35 to 40) and a crash (49, 57) stay, the hats, rides and toms go, and a clip written as a pattern becomes plain notes; a clip that would fall silent or has nothing to lose is left alone, and `clips` is 0 with no undo step when that is all of them. `ride` moves the closed and pedal hi-hats (notes 42 and 44) to the ride cymbal (51) and leaves the rest, which lifts a chorus the way a drummer's right hand does; `clips` is 0 with no undo step when no hi-hat plays there. Both pass over a fill (a clip of a bar or less that runs up to the section's end) and a clip named Crash, so fills and crashes written before stay as they are. The tempo, the other tracks and the drums outside the section stay as they are. One undo step. Refused when the marker starts no section or no drum clip plays in it.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>id</code> <span class="req">required</span></td><td><code>MarkerId</code></td><td>The marker the section starts at. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>

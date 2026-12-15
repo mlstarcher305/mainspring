@@ -1171,6 +1171,8 @@ public:
     // to lose, is left alone. One undo step, "Simpler drums". Returns the
     // clips changed (0 and no undo step when none), or -1 with `error` when
     // the marker starts no section or no drum clip plays in it.
+    // A fill (a clip of a bar or less that runs up to the section's end without starting it) and a clip
+    // named Crash are passed over, so fills and crashes written earlier stay as they are.
     // With `apply` false nothing changes and the clips that would be thinned are counted.
     // With `toRide` nothing is taken out: the closed and pedal hi-hats (42, 44) move to the ride cymbal (51)
     // instead, the lift a chorus gets from a drummer's right hand (undo step "Ride cymbal").

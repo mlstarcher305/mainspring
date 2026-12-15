@@ -7244,3 +7244,32 @@ TEST_CASE("a harmony under the tune: chord tones a third to a sixth below, note 
         CHECK(c.notes[0].velocity == doctest::Approx(0.68));
     }
 }
+
+TEST_CASE("simpler drums and the ride pass over a fill and a crash written before") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string kit = s.addTrack("trigger", "Kit");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == kit) clock = t.clock;
+    // A verse of four bars: a crash clip on its first beat, three bars of kick, snare and hats, and a tom fill in its last bar.
+    const std::string crash = s.addMidiClip(kit, 0.0, 1.0, {ClipNote{0.0, 0.25, 36, 0.8f}, ClipNote{0.0, 0.25, 42, 0.8f}, ClipNote{0.0, 0.25, 49, 0.8f}});
+    s.renameClip(kit, crash, "Crash");
+    s.addMidiClip(kit, 1.0, 11.0, {ClipNote{0.0, 0.25, 36, 0.8f}, ClipNote{1.0, 0.25, 38, 0.8f}, ClipNote{2.0, 0.25, 42, 0.8f}, ClipNote{3.0, 0.25, 42, 0.8f}});
+    const std::string fill = s.addMidiClip(kit, 12.0, 4.0, {ClipNote{0.0, 0.25, 38, 0.8f}, ClipNote{1.0, 0.25, 45, 0.8f}, ClipNote{2.0, 0.25, 43, 0.8f}, ClipNote{3.0, 0.25, 41, 0.8f}});
+    const std::string verse = s.addMarker(0.0, "Verse");
+    s.addMarker(s.secondsAt(clock, 16.0), "Chorus");
+    std::string error;
+    REQUIRE_MESSAGE(s.simplerSectionDrums(verse, error) == 1, error);
+    for (const auto& t : s.state().tracks)
+        for (const auto& c : t.clips) {
+            if (c.id == crash) CHECK(c.notes.size() == 3);
+            if (c.id == fill) CHECK(c.notes.size() == 4);
+            if (c.id != crash && c.id != fill) CHECK(c.notes.size() == 2);  // the hats went
+        }
+    // Nothing more to thin, and the ride finds no hat outside the crash.
+    CHECK(s.simplerSectionDrums(verse, error) == 0);
+    CHECK(s.simplerSectionDrums(verse, error, true, true) == 0);
+}

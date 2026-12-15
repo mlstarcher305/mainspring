@@ -3306,6 +3306,29 @@ export type ProjectReviewResult = {
     }>;
     text: string;
 };
+/** Result of project.finish. */
+export type ProjectFinishResult = {
+    /** What was done, in order. */
+    steps: Array<{
+        step: "setApart" | "fills" | "crashes" | "ending" | "dynamics" | "pans" | "levels";
+        /** The method that does this step on its own. */
+        method: string;
+        /** How much it changed, as that method counts. */
+        count: number;
+    }>;
+    findings: Array<{
+        kind: "noInstrument" | "mutedTrack" | "emptyTracks" | "noKey" | "noChords" | "outOfKey" | "noBass" | "lowClash" | "noTune" | "flatDynamics" | "noSections" | "emptySection" | "sameThroughout" | "noFills" | "abruptEnd" | "abruptStart" | "sameVerses" | "evenSections" | "evenFaders" | "allCentre";
+        text: string;
+        /** The method that usually deals with it. */
+        method: string | null;
+        track?: TrackId;
+        tracks?: TrackId[];
+        clock?: ClockId;
+        marker?: string | null;
+        percent?: number;
+    }>;
+    text: string;
+};
 /** Parameters of project.new. */
 export interface ProjectNewParams {
     /** A template's id from project.templates. Leave out for an empty project. */
@@ -6298,6 +6321,10 @@ export interface Methods {
         params: Record<string, never>;
         result: ProjectReviewResult;
     };
+    "project.finish": {
+        params: Record<string, never>;
+        result: ProjectFinishResult;
+    };
     "project.new": {
         params: ProjectNewParams;
         result: ProjectNewResult;
@@ -8440,6 +8467,12 @@ export declare class GeneratedApi {
          */
         review: () => Promise<ProjectReviewResult>;
         /**
+         * Give a sketched song its finishing touches in one step.
+         * Does what `project.review` would send a script to do, for the findings that have one plain answer, as a single undo step ("Finishing touches"). In this order, and each only when it is still to do: the verses and the last chorus are set apart (`markers.varyByName`); when the drums play straight into every section (`noFills`) a fill is written before each section and a crash where the drums start one (`markers.fillBefore`, `markers.crash`); a song that just stops (`abruptEnd`) gets a held last chord of two bars (`clips.addEnding`); the sections are levelled by their names (`markers.dynamicsByName`); and a mix nobody has started gets a first stereo picture and a first balance (`allCentre`: `tracks.spreadPans`; `evenFaders`: `tracks.roughLevels`). `steps` lists what was done, each with the method it stands for and a `count` (changes, clips, notes or tracks, as that method counts them); it is empty, and no undo step is taken, when there was nothing to do, so a second call changes nothing. `findings` and `text` are the review afterwards: what is left is for a person to decide (a tune to write, an empty track, notes that are all hit equally hard). It goes by names, notes and settings, not by listening.
+         * Errors: ShowLocked.
+         */
+        finish: () => Promise<ProjectFinishResult>;
+        /**
          * Start a new project: empty, or from a template.
          * With no template: one clock, one audio track, one MIDI track. With `template`, a copy of that template (see project.templates); the new project is unsaved, so the template itself is never changed. Unsaved changes in the current project are lost.
          * Errors: NotFound, Failed, ShowLocked.
@@ -8789,7 +8822,7 @@ export declare class GeneratedApi {
         stagger: (params: MarkersStaggerParams) => Promise<MarkersStaggerResult>;
         /**
          * Put a section's drums in half time or double time, thin them to the kick and snare, or move the hats to the ride.
-         * A half-time chorus or a double-time last verse without rewriting the beat. On each drum track (trigger tracks and tracks with a Drum Machine) the clips are cut at the section's edges, and what they play inside it is changed: `half` spreads it over twice the time, so the first half of each clip fills the clip and the backbeat lands half as often; `double` plays it twice, each time in half the time. A clip written as a pattern keeps its text and gets a cycle twice or half as long; other clips are unlinked and become plain notes. `simple` thins the drums instead: only the kick, rim, snare and clap (notes 35 to 40) and a crash (49, 57) stay, the hats, rides and toms go, and a clip written as a pattern becomes plain notes; a clip that would fall silent or has nothing to lose is left alone, and `clips` is 0 with no undo step when that is all of them. `ride` moves the closed and pedal hi-hats (notes 42 and 44) to the ride cymbal (51) and leaves the rest, which lifts a chorus the way a drummer's right hand does; `clips` is 0 with no undo step when no hi-hat plays there. The tempo, the other tracks and the drums outside the section stay as they are. One undo step. Refused when the marker starts no section or no drum clip plays in it.
+         * A half-time chorus or a double-time last verse without rewriting the beat. On each drum track (trigger tracks and tracks with a Drum Machine) the clips are cut at the section's edges, and what they play inside it is changed: `half` spreads it over twice the time, so the first half of each clip fills the clip and the backbeat lands half as often; `double` plays it twice, each time in half the time. A clip written as a pattern keeps its text and gets a cycle twice or half as long; other clips are unlinked and become plain notes. `simple` thins the drums instead: only the kick, rim, snare and clap (notes 35 to 40) and a crash (49, 57) stay, the hats, rides and toms go, and a clip written as a pattern becomes plain notes; a clip that would fall silent or has nothing to lose is left alone, and `clips` is 0 with no undo step when that is all of them. `ride` moves the closed and pedal hi-hats (notes 42 and 44) to the ride cymbal (51) and leaves the rest, which lifts a chorus the way a drummer's right hand does; `clips` is 0 with no undo step when no hi-hat plays there. Both pass over a fill (a clip of a bar or less that runs up to the section's end) and a clip named Crash, so fills and crashes written before stay as they are. The tempo, the other tracks and the drums outside the section stay as they are. One undo step. Refused when the marker starts no section or no drum clip plays in it.
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         drumFeel: (params: MarkersDrumFeelParams) => Promise<MarkersDrumFeelResult>;

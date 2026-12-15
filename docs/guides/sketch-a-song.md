@@ -234,12 +234,19 @@ await sb.tracks.roughLevels({});      // drums in front, the bass just under, th
 console.log((await sb.project.review({})).text);
 ```
 
+All seven come as one call too, which does only what is still to do and takes one undo step:
+
+```js
+const { steps, text } = await sb.project.finish({});   // steps: what it did; text: what the review still says
+```
+
 What the review still lists after these is the tune: the Vocal track is empty (`emptyTracks`) and no part
 carries a melody (`noTune`). Record one, or sketch one as in "A tune and its answer" above.
 
 Write the fills and crashes after the parts sit out, so the crashes land only where the drums really
 come in.
-In the app these are **Set the verses and the last chorus apart** (right-click the timeline), **Add a drum fill before this section** > **A fill before every section** and
+In the app the one call is **Give the song its finishing touches** (right-click the timeline). One by one
+they are **Set the verses and the last chorus apart** (right-click the timeline), **Add a drum fill before this section** > **A fill before every section** and
 **A crash cymbal on** > **Every section's first beat** (right-click a marker), **Play the sections softer
 or louder by their names** and **End the song on a held chord** (right-click the timeline), then **Pan the
 tracks apart** and **Set rough levels by part** (right-click a track header). For a key

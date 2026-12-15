@@ -38,6 +38,8 @@ public:
     // Asks for a file and renders the mix between two times to it; `name`
     // is added to the suggested file name.
     virtual void exportStretch(double fromSeconds, double toSeconds, const juce::String& name) { (void)fromSeconds, (void)toSeconds, (void)name; }
+    // The finishing touches a sketched song still lacks, in one undo step (the API's project.finish); logs what was done.
+    virtual void finishSong() {}
     // Brings files (audio, Faust) into the project: onto `trackId` at
     // `seconds`, or onto new tracks when `trackId` is empty.
     virtual void importFiles(const juce::Array<juce::File>& files, const std::string& trackId, double seconds) = 0;

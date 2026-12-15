@@ -283,3 +283,39 @@ test('the guide\'s tune and its answer: a melody, a line in its gaps, and the tw
     assert.deepEqual((await names(voice.id)).map(([start]) => start), [16, 48]);
     assert.ok(!(await ok(s, 'project.review', {})).findings.some((f) => f.kind === 'noTune'), 'the song has its tune');
   }));
+
+test('the guide\'s finishing touches in one call: every step once, nothing the second time, one undo step', () =>
+  withServer([], async (s) => {
+    const chart = ['Intro:', 'G | C', 'Verse:', 'G | Em | C | D', 'Chorus:', 'C | D | G | Em',
+                   'Verse:', 'G | Em | C | D', 'Chorus:', 'C | D | G | Em', 'Outro:', 'C | G'].join('\n');
+    await ok(s, 'project.new', { template: 'band' });
+    const clock = 'A';
+    await ok(s, 'clocks.setKey', { clock, root: 7, scale: 'major' });
+    await ok(s, 'clocks.writeChart', { clock, text: chart });
+    await ok(s, 'clips.partsFromChords', { clock });
+    await ok(s, 'markers.arrangeByName', {});
+    const full = async () => Promise.all((await ok(s, 'tracks.list', {})).tracks.map((t) => ok(s, 'tracks.get', { track: t.id })));
+    const count = async () => (await full()).reduce((n, t) => n + t.clips.length, 0);
+    const clipsBefore = await count();
+
+    const done = await ok(s, 'project.finish', {});
+    assert.deepEqual(done.steps.map((x) => x.step), ['setApart', 'fills', 'crashes', 'ending', 'dynamics', 'pans', 'levels']);
+    assert.ok(done.steps.every((x) => x.count >= 1 && x.method.includes('.')));
+    assert.deepEqual(done.findings.map((f) => f.kind).sort(), ['emptyTracks', 'noTune']);
+    assert.equal((await ok(s, 'project.history', {})).undo.at(-1), 'Finishing touches');
+    const tracks = await full();
+    assert.ok(tracks.some((t) => t.pan !== 0) && new Set(tracks.filter((t) => t.clips.length).map((t) => t.gain)).size > 1);
+
+    // Nothing is left for it to do, and it takes no undo step for that.
+    const steps = (await ok(s, 'project.history', {})).undo.length;
+    const again = await ok(s, 'project.finish', {});
+    assert.deepEqual(again.steps, []);
+    assert.equal((await ok(s, 'project.history', {})).undo.length, steps);
+
+    // One undo takes all of it back.
+    await ok(s, 'project.undo', {});
+    assert.equal(await count(), clipsBefore);
+    assert.ok((await full()).every((t) => t.pan === 0));
+    const back = (await ok(s, 'project.review', {})).findings.map((f) => f.kind);
+    for (const kind of ['noFills', 'abruptEnd', 'evenFaders', 'allCentre']) assert.ok(back.includes(kind), kind);
+  }));

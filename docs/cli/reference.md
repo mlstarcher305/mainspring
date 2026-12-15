@@ -2312,6 +2312,20 @@ Example, notes on a clock without key or chords:
 signalbox project review
 ```
 
+### signalbox project finish
+
+Give a sketched song its finishing touches in one step.
+
+```
+signalbox project finish
+```
+
+Example, a song sketched from a chart gets fills, an ending, levels and a first mix:
+
+```sh
+signalbox project finish
+```
+
 ### signalbox project new
 
 Start a new project: empty, or from a template.

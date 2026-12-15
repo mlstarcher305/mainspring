@@ -243,6 +243,7 @@ private:
     void chooseProjectToOpen();
     void exportMix(double fromSeconds = 0.0, double toSeconds = -1.0, const juce::String& part = {});
     void exportStretch(double fromSeconds, double toSeconds, const juce::String& name) override { exportMix(fromSeconds, toSeconds, name); }
+    void finishSong() override;
     bool exportWatch_ = false;
     std::unique_ptr<ExportPanel> exportPanel_;
     std::vector<std::string> exportBounce_;  // groups to bounce, kept between exports

@@ -214,7 +214,7 @@ void SessionApi::bindMarkers() {
                     {"seconds", seconds}};
     });
     // What a second pair of ears would point out, for a script or an agent between edits.
-    api_.on("project.review", [this](const json&, CallContext&) {
+    const auto review = [this]() -> json {
         const SessionState state = session_.state();
         json findings = json::array();
         std::string text;
@@ -487,6 +487,46 @@ void SessionApi::bindMarkers() {
         }
         if (findings.empty()) text = withClips == 0 ? "Nothing is on the timeline yet." : "Nothing stands out.";
         return json{{"findings", findings}, {"text", text}};
+    };
+    api_.on("project.review", [review](const json&, CallContext&) { return review(); });
+    // The finishing touches a sketch still lacks, in one undo step: only what the review and the tools' own
+    // looks say is still to do, so a second call changes nothing.
+    api_.on("project.finish", [this, review](const json&, CallContext&) {
+        const json before = review();
+        const auto found = [&](const char* kind) {
+            for (const auto& f : before["findings"])
+                if (f["kind"] == kind) return true;
+            return false;
+        };
+        std::string error;
+        std::vector<Session::SectionVariation> apart;
+        std::vector<Session::SectionLevel> levels;
+        const bool vary = session_.varySectionsByName(apart, error, false) > 0;
+        const bool dynamics = session_.dynamicsBySectionNames(levels, error, false) > 0;
+        const bool fills = found("noFills"), ending = found("abruptEnd"), pans = found("allCentre"), faders = found("evenFaders");
+        json steps = json::array();
+        const auto did = [&](const char* step, const char* method, int count) {
+            if (count > 0) steps.push_back({{"step", step}, {"method", method}, {"count", count}});
+        };
+        if (vary || dynamics || fills || ending || pans || faders) {
+            session_.beginEdit("Finishing touches");
+            if (vary) did("setApart", "markers.varyByName", session_.varySectionsByName(apart, error));
+            if (fills) {
+                std::vector<Session::ClipRef> written;
+                did("fills", "markers.fillBefore", session_.fillBeforeSections({}, {}, -1, written, error));
+                written.clear();
+                did("crashes", "markers.crash", session_.crashOnSections({}, {}, written, error));
+            }
+            if (ending && !session_.state().clocks.empty())
+                did("ending", "clips.addEnding", static_cast<int>(session_.addEnding(session_.state().clocks.front().id, 2, error).size()));
+            did("dynamics", "markers.dynamicsByName", session_.dynamicsBySectionNames(levels, error));
+            if (pans) did("pans", "tracks.spreadPans", static_cast<int>(session_.spreadPans({}, 0.6, error).size()));
+            if (faders) did("levels", "tracks.roughLevels", static_cast<int>(session_.roughLevels({}, error).size()));
+            session_.endEdit();
+        }
+        json after = review();
+        after["steps"] = steps;
+        return after;
     });
     api_.on("markers.update", [this, find](const json& p, CallContext&) {
         MarkerInfo m = find(p["id"].get<std::string>());

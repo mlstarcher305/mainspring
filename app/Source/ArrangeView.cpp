@@ -5275,6 +5275,13 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
             else safe->host_.log("Made " + juce::String(changes) + (changes == 1 ? " change" : " changes") + " to the verses and the last chorus");
             safe->repaint();
         });
+    // Everything the review would still ask for that has one plain answer: fills, crashes, levels, an ending, a first mix.
+    if (!host_.session().markers().empty())
+        m.addItem("Give the song its finishing touches", open, false, [safe] {
+            if (!safe) return;
+            safe->host_.finishSong();
+            safe->repaint();
+        });
     // A bar of clicks on the drum track before the song starts; everything moves a bar later.
     {
         juce::PopupMenu count;
