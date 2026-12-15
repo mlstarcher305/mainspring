@@ -1029,11 +1029,12 @@ signalbox tracks spread-pans --width 0.5
 Give each track that still plays the default instrument one that fits its name
 
 ```
-signalbox tracks instruments-by-name [--tracks <json>] [--replace]
+signalbox tracks instruments-by-name [--tracks <json>] [--replace] [--apply]
 ```
 
 - `--tracks` (json): The tracks to look at. Default: every track.
 - `--replace` (boolean): Also change tracks whose instrument is not the default one.
+- `--apply` (boolean): False only looks: the result lists what would be chosen and nothing changes.
 
 Example, a track named Drums gets the Drum Machine:
 
@@ -1046,10 +1047,11 @@ signalbox tracks instruments-by-name --tracks '["t3"]'
 Give each track without effects a first effect chain that fits its name
 
 ```
-signalbox tracks effects-by-name [--tracks <json>]
+signalbox tracks effects-by-name [--tracks <json>] [--apply]
 ```
 
 - `--tracks` (json): The tracks to look at. Default: every track.
+- `--apply` (boolean): False only looks: the result lists what would be chosen and nothing changes.
 
 Example, a track whose name says nothing stays dry:
 

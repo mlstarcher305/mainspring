@@ -262,7 +262,9 @@ await sb.tracks.roughLevels({});      // drums in front, the bass just under, th
 console.log((await sb.project.review({})).text);
 ```
 
-All seven come as one call too, which does only what is still to do and takes one undo step:
+All seven come as one call too, which does only what is still to do and takes one undo step. On a band
+of your own that is still on the default instrument and has no effects, the same call starts with the
+sounds and effects by name described below:
 
 ```js
 const { steps, text } = await sb.project.finish({});   // steps: what it did; text: what the review still says

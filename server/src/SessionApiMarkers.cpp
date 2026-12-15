@@ -504,7 +504,7 @@ void SessionApi::bindMarkers() {
     api_.on("project.review", [review](const json&, CallContext&) { return review(); });
     // The finishing touches a sketch still lacks, in one undo step: only what the review and the tools' own
     // looks say is still to do, so a second call changes nothing.
-    const auto finish = [this, review](bool listen) -> json {
+    const auto finish = [this, review](bool listen, CallContext& ctx) -> json {
         const json before = review();
         const auto found = [&](const char* kind) {
             for (const auto& f : before["findings"])
@@ -525,8 +525,27 @@ void SessionApi::bindMarkers() {
         // the other steps are in, and its faders come as an undo step of their own when it ends.
         const bool byEar = listen && faders && !session_.exportStatus().running && !session_.listenStatus().running;
         const int toLevel = byEar ? static_cast<int>(session_.roughLevels({}, error, false).size()) : 0;
-        if (vary || dynamics || fills || ending || pans || (faders && !byEar)) {
+        // Sounds for parts that all still play the default instrument, and a first effect chain where no
+        // track has an effect yet, each by the tracks' names (the methods belong to the host, which may be absent).
+        const auto byName = [&](const char* method, bool apply) {
+            try {
+                return static_cast<int>(api_.call(method, json{{"apply", apply}}, ctx).value("tracks", json::array()).size());
+            } catch (const std::exception&) {
+                return 0;
+            }
+        };
+        bool anyEffect = false;
+        int playing = 0;
+        for (const auto& t : session_.state().tracks) {
+            if (!t.holdsSignal && !t.clips.empty()) ++playing;
+            for (size_t i = t.holdsType("midi") ? 1 : 0; i < t.slots.size(); ++i) anyEffect = anyEffect || !t.slots[i].spec.empty();
+        }
+        const bool sounds = found("sameSound") && byName("tracks.instrumentsByName", false) > 0;
+        const bool effects = !anyEffect && playing >= 3 && byName("tracks.effectsByName", false) > 0;
+        if (vary || dynamics || fills || ending || pans || sounds || effects || (faders && !byEar)) {
             session_.beginEdit("Finishing touches");
+            if (sounds) did("sounds", "tracks.instrumentsByName", byName("tracks.instrumentsByName", true));
+            if (effects) did("effects", "tracks.effectsByName", byName("tracks.effectsByName", true));
             if (vary) did("setApart", "markers.varyByName", session_.varySectionsByName(apart, error));
             if (fills) {
                 std::vector<Session::ClipRef> written;
@@ -548,7 +567,7 @@ void SessionApi::bindMarkers() {
         after["listening"] = listening;
         return after;
     };
-    api_.on("project.finish", [finish](const json& p, CallContext&) { return finish(p.value("listen", false)); });
+    api_.on("project.finish", [finish](const json& p, CallContext& ctx) { return finish(p.value("listen", false), ctx); });
     // From a chord chart to a whole song on the tracks that are there, in one undo step: the chart and its
     // sections, a part on every track, the parts sitting out by section name, and the finishing touches.
     api_.on("project.fromChart", [this, find, finish](const json& p, CallContext& ctx) {
@@ -618,7 +637,7 @@ void SessionApi::bindMarkers() {
             for (const auto& w : session_.partsFromChords(clockId, -1.0, -1.0, ignored)) parts.push_back({{"track", w.track}, {"part", w.part}});
             std::vector<Session::SectionSitOut> rows;
             session_.arrangeBySectionNames(rows, ignored);
-            done = finish(p.value("listen", false));
+            done = finish(p.value("listen", false), ctx);
         }
         session_.endEdit();
         if (!written) throw ApiError(errc::InvalidValue, error, json{{"clock", clockId}});

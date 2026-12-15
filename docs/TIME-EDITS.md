@@ -364,7 +364,9 @@ more tracks with every fader at one level (`tracks.roughLevels`) or every pan in
 and the `method` that usually deals with it, and `text` lists them (or says "Nothing stands out."). They
 are things to look at, and some are meant: a blues leaves its key on purpose. It changes nothing.
 
-`project.finish` acts on the findings that have one plain answer, as a single undo step: it sets the verses
+`project.finish` acts on the findings that have one plain answer, as a single undo step: it gives parts
+that all still play the default instrument sounds by their tracks' names (`sounds`), gives a song where
+no track has an effect yet a first effect chain on the tracks whose names ask for one (`effects`), sets the verses
 and the last chorus apart, writes fills and crashes when the drums play straight into every section,
 closes a song that just stops with a held chord, levels the sections by their names, and gives an untouched mix a
 first stereo picture and a first balance. Each step is taken only when it is still to do, so a second call

@@ -711,9 +711,11 @@ void ApiHost::bindLibrary() {
         }
         json out = json::array();
         if (!picks.empty()) {
-            session_.beginEdit("Instruments by name");
-            for (const auto& pick : picks) session_.setSlot(pick.track, 0, pick.spec);
-            session_.endEdit();
+            if (p.value("apply", true)) {  // false: a look at what would be chosen
+                session_.beginEdit("Instruments by name");
+                for (const auto& pick : picks) session_.setSlot(pick.track, 0, pick.spec);
+                session_.endEdit();
+            }
             for (const auto& pick : picks)
                 out.push_back({{"id", pick.track}, {"instrument", pick.instrument}, {"kind", pick.spec.kind}, {"path", pick.spec.path}});
         }
@@ -775,9 +777,11 @@ void ApiHost::bindLibrary() {
         }
         json out = json::array();
         if (!picks.empty()) {
-            session_.beginEdit("Effects by name");
-            for (const auto& pick : picks) session_.setSlot(pick.track, 1, pick.spec);
-            session_.endEdit();
+            if (p.value("apply", true)) {  // false: a look at what would be chosen
+                session_.beginEdit("Effects by name");
+                for (const auto& pick : picks) session_.setSlot(pick.track, 1, pick.spec);
+                session_.endEdit();
+            }
             for (const auto& pick : picks) out.push_back({{"id", pick.track}, {"preset", pick.preset}, {"slot", 1}});
         }
         return json{{"tracks", out}};

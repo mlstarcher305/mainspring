@@ -55,3 +55,45 @@ test('drums get glue, a lead space and a pad width; bass stays dry, and a track 
     await ok(s, 'project.undo', {});
     assert.deepEqual((await ok(s, 'tracks.effectsByName', { tracks: [pad, bass] })).tracks.map((t) => t.id), [pad]);
   }));
+
+test('the finishing touches give a dry sketch on default instruments its sounds and effects, once', () =>
+  withServer([], async (s) => {
+    const faust = (await ok(s, 'session.hello', {})).capabilities.includes('faust');
+    const ids = [];
+    for (const name of ['Bass', 'Strings', 'Lead']) {
+      const t = await ok(s, 'tracks.add', { kind: 'midi', name, clock: 'a' });
+      ids.push(t.id);
+      await ok(s, 'clips.addMidi', { track: t.id, start: 0, length: 4, notes: [{ start: 0, length: 1, pitch: 60, velocity: 0.8 }] });
+    }
+    // A look changes nothing.
+    const steps = (await ok(s, 'project.history', {})).undo.length;
+    const look = await ok(s, 'tracks.instrumentsByName', { tracks: ids, apply: false });
+    const chains = await ok(s, 'tracks.effectsByName', { tracks: ids, apply: false });
+    assert.equal((await ok(s, 'project.history', {})).undo.length, steps);
+    assert.ok((await ok(s, 'project.review', {})).findings.some((f) => f.kind === 'sameSound'));
+    const done = await ok(s, 'project.finish', {});
+    const step = (name) => done.steps.find((x) => x.step === name);
+    if (!faust) {
+      // Nothing this build can load: neither step is taken.
+      assert.deepEqual([look.tracks, chains.tracks], [[], []]);
+      assert.equal(step('sounds'), undefined);
+      assert.equal(step('effects'), undefined);
+      return;
+    }
+    assert.deepEqual(look.tracks.map((t) => t.id), ids);
+    assert.deepEqual(chains.tracks.map((t) => t.preset), ['Wide beside dry', 'Space']);
+    // The server's own bells play the default instrument too, and its drums and bells are dry and named for a chain.
+    assert.equal(step('sounds').method, 'tracks.instrumentsByName');
+    assert.ok(step('sounds').count >= 3);
+    assert.equal(step('effects').method, 'tracks.effectsByName');
+    assert.ok(step('effects').count >= 2);
+    assert.equal(done.steps[0].step, 'sounds');
+    assert.ok(!done.findings.some((f) => f.kind === 'sameSound'));
+    assert.equal((await ok(s, 'project.history', {})).undo.at(-1), 'Finishing touches');
+    assert.equal((await ok(s, 'tracks.get', { track: ids[2] })).slots[1].kind, 'rack');
+    // The second time there is nothing of the kind to do, and a later dry track is left dry: the mix has been started.
+    const pad = await ok(s, 'tracks.add', { kind: 'midi', name: 'Pad', clock: 'a' });
+    await ok(s, 'clips.addMidi', { track: pad.id, start: 0, length: 4, notes: [{ start: 0, length: 1, pitch: 60, velocity: 0.8 }] });
+    const again = await ok(s, 'project.finish', {});
+    assert.ok(!again.steps.some((x) => x.step === 'sounds' || x.step === 'effects'));
+  }));
