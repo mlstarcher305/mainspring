@@ -80,6 +80,9 @@ Right-click a marker:
   **Everything but the drums** and **Every track**, which brings every part back. The bass is the MIDI
   track with the lowest notes in the section. Over the API: `markers.breakDown {id, keep}` with `keep` one
   of `drums`, `rhythm`, `noDrums` or `all`; it is refused when nothing would be left playing.
+  At the bottom, **Write a part on every empty track** gives each track with nothing in the section a part
+  from the chords under it, picked by the track's name ([CHORDS.md](CHORDS.md), "A part on every empty
+  track"); over the API that is `clips.partsFromChords` with the section's `from` and `to` in quarters.
 - **Fade this section** > **Out** or **In** writes a fade over the section as volume automation on the
   groups (and any tracks) that go straight to the mix outputs: out falls from the level at the section's
   start to silence at its end, in rises from silence to the level at its end. The ramp is bent so it sounds

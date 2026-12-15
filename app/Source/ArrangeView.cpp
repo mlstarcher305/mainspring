@@ -1330,7 +1330,23 @@ private:
                     if (safe && safe->owner_.host_.session().breakDownSection(marker.id, keep, error) < 0)
                         safe->owner_.host_.log(juce::String(error));
                 });
-            menu.addSubMenu("Tracks in this section", playing, open && section && any);
+            // The tracks with nothing here get a part from the chords under the section.
+            if (!owner_.state_.clocks.empty()) {
+                const std::string clockId = owner_.state_.clocks.front().id;
+                playing.addSeparator();
+                playing.addItem("Write a part on every empty track", !owner_.state_.clocks.front().chords.empty(), false,
+                                [safe, marker, clockId, sectionFrom, sectionTo] {
+                                    if (!safe) return;
+                                    auto& session = safe->owner_.host_.session();
+                                    std::string error;
+                                    const auto written = session.partsFromChords(clockId, session.quarterAt(clockId, sectionFrom),
+                                                                                 session.quarterAt(clockId, sectionTo), error);
+                                    if (written.empty()) safe->owner_.host_.log("Parts from the chords: " + juce::String(error));
+                                    else safe->owner_.host_.log("Wrote a part on " + juce::String(static_cast<int>(written.size())) + (written.size() == 1 ? " track" : " tracks"));
+                                });
+            }
+            juce::ignoreUnused(any);
+            menu.addSubMenu("Tracks in this section", playing, open && section);
         }
         {
             // A fade over the section, written as volume automation on what reaches the mix outputs.
