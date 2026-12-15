@@ -8455,6 +8455,45 @@ export const commands = [
   },
   {
     "namespace": "markers",
+    "verb": "drum-feel",
+    "method": "markers.drumFeel",
+    "summary": "Put a section's drums in half time or double time.",
+    "description": "A half-time chorus or a double-time last verse without rewriting the beat. On each drum track (trigger tracks and tracks with a Drum Machine) the clips are cut at the section's edges, and what they play inside it is changed: `half` spreads it over twice the time, so the first half of each clip fills the clip and the backbeat lands half as often; `double` plays it twice, each time in half the time. A clip written as a pattern keeps its text and gets a cycle twice or half as long; other clips are unlinked and become plain notes. The tempo, the other tracks and the drums outside the section stay as they are. One undo step. Refused when the marker starts no section or no drum clip plays in it.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The marker the section starts at."
+      },
+      {
+        "name": "feel",
+        "flag": "feel",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "enum": [
+          "half",
+          "double"
+        ],
+        "description": "`half` (the default) or `double`."
+      }
+    ],
+    "example": {
+      "name": "The chorus in half time",
+      "argv": [
+        "markers",
+        "drum-feel",
+        "m1",
+        "--feel",
+        "half"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
     "verb": "remove-section",
     "method": "markers.removeSection",
     "summary": "Take a section out: the stretch from a marker to the next one, with the marker.",

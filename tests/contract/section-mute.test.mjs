@@ -77,3 +77,41 @@ test('a section is thinned to its drums, to drums and bass, and brought back', (
     assert.equal((await s.rpc('markers.breakDown', { id: verse.id, keep: 'some' })).error?.code, -32602);
     assert.equal((await s.rpc('markers.breakDown', { id: 'm99', keep: 'all' })).error?.code, 1001);
   }));
+
+test("a section's drums go to half time and double time", () =>
+  withServer([], async (s) => {
+    const clock = await ok(s, 'clocks.add', { bpm: 120 });
+    const kit = await ok(s, 'tracks.add', { kind: 'trigger', name: 'Kit', clock: clock.id });
+    const keys = await ok(s, 'tracks.add', { kind: 'midi', name: 'Keys', clock: clock.id });
+    const beat = Array.from({ length: 24 }, (_, q) => ({ start: q, length: 0.25, pitch: q % 2 ? 38 : 36 }));
+    await ok(s, 'clips.addMidi', { track: kit.id, start: 0, length: 24, notes: beat });  // 0 to 12 s
+    await ok(s, 'clips.addMidi', { track: keys.id, start: 0, length: 24, notes: [{ start: 0, length: 24, pitch: 60 }] });
+    await ok(s, 'markers.add', { seconds: 0, name: 'Intro' });
+    const verse = await ok(s, 'markers.add', { seconds: 4, name: 'Verse' });
+    await ok(s, 'markers.add', { seconds: 8, name: 'Chorus' });
+    // The verse is quarters 8 to 16.
+    const heard = async () => {
+      const c = (await ok(s, 'tracks.get', { track: kit.id })).clips.find((x) => x.start === 8 && x.length === 8);
+      const offset = c.offset ?? 0;
+      return c.notes.filter((n) => n.start >= offset && n.start < offset + c.length).map((n) => `${n.start - offset}:${n.pitch}`);
+    };
+    const before = (await ok(s, 'project.history', {})).undo.length;
+
+    assert.equal((await ok(s, 'markers.drumFeel', { id: verse.id })).clips, 1);
+    assert.deepEqual(await heard(), ['0:36', '2:38', '4:36', '6:38']);
+    assert.equal((await ok(s, 'tracks.get', { track: keys.id })).clips.length, 1, 'the other parts are not cut');
+    const history = (await ok(s, 'project.history', {})).undo;
+    assert.equal(history.length, before + 1);
+    assert.equal(history.at(-1), 'Half-time drums');
+    await ok(s, 'project.undo', {});
+
+    assert.equal((await ok(s, 'markers.drumFeel', { id: verse.id, feel: 'double' })).clips, 1);
+    assert.equal((await heard()).length, 16);
+    assert.deepEqual((await heard()).slice(0, 3), ['0:36', '0.5:38', '1:36']);
+    await ok(s, 'project.undo', {});
+
+    assert.equal((await s.rpc('markers.drumFeel', { id: 'nothing' })).error?.code, 1001);
+    assert.equal((await s.rpc('markers.drumFeel', { id: verse.id, feel: 'triple' })).error?.code, -32602);
+    await ok(s, 'tracks.remove', { track: kit.id });
+    assert.equal((await s.rpc('markers.drumFeel', { id: verse.id })).error?.code, 1004, 'no drums there');
+  }));

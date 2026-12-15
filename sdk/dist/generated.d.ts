@@ -4245,6 +4245,19 @@ export type MarkersBreakDownResult = {
     clips: number;
     marker: Marker;
 };
+/** Parameters of markers.drumFeel. */
+export interface MarkersDrumFeelParams {
+    /** The marker the section starts at. */
+    id: MarkerId;
+    /** `half` (the default) or `double`. */
+    feel?: "half" | "double";
+}
+/** Result of markers.drumFeel. */
+export type MarkersDrumFeelResult = {
+    /** How many drum clips were changed. */
+    clips: number;
+    marker: Marker;
+};
 /** Parameters of markers.removeSection. */
 export interface MarkersRemoveSectionParams {
     /** The marker the section starts at. */
@@ -6316,6 +6329,10 @@ export interface Methods {
         params: MarkersBreakDownParams;
         result: MarkersBreakDownResult;
     };
+    "markers.drumFeel": {
+        params: MarkersDrumFeelParams;
+        result: MarkersDrumFeelResult;
+    };
     "markers.removeSection": {
         params: MarkersRemoveSectionParams;
         result: MarkersRemoveSectionResult;
@@ -8301,6 +8318,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         breakDown: (params: MarkersBreakDownParams) => Promise<MarkersBreakDownResult>;
+        /**
+         * Put a section's drums in half time or double time.
+         * A half-time chorus or a double-time last verse without rewriting the beat. On each drum track (trigger tracks and tracks with a Drum Machine) the clips are cut at the section's edges, and what they play inside it is changed: `half` spreads it over twice the time, so the first half of each clip fills the clip and the backbeat lands half as often; `double` plays it twice, each time in half the time. A clip written as a pattern keeps its text and gets a cycle twice or half as long; other clips are unlinked and become plain notes. The tempo, the other tracks and the drums outside the section stay as they are. One undo step. Refused when the marker starts no section or no drum clip plays in it.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        drumFeel: (params: MarkersDrumFeelParams) => Promise<MarkersDrumFeelResult>;
         /**
          * Take a section out: the stretch from a marker to the next one, with the marker.
          * A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The stretch is taken out on every track and what came after moves earlier, as `project.deleteTime` does over that stretch (see it for what moves). The section's marker goes with it. One undo step. Refused when nothing comes after the marker.

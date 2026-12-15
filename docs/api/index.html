@@ -309,6 +309,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#markers.fadeSection">markers.fadeSection</a>
 <a href="#markers.muteTrack">markers.muteTrack</a>
 <a href="#markers.breakDown">markers.breakDown</a>
+<a href="#markers.drumFeel">markers.drumFeel</a>
 <a href="#markers.removeSection">markers.removeSection</a>
 <a href="#markers.moveSection">markers.moveSection</a>
 <a href="#markers.resizeSection">markers.resizeSection</a>
@@ -14275,6 +14276,49 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;params&quot;: {
     &quot;id&quot;: &quot;m9&quot;,
     &quot;keep&quot;: &quot;drums&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="markers.drumFeel"><h3>markers.drumFeel</h3><p class="sum">Put a section's drums in half time or double time.</p>
+<p class="desc">A half-time chorus or a double-time last verse without rewriting the beat. On each drum track (trigger tracks and tracks with a Drum Machine) the clips are cut at the section's edges, and what they play inside it is changed: `half` spreads it over twice the time, so the first half of each clip fills the clip and the backbeat lands half as often; `double` plays it twice, each time in half the time. A clip written as a pattern keeps its text and gets a cycle twice or half as long; other clips are unlinked and become plain notes. The tempo, the other tracks and the drums outside the section stay as they are. One undo step. Refused when the marker starts no section or no drum clip plays in it.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>id</code> <span class="req">required</span></td><td><code>MarkerId</code></td><td>The marker the section starts at. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>feel</code></td><td><code>&quot;half&quot; | &quot;double&quot;</code></td><td>`half` (the default) or `double`. <span style="color:var(--muted)">(one of &quot;half&quot;, &quot;double&quot;)</span></td></tr>
+</table>
+<div>Result: <code>{ /** How many drum clips were changed. */ clips: number; marker: Marker; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">The chorus in half time <span style="font-weight:400">(after tracks.add, clips.addMidi, clips.addMidi, markers.add)</span></div>
+<pre>await ms.markers.drumFeel({ id: &quot;m1&quot;, feel: &quot;half&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.drumFeel&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;m1&quot;,
+    &quot;feel&quot;: &quot;half&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;clips&quot;: 1,
+  &quot;marker&quot;: {
+    &quot;id&quot;: &quot;m1&quot;,
+    &quot;name&quot;: &quot;Chorus&quot;,
+    &quot;seconds&quot;: 2,
+    &quot;colour&quot;: null,
+    &quot;end&quot;: null
+  }
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown marker is not found</div>
+<pre>await ms.markers.drumFeel({ id: &quot;m9&quot;, feel: &quot;half&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.drumFeel&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;m9&quot;,
+    &quot;feel&quot;: &quot;half&quot;
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
 </section>

@@ -3744,6 +3744,23 @@ Example, the chorus without its drums:
 signalbox markers break-down m1 noDrums
 ```
 
+### signalbox markers drum-feel
+
+Put a section's drums in half time or double time.
+
+```
+signalbox markers drum-feel <id> [--feel <string>]
+```
+
+- `<id>` (string): The marker the section starts at.
+- `--feel` ("half" | "double"): `half` (the default) or `double`.
+
+Example, the chorus in half time:
+
+```sh
+signalbox markers drum-feel m1 --feel half
+```
+
 ### signalbox markers remove-section
 
 Take a section out: the stretch from a marker to the next one, with the marker.

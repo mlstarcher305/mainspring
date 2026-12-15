@@ -1470,6 +1470,15 @@ private:
                     else safe->owner_.host_.log(juce::String(notes) + (factor < 1.0 ? " notes play softer" : " notes play louder"));
                     safe->owner_.repaint();
                 });
+            // The drums at half or twice their pace while the tempo and the other parts stay.
+            levels.addSeparator();
+            for (const bool half : {true, false})
+                levels.addItem(half ? "With the drums in half time" : "With the drums in double time", [safe, marker, half] {
+                    if (!safe) return;
+                    std::string error;
+                    if (safe->owner_.host_.session().sectionDrumFeel(marker.id, half, error) < 0) safe->owner_.host_.log(juce::String(error));
+                    safe->owner_.repaint();
+                });
             menu.addSubMenu("Play this section", levels, open && section);
         }
         }

@@ -1052,6 +1052,16 @@ public:
     // when the marker starts no section, `keep` is unknown, or nothing would
     // be left playing (no drum track there, or only drums).
     int breakDownSection(const std::string& markerId, const std::string& keep, std::string& error);
+    // The drums of a section in half time or double time: on each drum track
+    // (trigger tracks and MIDI tracks whose instrument does not follow the
+    // song's key) the clips are cut at the section's edges and what they play
+    // there is spread over twice the time, the second half falling away, or
+    // played twice in half the time each. A clip written as a pattern keeps
+    // its text and gets a cycle twice or half as long; other clips are
+    // unlinked and rewritten as plain notes. One undo step, "Half-time drums"
+    // or "Double-time drums". Returns the clips changed, or -1 with `error`
+    // when the marker starts no section or no drum clip plays in it.
+    int sectionDrumFeel(const std::string& markerId, bool halfTime, std::string& error);
     // Takes a section out with its marker (deleteTime over it). One undo step.
     bool deleteSection(const std::string& markerId, std::string& error);
     // Swaps a section with the one after it (`later`) or before it, with

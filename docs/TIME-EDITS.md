@@ -140,6 +140,13 @@ Right-click a marker:
   they are (**Fade this section** and gain lanes are for those). Over the API this is
   `markers.scaleVelocities` with the marker's `id` and a `factor` from 0.25 to 2; it returns how many
   `notes` changed.
+  Under those, **With the drums in half time** and **With the drums in double time** change the pace of
+  the drums alone: the tempo and the other parts stay. Half time spreads what each drum clip plays in the
+  section over twice the time, so the backbeat lands half as often (a heavy chorus, a breakdown); double
+  time plays it twice, each time in half the time (a last verse that pushes). Drum clips are cut at the
+  section's edges; a clip written as a pattern keeps its text and gets a cycle twice or half as long, and
+  other clips are unlinked and become plain notes. Over the API this is `markers.drumFeel` with the
+  marker's `id` and `feel` `half` or `double`; it returns how many `clips` changed.
 - **Make this section** has **Twice as long** and **Half as long**. Twice as long repeats everything in
   the section straight after it and leaves the marker where it is, so the verse simply goes round again.
   Half as long takes the second half out; the cut sits on the bar line nearest the middle (by the first
