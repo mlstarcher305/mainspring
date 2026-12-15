@@ -5486,3 +5486,16 @@ TEST_CASE("a pedal note under the chords: the key's first note, or the first cho
     CHECK(part[1].pitch == 43);
     CHECK(part[1].start == doctest::Approx(2.0));
 }
+
+TEST_CASE("a bass line in octaves: low on the beat, an octave up between the beats") {
+    using namespace signalbox;
+    const std::vector<ChordPoint> song = {{0.0, 0, "maj", -1}, {2.0, 9, "min", 4}};
+    const auto line = notesFromChords(song, 0.0, 4.0, ChordPart::BassOctaves, 4.0);
+    REQUIRE(line.size() == 8);
+    const int want[] = {36, 48, 36, 48, 28, 40, 28, 40};  // C, then the E under A minor over E
+    for (size_t i = 0; i < line.size(); ++i) {
+        CHECK(line[i].pitch == want[i]);
+        CHECK(line[i].start == doctest::Approx(0.5 * static_cast<double>(i)));
+        CHECK(line[i].length == doctest::Approx(0.4375));
+    }
+}

@@ -71,7 +71,7 @@ signalbox clocks set-chords A '[{"at":0,"root":0,"type":"maj"},{"at":4,"root":9,
 ## Chords as notes
 
 `clips.fromChords {track, part?, from?, to?}` makes a MIDI clip on the track from the chords of its clock.
-`part` is `chords` (the default), `bass`, `arpeggio`, `stabs`, `offbeat`, `bassEighths`, `bassFifths`, `bassWalk`, `bassKick`, `pedal`, `melody` or `line`; `from` and `to` are quarters of the clock and default
+`part` is `chords` (the default), `bass`, `arpeggio`, `stabs`, `offbeat`, `bassEighths`, `bassFifths`, `bassWalk`, `bassOctaves`, `bassKick`, `pedal`, `melody` or `line`; `from` and `to` are quarters of the clock and default
 to the first chord and the end of the bar the last chord starts in. It returns the clip. The notes are
 ordinary notes afterwards, so the other note tools ([QUANTIZE.md](QUANTIZE.md)) work on them.
 
@@ -85,6 +85,10 @@ signalbox clips from-chords bass --part bass
 on the same clock play in the stretch (note 36, the `bd` of a pattern), each held until the next kick or
 for a quarter. Change the beat and write it again to get the new rhythm. It needs a kick to follow, so it
 is refused on a stretch without one; in the chord menu it is **Bass line on the kick drum**.
+
+`bassOctaves` plays the bass note in eighths, low on each quarter and an octave up on the eighth after
+it: the bouncing bass of disco and house, which sits well on the Disco and Four on the floor beats. In the
+chord menu it is **Bass line in octaves**.
 
 `pedal` holds one low note under every chord while the harmony moves above it: the first note of the
 clock's key, or the root of the first chord in the stretch when the clock has no key. The note is struck

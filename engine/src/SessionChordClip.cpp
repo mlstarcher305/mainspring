@@ -81,7 +81,7 @@ std::string Session::clipFromChords(const std::string& trackId, ChordPart part, 
         return {};
     }
     const bool bass = part == ChordPart::Bass || part == ChordPart::BassEighths || part == ChordPart::BassFifths ||
-                      part == ChordPart::BassWalk || part == ChordPart::BassKick;
+                      part == ChordPart::BassWalk || part == ChordPart::BassKick || part == ChordPart::BassOctaves;
     renameClip(trackId, id, part == ChordPart::Pedal ? "Pedal note" : bass ? "Bass line" : part == ChordPart::Arpeggio ? "Arpeggio" : part == ChordPart::Melody ? "Melody" : part == ChordPart::Line ? "Line" : "Chords");
     return id;
 }
