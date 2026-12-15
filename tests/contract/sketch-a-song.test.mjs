@@ -22,7 +22,7 @@ test('the sketch-a-song guide runs from a template to a finished outline', () =>
     // One section in which every part plays.
     const { clips } = await ok(s, 'clips.partsFromChords', { clock, beat: 'Boom bap' });
     const parts = clips.map((c) => c.part).sort();
-    assert.deepEqual(parts, ['arpeggio', 'bassFifths', 'beat', 'chords', 'melody']);
+    assert.deepEqual(parts, ['bassFifths', 'beat', 'chords', 'line', 'strum']);
     const length = clips[0].clip.length;
     assert.equal(length, 16, 'four bars');
 

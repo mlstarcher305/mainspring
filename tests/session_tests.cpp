@@ -4626,6 +4626,22 @@ TEST_CASE("parts from the chords fill every empty track of the clock") {
                     if (c.id == w.clip) CHECK(c.name == "Disco");
     }
     CHECK(s.partsFromChords("nothing", -1.0, -1.0, error).empty());
+    // Names pick the strum and the slow line: a guitar strums, and an organ beside the keys plays a line.
+    s.undo();
+    const std::string guitar = s.addTrack(TrackKind::Midi, "Guitar");
+    const std::string organ = s.addTrack(TrackKind::Midi, "Organ");
+    const auto band = s.partsFromChords(clock, -1.0, -1.0, error);
+    REQUIRE(band.size() == 5);
+    for (const auto& w : band) {
+        if (w.track == keys) CHECK(w.part == "chords");
+        if (w.track == guitar) CHECK(w.part == "strum");
+        if (w.track == organ) CHECK(w.part == "line");
+    }
+    s.undo();
+    // An organ on its own plays the chords.
+    s.removeTrack(keys);
+    for (const auto& w : s.partsFromChords(clock, -1.0, -1.0, error))
+        if (w.track == organ) CHECK(w.part == "chords");
 }
 
 TEST_CASE("a track is doubled an octave away with clips of its own") {

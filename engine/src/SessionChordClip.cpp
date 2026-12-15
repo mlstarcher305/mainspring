@@ -153,25 +153,32 @@ std::vector<Session::ChordPartClip> Session::partsFromChords(const std::string& 
             pitched.emplace_back(t.id, t.name);
         }
     }
-    // Three pitched parts at most: a name claims one, the rest are handed out in track order.
+    // A name claims a part; what is left is handed chords, an arpeggio and a melody in track order. The
+    // strum and the slow line go only to tracks whose names ask for them.
     struct Role {
         ChordPart part;
         const char* id;
         std::vector<const char*> words;
+        std::vector<const char*> second;  // names that take the part only when no first word did
+        bool nameOnly = false;
         std::string track;
     };
     Role roles[] = {
-        {ChordPart::Chords, "chords", {"pad", "keys", "piano", "organ", "string", "chord"}, {}},
-        {ChordPart::Arpeggio, "arpeggio", {"arp", "pluck", "guitar", "harp", "kalimba"}, {}},
+        {ChordPart::Chords, "chords", {"keys", "piano", "chord", "rhodes"}, {"pad", "organ", "string", "choir"}},
+        {ChordPart::Arpeggio, "arpeggio", {"arp", "pluck", "harp", "kalimba"}, {}},
         {ChordPart::Melody, "melody", {"lead", "melody", "flute", "vocal", "voice"}, {}},
+        {ChordPart::Strum, "strum", {"guitar", "strum", "ukulele", "banjo"}, {}, true},
+        {ChordPart::Line, "line", {}, {"pad", "organ", "string", "choir"}, true},
     };
     std::vector<bool> used(pitched.size(), false);
+    for (const bool second : {false, true})
+        for (auto& role : roles)
+            for (size_t i = 0; i < pitched.size(); ++i)
+                if (!used[i] && role.track.empty() && named(pitched[i].second, second ? role.second : role.words))
+                    role.track = pitched[i].first, used[i] = true;
     for (auto& role : roles)
         for (size_t i = 0; i < pitched.size(); ++i)
-            if (!used[i] && role.track.empty() && named(pitched[i].second, role.words)) role.track = pitched[i].first, used[i] = true;
-    for (auto& role : roles)
-        for (size_t i = 0; i < pitched.size(); ++i)
-            if (!used[i] && role.track.empty()) role.track = pitched[i].first, used[i] = true;
+            if (!role.nameOnly && !used[i] && role.track.empty()) role.track = pitched[i].first, used[i] = true;
 
     // Nothing to fill: refuse before an undo step is opened.
     if (pitched.empty() && bass.empty() && drums.empty()) {

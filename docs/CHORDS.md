@@ -131,13 +131,15 @@ clips and has no clip in the stretch gets a part:
 | Track | Part |
 | --- | --- |
 | the first with "bass" in its name | `bassFifths`: roots and fifths |
-| up to three other pitched tracks | `chords`, `arpeggio` and `melody` |
+| other pitched tracks, by name | `chords`, `arpeggio`, `melody`, `strum` or `line` |
+| up to three pitched tracks whose names say nothing | the `chords`, `arpeggio` and `melody` still free, in track order |
 | the first drum track (a trigger track, one with the Drum Machine, or one named Drums, Kit, Perc or Beat) | `beat`: a stock beat as a pattern clip (the Backbeat, or the one `beat` names, such as `"Disco"`; the names are in [DRUMS.md](DRUMS.md)) |
 
-A name picks among the three pitched parts (Pad, Keys, Piano, Organ or Strings for the chords; Arp, Pluck,
-Guitar, Harp or Kalimba for the arpeggio; Lead, Melody, Flute or Voice for the melody) and the rest are
-handed out in track order. Tracks that already have a clip there are left alone, so a second call fills
-only what is still empty. It returns `{clock, clips: [{track, part, clip}]}`.
+A name picks the part: Keys, Piano or Chords play the chords; Arp, Pluck, Harp or Kalimba the arpeggio; Lead,
+Melody, Flute or Voice the melody; Guitar, Strum, Ukulele or Banjo strummed chords. A Pad, Organ, Strings or
+Choir plays the chords when no keyboard is there, and a slow line through them when one is, so a band of
+Guitar, Piano and Organ gets a strum, the chords and a line. Tracks that already have a clip there are left
+alone, so a second call fills only what is still empty. It returns `{clock, clips: [{track, part, clip}]}`.
 
 ```js
 await sb.clocks.writeChords({ clock: 'A', text: 'Am F | C G' });
