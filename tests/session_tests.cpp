@@ -5649,3 +5649,33 @@ TEST_CASE("sections marked from where the playing tracks change") {
     s.undo();
     CHECK(s.markers().empty());
 }
+
+TEST_CASE("strummed chords: down, down up, up down up from the bar line") {
+    using namespace signalbox;
+    const std::vector<ChordPoint> song = {{0.0, 0, "maj7", -1}, {2.0, 9, "min", -1}};
+    const auto strum = notesFromChords(song, 0.0, 4.0, ChordPart::Strum, 4.0);
+    // Strokes at 0 and 1 (down, four notes of Cmaj7), 1.5 (up, three), then A minor: 2.5 up, 3 down, 3.5 up.
+    std::vector<std::pair<double, int>> strokes;  // where each stroke starts, and how many notes it has
+    for (const auto& n : strum) {
+        const double at = std::round(n.start * 2.0) / 2.0;
+        if (strokes.empty() || std::abs(strokes.back().first - at) > 1e-6) strokes.emplace_back(at, 0);
+        ++strokes.back().second;
+        CHECK(n.start - at >= -1e-9);
+        CHECK(n.start - at < 0.1);
+        CHECK(n.length >= 0.1);
+    }
+    const std::vector<std::pair<double, int>> want = {{0.0, 4}, {1.0, 4}, {1.5, 3}, {2.5, 3}, {3.0, 3}, {3.5, 3}};
+    CHECK(strokes == want);
+    // A down stroke rises and is louder than an up stroke, which falls.
+    CHECK(strum[0].pitch < strum[1].pitch);
+    CHECK(strum[8].pitch > strum[9].pitch);
+    CHECK(strum[0].velocity > strum[8].velocity);
+    CHECK(strum[0].start < strum[1].start);
+    // No stroke of the first chord rings into the second.
+    for (const auto& n : strum)
+        if (n.start < 2.0) CHECK(n.start + n.length <= 2.0 + 1e-9);
+    // A stretch that starts in the middle of a bar keeps the pattern's place in the bar.
+    const auto late = notesFromChords(song, 3.0, 4.0, ChordPart::Strum, 4.0);
+    REQUIRE(!late.empty());
+    CHECK(late.front().start == doctest::Approx(0.0));
+}
