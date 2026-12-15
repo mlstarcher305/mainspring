@@ -1,0 +1,77 @@
+{
+  "format": "signalbox-rack-preset",
+  "name": "Room",
+  "description": "A short reverb with the mud taken out below it, for a piano or a guitar. Amount brings the room up, Size makes it larger, Warmth darkens its tail.",
+  "rack": {
+    "type": "audio",
+    "chains": [
+      {
+        "id": "c1",
+        "name": "Room",
+        "devices": [
+          {
+            "id": "d1",
+            "spec": {
+              "kind": "faust",
+              "path": "effects/eq.dsp"
+            }
+          },
+          {
+            "id": "d2",
+            "spec": {
+              "kind": "faust",
+              "path": "effects/reverb.dsp"
+            }
+          }
+        ]
+      }
+    ],
+    "macros": [
+      {
+        "name": "Amount",
+        "maps": [
+          {
+            "device": "d2",
+            "param": "mix",
+            "min": 0.04,
+            "max": 0.4
+          }
+        ]
+      },
+      {
+        "name": "Size",
+        "maps": [
+          {
+            "device": "d2",
+            "param": "decay",
+            "min": 0.4,
+            "max": 2.4
+          },
+          {
+            "device": "d2",
+            "param": "predelay",
+            "min": 20,
+            "max": 45
+          }
+        ]
+      },
+      {
+        "name": "Warmth",
+        "maps": [
+          {
+            "device": "d2",
+            "param": "damping",
+            "min": 12000,
+            "max": 3000
+          },
+          {
+            "device": "d1",
+            "param": "low cut",
+            "min": 60,
+            "max": 140
+          }
+        ]
+      }
+    ]
+  }
+}

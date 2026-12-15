@@ -732,7 +732,7 @@ void ApiHost::bindLibrary() {
                     throw ApiError(errc::NotFound, "No track " + want);
                 only.push_back(want);
             }
-        // A word of the name and the preset for it. Piano and plain guitar are left dry.
+        // A word of the name and the preset for it; the first row that fits wins.
         static const std::vector<std::pair<std::string, std::string>> kWords = {
             {"drums", "Glue"}, {"drum", "Glue"}, {"kit", "Glue"}, {"beat", "Glue"}, {"beats", "Glue"}, {"percussion", "Glue"},
             {"bass", "Low end"}, {"sub", "Low end"},
@@ -741,6 +741,7 @@ void ApiHost::bindLibrary() {
             {"voice", "Space"}, {"flute", "Space"}, {"sax", "Space"}, {"trumpet", "Space"}, {"bells", "Space"}, {"kalimba", "Space"},
             {"pad", "Wide beside dry"}, {"strings", "Wide beside dry"}, {"choir", "Wide beside dry"}, {"organ", "Wide beside dry"},
             {"keys", "Wide beside dry"}, {"rhodes", "Wide beside dry"}, {"synth", "Wide beside dry"},
+            {"piano", "Room"}, {"guitar", "Room"}, {"acoustic", "Room"}, {"harp", "Room"},
         };
         // The presets are made of Faust effects: a build without Faust has nothing to load.
         const bool can = std::find(options_.capabilities.begin(), options_.capabilities.end(), "faust") != options_.capabilities.end();

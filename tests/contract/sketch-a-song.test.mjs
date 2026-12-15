@@ -391,7 +391,7 @@ test('the guide\'s sounds, space and balance: instruments and effects by name, t
     // (The server's drums already play a sound somebody chose, so they keep it.)
     if (faust) {
       assert.deepEqual(sounds.map((t) => t.id), mine);
-      assert.deepEqual(chains.map((t) => t.preset), ['Glue', 'Low end', 'Wide beside dry', 'Space']);
+      assert.deepEqual(chains.map((t) => t.preset), ['Glue', 'Low end', 'Room', 'Wide beside dry', 'Space']);
     } else assert.deepEqual(chains, []);
     const chart = ['G Major, 120 BPM, 4/4', 'Verse:', 'G | Em | C | D', 'Chorus:', 'C | D | G | Em'].join('\n');
     const song = await ok(s, 'project.fromChart', { text: chart, clock });

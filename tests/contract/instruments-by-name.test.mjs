@@ -80,9 +80,10 @@ test('a chart with band brings the players an empty project lacks, inside the sa
     if (faust) {
       const bass = await ok(s, 'tracks.get', { track: made.added[0] });
       assert.equal(bass.slots[0].kind, 'faust');
-      // The bass, the strings and the lead also arrive with a first effect chain; the piano stays dry.
+      // Every added track also arrives with a first effect chain.
       assert.deepEqual(made.effects, [
         { id: made.added[0], preset: 'Low end', slot: 1 },
+        { id: made.added[1], preset: 'Room', slot: 1 },
         { id: made.added[2], preset: 'Wide beside dry', slot: 1 },
         { id: made.added[3], preset: 'Space', slot: 1 },
       ]);
