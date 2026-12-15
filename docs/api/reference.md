@@ -10800,11 +10800,11 @@ await ms.project.describe();
 
 ### project.review
 
-List what stands out in the project: silent parts, missing key or chords, notes outside the key. A second pair of ears for a script or an agent between edits. Each finding has a `kind`, a line of `text`, the ids it is about and the `method` that usually deals with it (null when there is none): `noInstrument` (a track has notes and nothing in its first slot), `mutedTrack` (a muted track holds clips), `emptyTracks` (tracks without clips beside tracks with them), `noKey` and `noChords` (a clock's pitched parts play and it has no key, or no chord, written), `outOfKey` (a pitched track spends a fifth or more of its notes' time outside the clock's key; `percent` says how much; not reported on clocks with key changes), `noBass` and `lowClash` (on a clock with three or more pitched parts, none of them plays mostly below C3, or two or more do; `tracks` names the ones that crowd the low end and `clips.foldNotes` moves one up), `flatDynamics` (a track's sixteen or more notes, outside clips written as a pattern, all have one velocity; `clips.humanize` or `clips.setVelocities` gives them life), `noSections` (eight bars or more and no marker; `markers.fromClips` finds the sections where the tracks change and `markers.writeForm` writes them from text), `emptySection` (nothing plays in a section that is not the last) and `sameThroughout` (three or more sections with the same two or more tracks playing in each), which `markers.arrangeByName` deals with when a section is called Intro, Verse, Bridge, Outro or the like, and `markers.breakDown` section by section otherwise. `noFills` names a drum `track` that plays straight into two or more sections with no fill before any of them (no short clip ending on a marker, no beat with a fill written in); `markers.fillBefore` writes them. `abruptEnd` says a song of eight bars or more stops with two or more tracks playing to the last moment and nothing closing it (no clip named Ending, no fade to silence, no tempo change); `clips.addEnding` writes a held last chord, `markers.fadeOutEnding` a repeat that fades and `clocks.slowEnding` slows into the end. `evenSections` says three or more sections play equally hard although their names tell a verse or an intro from a chorus; `markers.dynamicsByName` sets them by name. `text` is the findings as a list, or "Nothing stands out.". They are things to look at, not errors: a blues is out of its key on purpose. Read-only; it never changes anything. See `project.describe` for what the project holds.
+List what stands out in the project: silent parts, missing key or chords, notes outside the key. A second pair of ears for a script or an agent between edits. Each finding has a `kind`, a line of `text`, the ids it is about and the `method` that usually deals with it (null when there is none): `noInstrument` (a track has notes and nothing in its first slot), `mutedTrack` (a muted track holds clips), `emptyTracks` (tracks without clips beside tracks with them), `noKey` and `noChords` (a clock's pitched parts play and it has no key, or no chord, written), `outOfKey` (a pitched track spends a fifth or more of its notes' time outside the clock's key; `percent` says how much; not reported on clocks with key changes), `noBass` and `lowClash` (on a clock with three or more pitched parts, none of them plays mostly below C3, or two or more do; `tracks` names the ones that crowd the low end and `clips.foldNotes` moves one up), `flatDynamics` (a track's sixteen or more notes, outside clips written as a pattern, all have one velocity; `clips.humanize` or `clips.setVelocities` gives them life), `noSections` (eight bars or more and no marker; `markers.fromClips` finds the sections where the tracks change and `markers.writeForm` writes them from text), `emptySection` (nothing plays in a section that is not the last) and `sameThroughout` (three or more sections with the same two or more tracks playing in each), which `markers.arrangeByName` deals with when a section is called Intro, Verse, Bridge, Outro or the like, and `markers.breakDown` section by section otherwise. `noFills` names a drum `track` that plays straight into two or more sections with no fill before any of them (no short clip ending on a marker, no beat with a fill written in); `markers.fillBefore` writes them. `abruptEnd` says a song of eight bars or more stops with two or more tracks playing to the last moment and nothing closing it (no clip named Ending, no fade to silence, no tempo change); `clips.addEnding` writes a held last chord, `markers.fadeOutEnding` a repeat that fades and `clocks.slowEnding` slows into the end. `evenSections` says three or more sections play equally hard although their names tell a verse or an intro from a chorus; `markers.dynamicsByName` sets them by name. `evenFaders` and `allCentre` say the mix has not been started: four or more tracks have clips and every fader is at one level, or every pan is in the middle; `tracks.roughLevels` and `tracks.spreadPans` give a first balance and a first stereo picture. `text` is the findings as a list, or "Nothing stands out.". They are things to look at, not errors: a blues is out of its key on purpose. Read-only; it never changes anything. See `project.describe` for what the project holds.
 
 No parameters.
 
-Result: `{ findings: Array<{ kind: "noInstrument" | "mutedTrack" | "emptyTracks" | "noKey" | "noChords" | "outOfKey" | "noBass" | "lowClash" | "flatDynamics" | "noSections" | "emptySection" | "sameThroughout" | "noFills" | "abruptEnd" | "evenSections"; text: string; /** The method that usually deals with it. */ method: string | null; track?: TrackId; tracks?: TrackId[]; clock?: ClockId; marker?: string | null; percent?: number; }>; text: string; }`
+Result: `{ findings: Array<{ kind: "noInstrument" | "mutedTrack" | "emptyTracks" | "noKey" | "noChords" | "outOfKey" | "noBass" | "lowClash" | "flatDynamics" | "noSections" | "emptySection" | "sameThroughout" | "noFills" | "abruptEnd" | "evenSections" | "evenFaders" | "allCentre"; text: string; /** The method that usually deals with it. */ method: string | null; track?: TrackId; tracks?: TrackId[]; clock?: ClockId; marker?: string | null; percent?: number; }>; text: string; }`
 
 OSC: not available.
 
@@ -17048,6 +17048,236 @@ await ms.markers.fadeOutEnding();
   "jsonrpc": "2.0",
   "id": 1,
   "method": "markers.fadeOutEnding",
+  "params": {}
+}
+```
+
+```json
+// error 1004
+```
+
+### markers.repeatLifted
+
+Play the last chorus once more, a step higher. The oldest trick for a last chorus: play it again and take the song up. The section at `id` (left out: the last section whose name starts with Chorus, Refrain or Hook and that holds clips) is played once more right after itself, as `markers.duplicateSection` does, and everything from the repeat to the end of the song moves up by `semitones`: the notes on every pitched track, the chords, and the key where a clock has one, as `markers.transposeSection` does with `key` and `toEnd`. What follows the chorus, an outro for instance, moves later and stays in the new key. Drum tracks and audio clips are repeated but not transposed. One undo step. The app has this on the timeline's menu as Repeat the last chorus. Refused when no section is named for a chorus and no `id` is given, when the marker starts no section, or when the section holds no clips.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `MarkerId` | no | The marker of the section to repeat. Left out: the last section named Chorus, Refrain or Hook. (1 to 64 characters) |
+| `semitones` | `number` | no | How far up the repeat and what follows go. Default 2, a whole tone. (≥ 1, ≤ 4) |
+
+Result: `{ /** How many clips were transposed. */ clips: number; /** The repeat's marker. */ marker: Marker; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`, `markers.changed`
+
+Example, The chorus once more, a tone up (after clips.addMidi, markers.add, clocks.setChords):
+
+```ts
+await ms.markers.repeatLifted();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.repeatLifted",
+  "params": {}
+}
+```
+
+```json
+{
+  "clips": 1,
+  "marker": {
+    "colour": null,
+    "end": null,
+    "id": "m2",
+    "name": "Chorus",
+    "seconds": 4
+  }
+}
+```
+
+Example, Without a section named for a chorus it is refused:
+
+```ts
+await ms.markers.repeatLifted();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.repeatLifted",
+  "params": {}
+}
+```
+
+```json
+// error 1004
+```
+
+### markers.addBridge
+
+Add a bridge before the last chorus: new bars, chords of the key and a part on every track. A song of verses and choruses wants to go somewhere else once before the end. This opens an empty section of `bars` bars named Bridge before the marker `before` (left out: the last marker whose name starts with Chorus, Refrain or Hook), as `markers.insertSection` does, so everything from there on moves later. It then writes four chords of the key over it on the first clock, each for a quarter of the bridge, that leave home and end on the chord that leads back: `vi | IV | ii | V` in a major key, `VI | VII | iv | V` in a minor one (`chords` returns them as written, to read or to change with `clocks.writeChords`). Last, every track gets a part from those chords, as `clips.partsFromChords` does; `clips` lists them and is empty when no track could take one. One undo step. `markers.arrangeByName` afterwards lets the drums and the lead sit out of it, and `markers.dynamicsByName` brings it down. The app has this on the timeline's menu as Add a bridge before the last chorus. Refused when no section is named for a chorus and no `before` is given, when the first clock has no key at the marker, or when the key's scale has no such chords.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `before` | `MarkerId` | no | The marker the bridge leads into. Left out: the last marker named Chorus, Refrain or Hook. (1 to 64 characters) |
+| `bars` | `4 \| 8 \| 16` | no | How long the bridge is. Default 8. (one of 4, 8, 16) |
+
+Result: `{ /** The bridge's marker. */ marker: Marker; /** The chords written, bar by bar, by their places in the key. */ chords: string; /** What was written, one entry per track. */ clips: Array<{ track: TrackId; part: "chords" | "arpeggio" | "melody" | "strum" | "line" | "bassFifths" | "beat"; clip: Clip; }>; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`, `markers.changed`, `clocks.changed`
+
+Example, Four bars before the chorus (after clocks.setKey, clips.addMidi, markers.add):
+
+```ts
+await ms.markers.addBridge({ bars: 4 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.addBridge",
+  "params": {
+    "bars": 4
+  }
+}
+```
+
+```json
+{
+  "chords": "vi | IV | ii | V",
+  "clips": [
+    {
+      "clip": {
+        "id": "c2",
+        "lane": 0,
+        "length": 16,
+        "loop": 4,
+        "muted": false,
+        "name": "Backbeat",
+        "notes": [
+          {
+            "length": 1,
+            "pitch": 36,
+            "start": 0,
+            "velocity": 0.8
+          },
+          {
+            "length": 0.5,
+            "pitch": 42,
+            "start": 0,
+            "velocity": 0.8
+          },
+          {
+            "length": 0.5,
+            "pitch": 42,
+            "start": 0.5,
+            "velocity": 0.8
+          },
+          {
+            "length": 1,
+            "pitch": 38,
+            "start": 1,
+            "velocity": 0.8
+          },
+          {
+            "length": 0.5,
+            "pitch": 42,
+            "start": 1,
+            "velocity": 0.8
+          },
+          {
+            "length": 0.5,
+            "pitch": 42,
+            "start": 1.5,
+            "velocity": 0.8
+          },
+          {
+            "length": 0.5,
+            "pitch": 36,
+            "start": 2,
+            "velocity": 0.8
+          },
+          {
+            "length": 0.5,
+            "pitch": 42,
+            "start": 2,
+            "velocity": 0.8
+          },
+          {
+            "length": 0.5,
+            "pitch": 36,
+            "start": 2.5,
+            "velocity": 0.8
+          },
+          {
+            "length": 0.5,
+            "pitch": 42,
+            "start": 2.5,
+            "velocity": 0.8
+          },
+          {
+            "length": 1,
+            "pitch": 38,
+            "start": 3,
+            "velocity": 0.8
+          },
+          {
+            "length": 0.5,
+            "pitch": 42,
+            "start": 3,
+            "velocity": 0.8
+          },
+          {
+            "length": 0.5,
+            "pitch": 42,
+            "start": 3.5,
+            "velocity": 0.8
+          }
+        ],
+        "pattern": {
+          "cycle": 4,
+          "text": "bd ~ [bd bd] ~, ~ sn ~ sn, hh*8"
+        },
+        "start": 8,
+        "type": "midi"
+      },
+      "part": "beat",
+      "track": "drums"
+    }
+  ],
+  "marker": {
+    "colour": null,
+    "end": null,
+    "id": "m2",
+    "name": "Bridge",
+    "seconds": 4
+  }
+}
+```
+
+Example, Without a section named for a chorus it is refused:
+
+```ts
+await ms.markers.addBridge();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.addBridge",
   "params": {}
 }
 ```

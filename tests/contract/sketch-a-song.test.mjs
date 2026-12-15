@@ -1,6 +1,6 @@
 // The script of docs/guides/sketch-a-song.md, call for call: a template, a chord chart, a part on every
 // track, a whole song from the one section, a break, an ending and a first stereo picture; then the
-// guide's second route, from a whole chart, and its finishing touches.
+// guide's second route, from a whole chart, its longer form and its finishing touches.
 // SPDX-License-Identifier: MIT
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -55,6 +55,8 @@ test('the sketch-a-song guide runs from a template to a finished outline', () =>
     assert.ok(loose.clips >= 3 && loose.notes >= loose.clips);
     const spread = await ok(s, 'tracks.spreadPans', {});
     assert.ok(spread.tracks.some((t) => t.pan < 0) && spread.tracks.some((t) => t.pan > 0));
+    const balance = await ok(s, 'tracks.roughLevels', {});
+    assert.ok(balance.tracks.some((t) => t.role === 'bass') && balance.tracks.some((t) => t.role === 'support'));
 
     // Read back: the intro has no bass, the first chorus has every part.
     const outline = await ok(s, 'markers.outline', { clock });
@@ -117,7 +119,7 @@ test('the guide\'s finishing touches: fills, crashes, levels by section name and
     await ok(s, 'clips.partsFromChords', { clock });
     await ok(s, 'markers.arrangeByName', {});
     const before = (await ok(s, 'project.review', {})).findings.map((f) => f.kind);
-    for (const kind of ['flatDynamics', 'noFills', 'abruptEnd']) assert.ok(before.includes(kind), kind);
+    for (const kind of ['flatDynamics', 'noFills', 'abruptEnd', 'evenFaders', 'allCentre']) assert.ok(before.includes(kind), kind);
 
     const fills = await ok(s, 'markers.fillBefore', {});
     assert.deepEqual(fills.clips.map((c) => c.start), [4, 20, 36, 52, 68], 'the bar before each section');
@@ -129,7 +131,41 @@ test('the guide\'s finishing touches: fills, crashes, levels by section name and
     assert.ok(levels.sections.every((x) => x.gain > 0.7 && x.gain < 0.9));
     const ending = await ok(s, 'clips.addEnding', { clock });
     assert.equal(ending.from, 80);
+    const spread = await ok(s, 'tracks.spreadPans', {});
+    assert.ok(spread.tracks.length >= 2);
+    const balance = await ok(s, 'tracks.roughLevels', {});
+    assert.deepEqual([...new Set(balance.tracks.map((t) => t.role))].sort(), ['bass', 'support']);
     const after = (await ok(s, 'project.review', {})).findings.map((f) => f.kind);
     // What is left is the audio track nobody has recorded on yet.
     assert.deepEqual(after, ['emptyTracks']);
+  }));
+
+test('the guide\'s longer form: a bridge before the last chorus and that chorus again a tone up', () =>
+  withServer([], async (s) => {
+    const chart = ['Intro:', 'G | C', 'Verse:', 'G | Em | C | D', 'Chorus:', 'C | D | G | Em',
+                   'Verse:', 'G | Em | C | D', 'Chorus:', 'C | D | G | Em', 'Outro:', 'C | G'].join('\n');
+    await ok(s, 'project.new', { template: 'band' });
+    const clock = 'A';
+    await ok(s, 'clocks.setKey', { clock, root: 7, scale: 'major' });
+    await ok(s, 'clocks.writeChart', { clock, text: chart });
+    await ok(s, 'clips.partsFromChords', { clock });
+
+    const bridge = await ok(s, 'markers.addBridge', { bars: 8 });
+    assert.equal(bridge.chords, 'vi | vi | IV | IV | ii | ii | V | V');
+    assert.equal(bridge.clips.length, 5, 'a part on every MIDI track');
+    const lifted = await ok(s, 'markers.repeatLifted', { semitones: 2 });
+    assert.ok(lifted.clips >= 5);
+    await ok(s, 'markers.arrangeByName', {});
+
+    const outline = await ok(s, 'markers.outline', { clock });
+    assert.deepEqual(outline.sections.map((x) => [x.name, x.bar, x.chords]), [
+      ['Intro', 1, 'G | C'], ['Verse', 3, 'G | Em | C | D'], ['Chorus', 7, 'C | D | G | Em'],
+      ['Verse', 11, 'G | Em | C | D'], ['Bridge', 15, 'Em | Em | C | C | Am | Am | D | D'],
+      ['Chorus', 23, 'C | D | G | Em'], ['Chorus', 27, 'D | E | A | F#m'], ['Outro', 31, 'D | A'],
+    ]);
+    const named = Object.fromEntries((await ok(s, 'tracks.list', {})).tracks.map((t) => [t.id, t.name]));
+    // The drums rest through the bridge and come back for the chorus after it.
+    assert.deepEqual(outline.sections[4].tracks.map((id) => named[id]), ['Bass', 'Guitar', 'Piano']);
+    assert.deepEqual(outline.sections[5].tracks.map((id) => named[id]), ['Drums', 'Bass', 'Guitar', 'Piano', 'Organ']);
+    assert.deepEqual((await ok(s, 'clocks.get', { clock })).keyChanges.map((k) => [k.at, k.name]), [[104, 'A Major']]);
   }));

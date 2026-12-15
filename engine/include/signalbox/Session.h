@@ -545,7 +545,9 @@ public:
     // the middle. Signal tracks are passed over. One undo step. Returns each
     // track whose pan changed with its new pan; nothing and an error when
     // fewer than two tracks are left to put on the sides.
-    std::vector<std::pair<std::string, float>> spreadPans(const std::vector<std::string>& trackIds, double width, std::string& error);
+    // With `apply` false nothing moves: the list says what would.
+    std::vector<std::pair<std::string, float>> spreadPans(const std::vector<std::string>& trackIds, double width, std::string& error,
+                                                          bool apply = true);
     // A first balance by what each part is, for a sketch whose faders nobody
     // has touched: drum tracks at 0.8, the bass (by name, or a MIDI track
     // whose notes lie low) and a track named Lead, Vox, Vocal, Voice, Melody
@@ -558,7 +560,8 @@ public:
         std::string id, role;
         float gain = 0.8f;
     };
-    std::vector<RoughLevel> roughLevels(const std::vector<std::string>& trackIds, std::string& error);
+    // With `apply` false nothing moves: the list says what would.
+    std::vector<RoughLevel> roughLevels(const std::vector<std::string>& trackIds, std::string& error, bool apply = true);
     bool setMuted(const std::string& id, bool muted);
     bool setSolo(const std::string& id, bool solo);
     bool setArmed(const std::string& id, bool armed);
@@ -1096,6 +1099,27 @@ public:
     // in `marker`; -1 with `error` when there are no markers, no section
     // holds clips, or nothing reaches the mix outputs.
     int endOnFadingRepeat(std::string& marker, std::string& error);
+    // The last chorus once more and higher: the section at `markerId` (empty:
+    // the last section named Chorus, Refrain or Hook that has clips) is
+    // played again right after itself (duplicateSection) and everything from
+    // the repeat to the end of the song moves up by `semitones` (1 to 4),
+    // chords and key with it (transposeSection with the key, to the end). One
+    // undo step, "Lifted repeat". Returns the clips transposed and the
+    // repeat's marker in `marker`; -1 with `error` when no section is named
+    // for a chorus, the marker starts no section, or it holds no clips.
+    int repeatSectionLifted(const std::string& markerId, int semitones, std::string& marker, std::string& error);
+    // A bridge before a chorus: an empty section of `bars` bars (4, 8 or 16)
+    // named Bridge opens before the marker (`beforeMarkerId`; empty: the last
+    // marker named Chorus, Refrain or Hook), gets four chords of the key that
+    // go somewhere else and end on the dominant ("vi | IV | ii | V" in a
+    // major key, "VI | VII | iv | V" in a minor one, each for a quarter of
+    // the bridge), and every track gets a part from them (partsFromChords).
+    // One undo step, "Add a bridge". Returns the bridge's marker, with the
+    // chords as written in `chords` and the clips in `parts`; empty with
+    // `error` when no section is named for a chorus, the first clock has no
+    // key at the marker, or its scale has no such chords.
+    std::string addBridge(const std::string& beforeMarkerId, int bars, std::vector<ChordPartClip>& parts, std::string& chords,
+                          std::string& error);
     int muteSectionTrack(const std::string& markerId, const std::string& trackId, bool muted, std::string& error);
     // A section thinned to some of its parts in one step, each of the others
     // muted there as muteSectionTrack does and the kept ones brought back:

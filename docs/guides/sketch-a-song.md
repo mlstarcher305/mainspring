@@ -51,6 +51,8 @@ ordinary clip to open and change afterwards.
    Outro's marker fades the song out instead, or as well.
 9. **A first mix.** Right-click a track header and choose
    **Pan the tracks apart**. Drums, bass and the lead stay in the middle.
+   **Set rough levels by part**, just under it, sets the faders: drums in
+   front, the bass just under them, the accompaniment a step back.
    Then File > Export Mix with **Normalize** ticked gives a WAV file at a
    sensible level ([Mixing](../MIXING.md)).
 
@@ -90,9 +92,10 @@ for (const m of markers.filter((m) => m.name === 'Chorus')) {
 await sb.clocks.slowEnding({ clock, bars: 2 });
 await sb.clips.addEnding({ clock, bars: 2 });
 
-// Loosen the playing a little, give the parts a first stereo picture, then listen.
+// Loosen the playing a little, give the parts a first stereo picture and a first balance, then listen.
 await sb.project.humanize({ timing: 0.01, velocity: 0.05 });
 await sb.tracks.spreadPans({});
+await sb.tracks.roughLevels({});
 await sb.transport.play({});
 sb.close();
 ```
@@ -136,18 +139,36 @@ In the app the same three steps are **Paste a chord chart here**, **Write a part
 (both on a chord's menu) and **Let parts sit out by section name** (right-click the timeline). With a key
 set, the chart can be written by the chords' places in the key instead: `I | IV` for the intro above.
 
+## A bridge and a lifted last chorus
+
+A song of verses and choruses often wants one new idea before the end and a last chorus that stands
+above the others. Two calls add both to the chart above, and they go between `partsFromChords` and
+`arrangeByName` so the bridge gets its rests along with the rest of the song:
+
+```js
+await sb.markers.addBridge({ bars: 8 });           // before the last chorus: vi | IV | ii | V of the key, a part on every track
+await sb.markers.repeatLifted({ semitones: 2 });  // the last chorus once more, a whole tone up, the key changing with it
+```
+
+The bridge starts away from the home chord and ends on the fifth, so it leads back into the chorus; the
+drums and the highest part rest through it once `arrangeByName` has run. Everything after the lifted
+chorus moves up with it, so the outro above ends in A Major. In the app these are **Add a bridge before
+the last chorus** and **Repeat the last chorus** (right-click the timeline).
+
 ## Finishing touches
 
 An arrangement made this way still plays like a machine: every note at one strength, the drums running
-straight through each change, and the last bar simply stopping. `project.review` says as much (it reports
-`flatDynamics`, `noFills` and `abruptEnd`). Four more calls deal with all three, carrying on from the
-script above:
+straight through each change, the last bar simply stopping, and a mix nobody has started. `project.review`
+says as much (it reports `flatDynamics`, `noFills`, `abruptEnd`, `evenFaders` and `allCentre`). Six more
+calls deal with all of it, carrying on from the script above:
 
 ```js
 await sb.markers.fillBefore({});      // a drum fill in the bar before each section, the fills taking turns
 await sb.markers.crash({});           // a crash cymbal where the drums start a section
 await sb.markers.dynamicsByName({});  // verses under the choruses, the intro and outro lower still
 await sb.clips.addEnding({ clock: 'A' });  // a held last chord
+await sb.tracks.spreadPans({});       // drums, bass and lead in the middle, the rest either side
+await sb.tracks.roughLevels({});      // drums in front, the bass just under, the accompaniment a step back
 console.log((await sb.project.review({})).text);
 ```
 
@@ -155,7 +176,8 @@ Write the fills and crashes after the parts sit out, so the crashes land only wh
 come in.
 In the app these are **Add a drum fill before this section** > **A fill before every section** and
 **A crash cymbal on** > **Every section's first beat** (right-click a marker), **Play the sections softer
-or louder by their names** and **End the song on a held chord** (right-click the timeline). For a key
+or louder by their names** and **End the song on a held chord** (right-click the timeline), then **Pan the
+tracks apart** and **Set rough levels by part** (right-click a track header). For a key
 change into the last chorus, see **Transpose this section** > **From here to the end**
 ([TIME-EDITS.md](../TIME-EDITS.md)).
 

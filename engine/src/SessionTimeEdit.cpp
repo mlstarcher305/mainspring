@@ -264,6 +264,116 @@ int Session::endOnFadingRepeat(std::string& marker, std::string& error) {
     return fadeSection(marker, true, error);
 }
 
+int Session::repeatSectionLifted(const std::string& markerId, int semitones, std::string& marker, std::string& error) {
+    marker.clear();
+    if (semitones < 1 || semitones > 4) {
+        error = "A lift is 1 to 4 semitones up";
+        return -1;
+    }
+    std::vector<std::string> all;
+    for (const auto& t : tracks_) all.push_back(t.id);
+    std::string source = markerId;
+    if (source.empty()) {
+        // The last chorus: the last section named for one that has clips.
+        auto sorted = markers_;
+        std::stable_sort(sorted.begin(), sorted.end(), [](const MarkerInfo& x, const MarkerInfo& y) { return x.seconds < y.seconds; });
+        for (const auto& m : sorted) {
+            std::string lower;
+            for (char ch : m.name) lower += static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+            bool chorus = false;
+            for (const char* word : {"chorus", "refrain", "hook"}) chorus = chorus || lower.rfind(word, 0) == 0;
+            double a = 0.0, b = 0.0;
+            if (chorus && sectionRange(m.id, a, b) && !clipsBetween(all, a, b).empty()) source = m.id;
+        }
+        if (source.empty()) {
+            error = "No section is called Chorus: name one, or say which section to repeat";
+            return -1;
+        }
+    } else {
+        double a = 0.0, b = 0.0;
+        if (!sectionRange(source, a, b)) {
+            error = "No section starts at marker '" + source + "'";
+            return -1;
+        }
+        if (clipsBetween(all, a, b).empty()) {
+            error = "This section holds no clips to repeat";
+            return -1;
+        }
+    }
+    EditScope editScope(*this, "Lifted repeat");
+    marker = duplicateSection(source, error);
+    if (marker.empty()) return -1;
+    return transposeSection(marker, semitones, error, true, true);
+}
+
+std::string Session::addBridge(const std::string& beforeMarkerId, int bars, std::vector<ChordPartClip>& parts, std::string& chords,
+                               std::string& error) {
+    parts.clear();
+    chords.clear();
+    if (bars != 4 && bars != 8 && bars != 16) {
+        error = "A bridge is 4, 8 or 16 bars";
+        return {};
+    }
+    const MarkerInfo* target = nullptr;
+    auto sorted = markers_;
+    std::stable_sort(sorted.begin(), sorted.end(), [](const MarkerInfo& x, const MarkerInfo& y) { return x.seconds < y.seconds; });
+    for (const auto& m : sorted) {
+        if (!beforeMarkerId.empty()) {
+            if (m.id == beforeMarkerId) target = &m;
+            continue;
+        }
+        std::string lower;
+        for (char ch : m.name) lower += static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+        for (const char* word : {"chorus", "refrain", "hook"})
+            if (lower.rfind(word, 0) == 0) target = &m;  // the last one wins
+    }
+    if (!target) {
+        error = beforeMarkerId.empty() ? "No section is called Chorus: name one, or say which section the bridge leads into"
+                                       : "No marker '" + beforeMarkerId + "'";
+        return {};
+    }
+    const auto clocks = state().clocks;
+    if (clocks.empty()) {
+        error = "The project has no clock";
+        return {};
+    }
+    const ClockInfo& info = clocks.front();
+    double at = quarterAt(info.id, target->seconds);
+    // A marker on a bar line: seconds and back leaves a hair of error, which would show in the clips' starts.
+    if (info.map) {
+        const double line = info.map->nextBarAtOrAfter(at - 1e-6);
+        if (std::abs(line - at) < 1e-6) at = line;
+    }
+    const auto key = info.keyAt(at);
+    const ScaleDef* scale = findScale(key.second);
+    if (key.second.empty() || !scale) {
+        error = "The bridge's chords are written in the song's key: set one first";
+        return {};
+    }
+    // Somewhere else for eight bars, ending on the chord that leads home.
+    const bool minor = (scale->mask & (1u << 3)) != 0 && (scale->mask & (1u << 4)) == 0;
+    const std::vector<std::string> steps = minor ? std::vector<std::string>{"VI", "VII", "iv", "V"} : std::vector<std::string>{"vi", "IV", "ii", "V"};
+    for (const auto& step : steps) {
+        int root = 0;
+        std::string type;
+        if (!parseChordNumeral(step, key.first, scale->mask, root, type)) {
+            error = std::string("The key's scale (") + scale->name + ") has no chord on " + step + " for a bridge";
+            return {};
+        }
+    }
+    for (const auto& step : steps)
+        for (int b = 0; b < bars / 4; ++b) chords += (chords.empty() ? "" : " | ") + step;
+    const std::string before = target->id;
+    EditScope editScope(*this, "Add a bridge");
+    const std::string marker = insertSection(before, bars, "Bridge", error);
+    if (marker.empty()) return {};
+    double end = at;
+    if (!writeChords(info.id, chords, at, end, error)) return marker;
+    std::string ignored;  // a song with no free track there still gets the section and its chords
+    parts = partsFromChords(info.id, at, end, ignored);
+    return marker;
+}
+
 namespace {
 // Which parts a section's name sends out, by the word the name starts with.
 struct SitOutRule {

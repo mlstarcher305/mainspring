@@ -1210,7 +1210,7 @@ int Session::removeTracksAndGroups(const std::vector<std::string>& ids) {
 }
 
 std::vector<std::pair<std::string, float>> Session::spreadPans(const std::vector<std::string>& trackIds, double width,
-                                                              std::string& error) {
+                                                              std::string& error, bool apply) {
     std::vector<std::pair<std::string, float>> changed;
     if (!std::isfinite(width) || width < 0.1 || width > 1.0) {
         error = "width is 0.1 to 1";
@@ -1259,6 +1259,12 @@ std::vector<std::pair<std::string, float>> Session::spreadPans(const std::vector
         for (const auto& t : state().tracks)
             if (t.id == id && std::abs(t.pan - pan) > 1e-4f) any = true;
     if (!any) return changed;
+    if (!apply) {  // a look only: what would move
+        for (const auto& [id, pan] : wanted)
+            for (const auto& t : state().tracks)
+                if (t.id == id && std::abs(t.pan - pan) > 1e-4f) changed.emplace_back(id, pan);
+        return changed;
+    }
     EditScope editScope(*this, "Pan the tracks apart");
     for (const auto& [id, pan] : wanted)
         for (const auto& t : state().tracks)
@@ -1269,7 +1275,7 @@ std::vector<std::pair<std::string, float>> Session::spreadPans(const std::vector
     return changed;
 }
 
-std::vector<Session::RoughLevel> Session::roughLevels(const std::vector<std::string>& trackIds, std::string& error) {
+std::vector<Session::RoughLevel> Session::roughLevels(const std::vector<std::string>& trackIds, std::string& error, bool apply) {
     std::vector<RoughLevel> changed;
     for (const auto& id : trackIds)
         if (!findModel(id)) {
@@ -1313,7 +1319,7 @@ std::vector<Session::RoughLevel> Session::roughLevels(const std::vector<std::str
     for (const auto& w : wanted)
         for (const auto& t : state().tracks)
             if (t.id == w.id && std::abs(t.gain - w.gain) > 1e-4f) changed.push_back(w);
-    if (changed.empty()) return changed;
+    if (changed.empty() || !apply) return changed;
     EditScope editScope(*this, "Rough levels");
     for (const auto& w : changed) setGain(w.id, w.gain);
     return changed;

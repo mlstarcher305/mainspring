@@ -3294,7 +3294,7 @@ export type ProjectDescribeResult = {
 /** Result of project.review. */
 export type ProjectReviewResult = {
     findings: Array<{
-        kind: "noInstrument" | "mutedTrack" | "emptyTracks" | "noKey" | "noChords" | "outOfKey" | "noBass" | "lowClash" | "flatDynamics" | "noSections" | "emptySection" | "sameThroughout" | "noFills" | "abruptEnd" | "evenSections";
+        kind: "noInstrument" | "mutedTrack" | "emptyTracks" | "noKey" | "noChords" | "outOfKey" | "noBass" | "lowClash" | "flatDynamics" | "noSections" | "emptySection" | "sameThroughout" | "noFills" | "abruptEnd" | "evenSections" | "evenFaders" | "allCentre";
         text: string;
         /** The method that usually deals with it. */
         method: string | null;
@@ -4327,6 +4327,40 @@ export type MarkersFadeOutEndingResult = {
     /** How many groups and tracks got the fade. */
     strips: number;
     marker: Marker;
+};
+/** Parameters of markers.repeatLifted. */
+export interface MarkersRepeatLiftedParams {
+    /** The marker of the section to repeat. Left out: the last section named Chorus, Refrain or Hook. */
+    id?: MarkerId;
+    /** How far up the repeat and what follows go. Default 2, a whole tone. */
+    semitones?: number;
+}
+/** Result of markers.repeatLifted. */
+export type MarkersRepeatLiftedResult = {
+    /** How many clips were transposed. */
+    clips: number;
+    /** The repeat's marker. */
+    marker: Marker;
+};
+/** Parameters of markers.addBridge. */
+export interface MarkersAddBridgeParams {
+    /** The marker the bridge leads into. Left out: the last marker named Chorus, Refrain or Hook. */
+    before?: MarkerId;
+    /** How long the bridge is. Default 8. */
+    bars?: 4 | 8 | 16;
+}
+/** Result of markers.addBridge. */
+export type MarkersAddBridgeResult = {
+    /** The bridge's marker. */
+    marker: Marker;
+    /** The chords written, bar by bar, by their places in the key. */
+    chords: string;
+    /** What was written, one entry per track. */
+    clips: Array<{
+        track: TrackId;
+        part: "chords" | "arpeggio" | "melody" | "strum" | "line" | "bassFifths" | "beat";
+        clip: Clip;
+    }>;
 };
 /** Parameters of markers.muteTrack. */
 export interface MarkersMuteTrackParams {
@@ -6564,6 +6598,14 @@ export interface Methods {
         params: Record<string, never>;
         result: MarkersFadeOutEndingResult;
     };
+    "markers.repeatLifted": {
+        params: MarkersRepeatLiftedParams;
+        result: MarkersRepeatLiftedResult;
+    };
+    "markers.addBridge": {
+        params: MarkersAddBridgeParams;
+        result: MarkersAddBridgeResult;
+    };
     "markers.muteTrack": {
         params: MarkersMuteTrackParams;
         result: MarkersMuteTrackResult;
@@ -8310,7 +8352,7 @@ export declare class GeneratedApi {
         describe: () => Promise<ProjectDescribeResult>;
         /**
          * List what stands out in the project: silent parts, missing key or chords, notes outside the key.
-         * A second pair of ears for a script or an agent between edits. Each finding has a `kind`, a line of `text`, the ids it is about and the `method` that usually deals with it (null when there is none): `noInstrument` (a track has notes and nothing in its first slot), `mutedTrack` (a muted track holds clips), `emptyTracks` (tracks without clips beside tracks with them), `noKey` and `noChords` (a clock's pitched parts play and it has no key, or no chord, written), `outOfKey` (a pitched track spends a fifth or more of its notes' time outside the clock's key; `percent` says how much; not reported on clocks with key changes), `noBass` and `lowClash` (on a clock with three or more pitched parts, none of them plays mostly below C3, or two or more do; `tracks` names the ones that crowd the low end and `clips.foldNotes` moves one up), `flatDynamics` (a track's sixteen or more notes, outside clips written as a pattern, all have one velocity; `clips.humanize` or `clips.setVelocities` gives them life), `noSections` (eight bars or more and no marker; `markers.fromClips` finds the sections where the tracks change and `markers.writeForm` writes them from text), `emptySection` (nothing plays in a section that is not the last) and `sameThroughout` (three or more sections with the same two or more tracks playing in each), which `markers.arrangeByName` deals with when a section is called Intro, Verse, Bridge, Outro or the like, and `markers.breakDown` section by section otherwise. `noFills` names a drum `track` that plays straight into two or more sections with no fill before any of them (no short clip ending on a marker, no beat with a fill written in); `markers.fillBefore` writes them. `abruptEnd` says a song of eight bars or more stops with two or more tracks playing to the last moment and nothing closing it (no clip named Ending, no fade to silence, no tempo change); `clips.addEnding` writes a held last chord, `markers.fadeOutEnding` a repeat that fades and `clocks.slowEnding` slows into the end. `evenSections` says three or more sections play equally hard although their names tell a verse or an intro from a chorus; `markers.dynamicsByName` sets them by name. `text` is the findings as a list, or "Nothing stands out.". They are things to look at, not errors: a blues is out of its key on purpose. Read-only; it never changes anything. See `project.describe` for what the project holds.
+         * A second pair of ears for a script or an agent between edits. Each finding has a `kind`, a line of `text`, the ids it is about and the `method` that usually deals with it (null when there is none): `noInstrument` (a track has notes and nothing in its first slot), `mutedTrack` (a muted track holds clips), `emptyTracks` (tracks without clips beside tracks with them), `noKey` and `noChords` (a clock's pitched parts play and it has no key, or no chord, written), `outOfKey` (a pitched track spends a fifth or more of its notes' time outside the clock's key; `percent` says how much; not reported on clocks with key changes), `noBass` and `lowClash` (on a clock with three or more pitched parts, none of them plays mostly below C3, or two or more do; `tracks` names the ones that crowd the low end and `clips.foldNotes` moves one up), `flatDynamics` (a track's sixteen or more notes, outside clips written as a pattern, all have one velocity; `clips.humanize` or `clips.setVelocities` gives them life), `noSections` (eight bars or more and no marker; `markers.fromClips` finds the sections where the tracks change and `markers.writeForm` writes them from text), `emptySection` (nothing plays in a section that is not the last) and `sameThroughout` (three or more sections with the same two or more tracks playing in each), which `markers.arrangeByName` deals with when a section is called Intro, Verse, Bridge, Outro or the like, and `markers.breakDown` section by section otherwise. `noFills` names a drum `track` that plays straight into two or more sections with no fill before any of them (no short clip ending on a marker, no beat with a fill written in); `markers.fillBefore` writes them. `abruptEnd` says a song of eight bars or more stops with two or more tracks playing to the last moment and nothing closing it (no clip named Ending, no fade to silence, no tempo change); `clips.addEnding` writes a held last chord, `markers.fadeOutEnding` a repeat that fades and `clocks.slowEnding` slows into the end. `evenSections` says three or more sections play equally hard although their names tell a verse or an intro from a chorus; `markers.dynamicsByName` sets them by name. `evenFaders` and `allCentre` say the mix has not been started: four or more tracks have clips and every fader is at one level, or every pan is in the middle; `tracks.roughLevels` and `tracks.spreadPans` give a first balance and a first stereo picture. `text` is the findings as a list, or "Nothing stands out.". They are things to look at, not errors: a blues is out of its key on purpose. Read-only; it never changes anything. See `project.describe` for what the project holds.
          */
         review: () => Promise<ProjectReviewResult>;
         /**
@@ -8625,6 +8667,18 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         fadeOutEnding: () => Promise<MarkersFadeOutEndingResult>;
+        /**
+         * Play the last chorus once more, a step higher.
+         * The oldest trick for a last chorus: play it again and take the song up. The section at `id` (left out: the last section whose name starts with Chorus, Refrain or Hook and that holds clips) is played once more right after itself, as `markers.duplicateSection` does, and everything from the repeat to the end of the song moves up by `semitones`: the notes on every pitched track, the chords, and the key where a clock has one, as `markers.transposeSection` does with `key` and `toEnd`. What follows the chorus, an outro for instance, moves later and stays in the new key. Drum tracks and audio clips are repeated but not transposed. One undo step. The app has this on the timeline's menu as Repeat the last chorus. Refused when no section is named for a chorus and no `id` is given, when the marker starts no section, or when the section holds no clips.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        repeatLifted: (params?: MarkersRepeatLiftedParams) => Promise<MarkersRepeatLiftedResult>;
+        /**
+         * Add a bridge before the last chorus: new bars, chords of the key and a part on every track.
+         * A song of verses and choruses wants to go somewhere else once before the end. This opens an empty section of `bars` bars named Bridge before the marker `before` (left out: the last marker whose name starts with Chorus, Refrain or Hook), as `markers.insertSection` does, so everything from there on moves later. It then writes four chords of the key over it on the first clock, each for a quarter of the bridge, that leave home and end on the chord that leads back: `vi | IV | ii | V` in a major key, `VI | VII | iv | V` in a minor one (`chords` returns them as written, to read or to change with `clocks.writeChords`). Last, every track gets a part from those chords, as `clips.partsFromChords` does; `clips` lists them and is empty when no track could take one. One undo step. `markers.arrangeByName` afterwards lets the drums and the lead sit out of it, and `markers.dynamicsByName` brings it down. The app has this on the timeline's menu as Add a bridge before the last chorus. Refused when no section is named for a chorus and no `before` is given, when the first clock has no key at the marker, or when the key's scale has no such chords.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        addBridge: (params?: MarkersAddBridgeParams) => Promise<MarkersAddBridgeResult>;
         /**
          * Silence one track over a section, or bring it back: drop the drums in the intro.
          * A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The track's clips that cross the section's edges are cut there, and its clips inside the section are muted (or, with `muted: false`, unmuted). The rest of the track plays as before, and nothing is removed, so the part can come back. One undo step; none when the clips were already so. Refused when the marker starts no section.

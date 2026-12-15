@@ -224,6 +224,19 @@ Right-click a marker:
   section and move just the one chosen: the lead an octave higher for the last chorus, or the bass an octave
   lower in the bridge. The chords and the key stay as they are. Over the API that is `tracks: [...]`, with
   any number of semitones.
+  **Repeat the last chorus**, on the timeline's own menu (right-click a lane) once the song has markers,
+  does the whole move in one step: the last section named Chorus (or Refrain, or Hook) is played once more
+  right after itself, and the repeat and everything after it go up **A semitone higher** or **A whole tone
+  higher**, chords and key included. An outro after the chorus moves later and stays in the new key. Over
+  the API: `markers.repeatLifted {id?, semitones?}`, where `id` picks another section to repeat.
+- **Add a bridge before the last chorus**, on the same menu, gives a verse and chorus song the one place it
+  goes somewhere else. Eight empty bars named Bridge open before the last section called Chorus (the rest
+  of the song moves later), four chords of the key are written over them that leave home and end on the
+  chord that leads back (vi, IV, ii and V in a major key; VI, VII, iv and V in a minor one), and every track
+  gets a part from those chords, as **Write a part on every empty track** would. It needs a key (the key
+  button) and is one undo step. Afterwards **Let parts sit out by section name** takes the drums and the
+  lead out of it. Over the API: `markers.addBridge {before?, bars?}` with 4, 8 or 16 bars, which returns the
+  bridge's marker, the chords as written and the clips.
 
 The last marker's section ends where the last clip ends. Each is one step to undo, and they move exactly
 what the time edits above move.
@@ -303,7 +316,9 @@ nothing plays, sections that all have the same tracks (pointing at `markers.arra
 sections have names such as Intro and Verse to go by), drums that play straight into every section with
 no fill (`markers.fillBefore`), a song that just stops with its parts still playing (`clips.addEnding`,
 or `markers.fadeOutEnding` for a fade), and three or more sections that all play equally hard although
-their names tell a verse from a chorus (`markers.dynamicsByName`). Each finding names the track, clock or marker
+their names tell a verse from a chorus (`markers.dynamicsByName`), and a mix nobody has started: four or
+more tracks with every fader at one level (`tracks.roughLevels`) or every pan in the middle
+(`tracks.spreadPans`). Each finding names the track, clock or marker
 and the `method` that usually deals with it, and `text` lists them (or says "Nothing stands out."). They
 are things to look at, and some are meant: a blues leaves its key on purpose. It changes nothing.
 
