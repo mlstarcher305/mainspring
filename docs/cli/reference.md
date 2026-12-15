@@ -3779,6 +3779,23 @@ Example, the chorus without its drums:
 signalbox markers break-down m1 noDrums
 ```
 
+### signalbox markers stagger
+
+Bring a section's tracks in one by one, or take them out one by one.
+
+```
+signalbox markers stagger <id> [--direction <string>]
+```
+
+- `<id>` (string): The marker the section starts at.
+- `--direction` ("in" | "out"): `in` (the default) or `out`.
+
+Example, the other part waits two bars for the kit:
+
+```sh
+signalbox markers stagger m1 --direction in
+```
+
 ### signalbox markers drum-feel
 
 Put a section's drums in half time or double time.

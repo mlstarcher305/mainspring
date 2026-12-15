@@ -5928,3 +5928,49 @@ TEST_CASE("a turnaround writes the dominant of a section's first chord in the ba
     CHECK(s.turnaroundBeforeSection(chorus, true, chord, error) == -1);
     CHECK(s.history().undo.size() == written + 1);
 }
+
+TEST_CASE("a section's tracks are brought in one by one") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string kit = s.addTrack("trigger", "Kit");
+    std::string clock, error;
+    for (const auto& t : s.state().tracks)
+        if (t.id == kit) clock = t.clock;
+    ClipNote n;
+    n.start = 0.0;
+    n.length = 1.0;
+    n.pitch = 64;
+    s.addMidiClip(keys, 0.0, 16.0, {n});
+    const std::string intro = s.addMarker(0.0, "Intro");
+    const size_t steps = s.history().undo.size();
+    // One track is nothing to stagger.
+    CHECK(s.staggerSection(intro, false, error) == -1);
+    CHECK(s.staggerSection("nothing", false, error) == -1);
+    CHECK(s.history().undo.size() == steps);
+    n.pitch = 36;
+    s.addMidiClip(kit, 0.0, 16.0, {n});
+    const size_t withKit = s.history().undo.size();
+    auto mutedUntil = [&](const std::string& track) {
+        double until = 0.0;
+        for (const auto& t : s.state().tracks)
+            if (t.id == track)
+                for (const auto& c : t.clips)
+                    if (c.muted) until = std::max(until, c.start + c.length);
+        return until;
+    };
+    // Four bars, two tracks: the kit plays from the start although it is the lower track, the keys wait two bars.
+    CHECK(s.staggerSection(intro, false, error) == 1);
+    CHECK(s.history().undo.size() == withKit + 1);
+    CHECK(s.history().undo.back() == "Bring the tracks in");
+    CHECK(mutedUntil(kit) == doctest::Approx(0.0));
+    CHECK(mutedUntil(keys) == doctest::Approx(8.0));
+    s.undo();
+    CHECK(mutedUntil(keys) == doctest::Approx(0.0));
+    // Out: the keys leave for the last two bars.
+    CHECK(s.staggerSection(intro, true, error) == 1);
+    CHECK(mutedUntil(keys) == doctest::Approx(16.0));
+    CHECK(mutedUntil(kit) == doctest::Approx(0.0));
+}

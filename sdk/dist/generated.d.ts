@@ -4275,6 +4275,19 @@ export type MarkersBreakDownResult = {
     clips: number;
     marker: Marker;
 };
+/** Parameters of markers.stagger. */
+export interface MarkersStaggerParams {
+    /** The marker the section starts at. */
+    id: MarkerId;
+    /** `in` (the default) or `out`. */
+    direction?: "in" | "out";
+}
+/** Result of markers.stagger. */
+export type MarkersStaggerResult = {
+    /** How many pieces were muted. */
+    clips: number;
+    marker: Marker;
+};
 /** Parameters of markers.drumFeel. */
 export interface MarkersDrumFeelParams {
     /** The marker the section starts at. */
@@ -6384,6 +6397,10 @@ export interface Methods {
         params: MarkersBreakDownParams;
         result: MarkersBreakDownResult;
     };
+    "markers.stagger": {
+        params: MarkersStaggerParams;
+        result: MarkersStaggerResult;
+    };
     "markers.drumFeel": {
         params: MarkersDrumFeelParams;
         result: MarkersDrumFeelResult;
@@ -8389,6 +8406,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         breakDown: (params: MarkersBreakDownParams) => Promise<MarkersBreakDownResult>;
+        /**
+         * Bring a section's tracks in one by one, or take them out one by one.
+         * An intro or an outro in one call. The tracks playing in the section are put in order: the drums, then the bass (the MIDI track with the lowest notes there), then the rest from the top. The section's bars of the first clock are shared out evenly, a whole number of bars a step. With `in` the first track plays from the start and each next one is silent until its step; with `out` the last in that order leaves first and the first plays to the end. Clips are cut at those bar lines and the pieces are muted, as `markers.muteTrack` does; nothing is removed, so `markers.breakDown` with `all` brings every part back. One undo step. Refused when the marker starts no section, when fewer than two tracks play in it or when it is shorter than two bars.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        stagger: (params: MarkersStaggerParams) => Promise<MarkersStaggerResult>;
         /**
          * Put a section's drums in half time or double time.
          * A half-time chorus or a double-time last verse without rewriting the beat. On each drum track (trigger tracks and tracks with a Drum Machine) the clips are cut at the section's edges, and what they play inside it is changed: `half` spreads it over twice the time, so the first half of each clip fills the clip and the backbeat lands half as often; `double` plays it twice, each time in half the time. A clip written as a pattern keeps its text and gets a cycle twice or half as long; other clips are unlinked and become plain notes. The tempo, the other tracks and the drums outside the section stay as they are. One undo step. Refused when the marker starts no section or no drum clip plays in it.

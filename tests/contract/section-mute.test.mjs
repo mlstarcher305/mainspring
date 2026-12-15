@@ -115,3 +115,46 @@ test("a section's drums go to half time and double time", () =>
     await ok(s, 'tracks.remove', { track: kit.id });
     assert.equal((await s.rpc('markers.drumFeel', { id: verse.id })).error?.code, 1004, 'no drums there');
   }));
+
+test("a section's tracks come in one by one, or leave one by one", () =>
+  withServer([], async (s) => {
+    const clock = await ok(s, 'clocks.add', { bpm: 120 });
+    const keys = await ok(s, 'tracks.add', { kind: 'midi', name: 'Keys', clock: clock.id });
+    const low = await ok(s, 'tracks.add', { kind: 'midi', name: 'Low', clock: clock.id });
+    const kit = await ok(s, 'tracks.add', { kind: 'trigger', name: 'Kit', clock: clock.id });
+    const n = (pitch) => [{ start: 0, length: 1, pitch }];
+    // Six bars: quarters 0 to 24, which is 0 to 12 seconds.
+    await ok(s, 'clips.addMidi', { track: keys.id, start: 0, length: 24, notes: n(64) });
+    await ok(s, 'clips.addMidi', { track: low.id, start: 0, length: 24, notes: n(36) });
+    await ok(s, 'clips.addMidi', { track: kit.id, start: 0, length: 24, notes: n(36) });
+    const intro = await ok(s, 'markers.add', { seconds: 0, name: 'Intro' });
+    const before = (await ok(s, 'project.history', {})).undo.length;
+
+    // The kit from the start, the bass after two bars, the keys after four.
+    assert.equal((await ok(s, 'markers.stagger', { id: intro.id })).clips, 2);
+    assert.deepEqual(await pieces(s, kit.id), [[0, 24, false]]);
+    assert.deepEqual(await pieces(s, low.id), [[0, 8, true], [8, 16, false]]);
+    assert.deepEqual(await pieces(s, keys.id), [[0, 16, true], [16, 8, false]]);
+    const history = (await ok(s, 'project.history', {})).undo;
+    assert.equal(history.length, before + 1);
+    assert.equal(history.at(-1), 'Bring the tracks in');
+    // Every part comes back with markers.breakDown.
+    await ok(s, 'markers.breakDown', { id: intro.id, keep: 'all' });
+    assert.ok((await pieces(s, keys.id)).every((p) => !p[2]));
+    await ok(s, 'project.undo', {});
+    await ok(s, 'project.undo', {});
+
+    // Out: the keys leave first, the bass next, the kit plays to the end.
+    assert.equal((await ok(s, 'markers.stagger', { id: intro.id, direction: 'out' })).clips, 2);
+    assert.deepEqual(await pieces(s, keys.id), [[0, 8, false], [8, 16, true]]);
+    assert.deepEqual(await pieces(s, low.id), [[0, 16, false], [16, 8, true]]);
+    assert.deepEqual(await pieces(s, kit.id), [[0, 24, false]]);
+    assert.equal((await ok(s, 'project.history', {})).undo.at(-1), 'Take the tracks out');
+    await ok(s, 'project.undo', {});
+
+    assert.equal((await s.rpc('markers.stagger', { id: 'nothing' })).error?.code, 1001);
+    assert.equal((await s.rpc('markers.stagger', { id: intro.id, direction: 'sideways' })).error?.code, -32602);
+    await ok(s, 'tracks.remove', { track: keys.id });
+    await ok(s, 'tracks.remove', { track: low.id });
+    assert.equal((await s.rpc('markers.stagger', { id: intro.id })).error?.code, 1004, 'one track is nothing to stagger');
+  }));

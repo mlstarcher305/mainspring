@@ -16464,6 +16464,75 @@ await ms.markers.breakDown({ id: "m9", keep: "drums" });
 // error 1001
 ```
 
+### markers.stagger
+
+Bring a section's tracks in one by one, or take them out one by one. An intro or an outro in one call. The tracks playing in the section are put in order: the drums, then the bass (the MIDI track with the lowest notes there), then the rest from the top. The section's bars of the first clock are shared out evenly, a whole number of bars a step. With `in` the first track plays from the start and each next one is silent until its step; with `out` the last in that order leaves first and the first plays to the end. Clips are cut at those bar lines and the pieces are muted, as `markers.muteTrack` does; nothing is removed, so `markers.breakDown` with `all` brings every part back. One undo step. Refused when the marker starts no section, when fewer than two tracks play in it or when it is shorter than two bars.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `MarkerId` | yes | The marker the section starts at. (1 to 64 characters) |
+| `direction` | `"in" \| "out"` | no | `in` (the default) or `out`. (one of "in", "out") |
+
+Result: `{ /** How many pieces were muted. */ clips: number; marker: Marker; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, The other part waits two bars for the kit (after tracks.add, clips.addMidi, clips.addMidi, markers.add):
+
+```ts
+await ms.markers.stagger({ id: "m1", direction: "in" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.stagger",
+  "params": {
+    "id": "m1",
+    "direction": "in"
+  }
+}
+```
+
+```json
+{
+  "clips": 1,
+  "marker": {
+    "colour": null,
+    "end": null,
+    "id": "m1",
+    "name": "Intro",
+    "seconds": 0
+  }
+}
+```
+
+Example, An unknown marker is not found:
+
+```ts
+await ms.markers.stagger({ id: "m9" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.stagger",
+  "params": {
+    "id": "m9"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
 ### markers.drumFeel
 
 Put a section's drums in half time or double time. A half-time chorus or a double-time last verse without rewriting the beat. On each drum track (trigger tracks and tracks with a Drum Machine) the clips are cut at the section's edges, and what they play inside it is changed: `half` spreads it over twice the time, so the first half of each clip fills the clip and the backbeat lands half as often; `double` plays it twice, each time in half the time. A clip written as a pattern keeps its text and gets a cycle twice or half as long; other clips are unlinked and become plain notes. The tempo, the other tracks and the drums outside the section stay as they are. One undo step. Refused when the marker starts no section or no drum clip plays in it.

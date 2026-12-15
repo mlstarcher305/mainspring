@@ -1074,6 +1074,19 @@ public:
     // when the marker starts no section, `keep` is unknown, or nothing would
     // be left playing (no drum track there, or only drums).
     int breakDownSection(const std::string& markerId, const std::string& keep, std::string& error);
+    // A section's tracks brought in one by one (or, with `out`, taken out
+    // one by one): the tracks playing in it are put in order, drums first,
+    // then the bass (as breakDownSection tells them), then the rest from the
+    // top, and the section's bars of the first clock are shared out evenly,
+    // a whole number of bars a step. Coming in, the first track plays from
+    // the start and each next one is muted until its step; going out, the
+    // last in that order leaves first and the first plays to the end. Clips
+    // are cut at those bar lines and the pieces muted, as muteSectionTrack
+    // does; nothing is removed. One undo step, "Bring the tracks in" or "Take
+    // the tracks out". Returns the pieces muted, or -1 with `error` when the
+    // marker starts no section, fewer than two tracks play in it, or it is
+    // shorter than two bars.
+    int staggerSection(const std::string& markerId, bool out, std::string& error);
     // The drums of a section in half time or double time: on each drum track
     // (trigger tracks and MIDI tracks whose instrument does not follow the
     // song's key) the clips are cut at the section's edges and what they play

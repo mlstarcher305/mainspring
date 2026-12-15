@@ -1330,6 +1330,13 @@ private:
                     if (safe && safe->owner_.host_.session().breakDownSection(marker.id, keep, error) < 0)
                         safe->owner_.host_.log(juce::String(error));
                 });
+            // An intro or an outro in one step: the parts enter, or leave, a few bars apart.
+            for (const bool out : {false, true})
+                playing.addItem(out ? "Take the tracks out one by one" : "Bring the tracks in one by one", [safe, marker, out] {
+                    std::string error;
+                    if (safe && safe->owner_.host_.session().staggerSection(marker.id, out, error) < 0)
+                        safe->owner_.host_.log(juce::String(error));
+                });
             // The tracks with nothing here get a part from the chords under the section.
             if (!owner_.state_.clocks.empty()) {
                 const std::string clockId = owner_.state_.clocks.front().id;

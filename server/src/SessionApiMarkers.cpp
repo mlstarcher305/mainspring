@@ -386,6 +386,14 @@ void SessionApi::bindMarkers() {
         if (clips < 0) throw ApiError(errc::InvalidValue, error);
         return json{{"clips", clips}, {"marker", markerJson(find(id))}};
     });
+    api_.on("markers.stagger", [this, find](const json& p, CallContext&) {
+        const std::string id = p["id"].get<std::string>();
+        find(id);
+        std::string error;
+        const int clips = session_.staggerSection(id, p.value("direction", std::string("in")) == "out", error);
+        if (clips < 0) throw ApiError(errc::InvalidValue, error);
+        return json{{"clips", clips}, {"marker", markerJson(find(id))}};
+    });
     api_.on("markers.drumFeel", [this, find](const json& p, CallContext&) {
         const std::string id = p["id"].get<std::string>();
         find(id);

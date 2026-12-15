@@ -8540,6 +8540,45 @@ export const commands = [
   },
   {
     "namespace": "markers",
+    "verb": "stagger",
+    "method": "markers.stagger",
+    "summary": "Bring a section's tracks in one by one, or take them out one by one.",
+    "description": "An intro or an outro in one call. The tracks playing in the section are put in order: the drums, then the bass (the MIDI track with the lowest notes there), then the rest from the top. The section's bars of the first clock are shared out evenly, a whole number of bars a step. With `in` the first track plays from the start and each next one is silent until its step; with `out` the last in that order leaves first and the first plays to the end. Clips are cut at those bar lines and the pieces are muted, as `markers.muteTrack` does; nothing is removed, so `markers.breakDown` with `all` brings every part back. One undo step. Refused when the marker starts no section, when fewer than two tracks play in it or when it is shorter than two bars.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The marker the section starts at."
+      },
+      {
+        "name": "direction",
+        "flag": "direction",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "enum": [
+          "in",
+          "out"
+        ],
+        "description": "`in` (the default) or `out`."
+      }
+    ],
+    "example": {
+      "name": "The other part waits two bars for the kit",
+      "argv": [
+        "markers",
+        "stagger",
+        "m1",
+        "--direction",
+        "in"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
     "verb": "drum-feel",
     "method": "markers.drumFeel",
     "summary": "Put a section's drums in half time or double time.",

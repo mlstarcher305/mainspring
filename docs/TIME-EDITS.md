@@ -80,6 +80,12 @@ Right-click a marker:
   **Everything but the drums** and **Every track**, which brings every part back. The bass is the MIDI
   track with the lowest notes in the section. Over the API: `markers.breakDown {id, keep}` with `keep` one
   of `drums`, `rhythm`, `noDrums` or `all`; it is refused when nothing would be left playing.
+  **Bring the tracks in one by one** makes an intro of the section and **Take the tracks out one by one** an
+  outro: the drums come first, then the bass, then the other tracks from the top, a whole number of bars
+  apart so that the entrances fill the section (leaving, the order runs backwards and the drums play to the
+  end). The clips are cut on those bar lines and the waiting pieces are muted, so **Every track** brings
+  everything back. Over the API: `markers.stagger {id, direction}` with `in` or `out`; it needs two tracks
+  playing and a section of two bars or more.
   At the bottom, **Write a part on every empty track** gives each track with nothing in the section a part
   from the chords under it, picked by the track's name ([CHORDS.md](CHORDS.md), "A part on every empty
   track"); over the API that is `clips.partsFromChords` with the section's `from` and `to` in quarters.
