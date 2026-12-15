@@ -87,10 +87,11 @@ for a quarter. Change the beat and write it again to get the new rhythm. It need
 is refused on a stretch without one; in the chord menu it is **Bass line on the kick drum**.
 
 `answer` fills the gaps in a tune. It looks at the highest other pitched part on the clock (the melody,
-as a rule) and, wherever that part rests for a beat or more after its first note, writes a short phrase:
+as a rule) and, wherever that part rests for a beat or more after its first note, or holds one note
+for about two beats or longer, writes a short phrase:
 up to four eighth notes climbing the chord in force from G3, the last one held, with an eighth left free
 before the tune comes back in. Write the melody first; it is refused when no other part plays in the
-stretch or when the tune never rests. In the chord menu it is **An answering line where the melody
+stretch or when the tune never rests or holds a long note. In the chord menu it is **An answering line where the melody
 rests**.
 
 `strum` plays the chords the way a rhythm guitar does: down strokes on beats 1, 2 and 4, up strokes on the

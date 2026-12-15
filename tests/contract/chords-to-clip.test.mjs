@@ -131,8 +131,15 @@ test('an answering line plays where the highest other part rests', () =>
     await ok(s, 'project.undo', {});
     assert.equal((await ok(s, 'tracks.get', { track: keys.id })).clips.length, 0);
 
+    // Under a long held note the line moves too, from an eighth after the note starts.
+    const held = await ok(s, 'clips.addMidi', { track: lead.id, start: 8, length: 4, notes: [{ start: 0, length: 2, pitch: 79 }, { start: 2, length: 1, pitch: 77 }, { start: 3, length: 1, pitch: 76 }] });
+    const under = await ok(s, 'clips.fromChords', { track: keys.id, part: 'answer', from: 8, to: 12 });
+    assert.deepEqual(under.notes.map((n) => [n.start, n.pitch]), [[0.5, 57], [1, 60]]);  // the F chord still holds
+    await ok(s, 'project.undo', {});
+    await ok(s, 'clips.remove', { track: lead.id, clip: held.id });
+
     // A tune that never rests gives the line nothing to answer.
-    await ok(s, 'clips.addMidi', { track: lead.id, start: 0, length: 8, notes: [{ start: 0, length: 8, pitch: 84 }] });
+    await ok(s, 'clips.addMidi', { track: lead.id, start: 0, length: 8, notes: Array.from({ length: 8 }, (_, i) => ({ start: i, length: 1, pitch: 84 })) });
     const full = await s.rpc('clips.fromChords', { track: keys.id, part: 'answer' });
     assert.equal(full.error?.code, 1004);
     assert.match(full.error.message, /rests/);

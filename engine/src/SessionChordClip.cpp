@@ -100,7 +100,7 @@ std::string Session::clipFromChords(const std::string& trackId, ChordPart part, 
         }
         notes = answerInRests(chords, from, to, std::move(tune));
         if (notes.empty()) {
-            error = "the highest part never rests for a beat in that stretch";
+            error = "the highest part never rests for a beat or holds a long note in that stretch";
             return {};
         }
     } else {

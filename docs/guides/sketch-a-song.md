@@ -155,6 +155,26 @@ drums and the highest part rest through it once `arrangeByName` has run. Everyth
 chorus moves up with it, so the outro above ends in A Major. In the app these are **Add a bridge before
 the last chorus** and **Repeat the last chorus** (right-click the timeline).
 
+## A tune and its answer
+
+The parts so far are a band without a singer. A track for the tune, a sketch of one from the chords, and
+a second voice that moves when the tune holds still give the song something to follow:
+
+```js
+const lead = await sb.tracks.add({ kind: 'midi', name: 'Lead', clock: 'A' });
+await sb.clips.fromChords({ track: lead.id, part: 'melody' });    // a first draft of a tune, phrase by phrase
+const fills = await sb.tracks.add({ kind: 'midi', name: 'Fills', clock: 'A' });
+await sb.clips.fromChords({ track: fills.id, part: 'answer' });   // short phrases where the tune rests or holds a long note
+const verse2 = (await sb.markers.list({})).markers.filter((m) => m.name === 'Verse')[1];
+await sb.markers.swapParts({ id: verse2.id, track: lead.id, with: fills.id });  // the two trade places for the second verse
+```
+
+The melody is a sketch to edit, and `variation` (1 to 7) on `clips.fromChords` gives another one. The
+answer is written against the highest other part, so write it after the tune and write it again when the
+tune changes. In the app: select the track, right-click a chord and pick **Write to a clip** > **Melody
+sketch** or **An answering line where the melody rests**; the trade is **Tracks in this section** >
+**Trade parts here** on a marker's menu.
+
 ## Sections that differ
 
 Parts written from a chart play every verse alike and every chorus alike. A few calls, each on one

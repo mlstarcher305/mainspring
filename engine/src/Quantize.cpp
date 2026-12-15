@@ -926,6 +926,19 @@ std::vector<ClipNote> answerInRests(const std::vector<ChordPoint>& chords, doubl
         heardUntil = std::max(heardUntil, end);
     }
     if (begun && to - heardUntil >= 1.0 - 1e-9) rests.emplace_back(heardUntil, to);
+    // A long held note leaves room too: the answer moves under it from an eighth after it starts.
+    for (size_t i = 0; i < sounding.size(); ++i) {
+        const double start = sounding[i].first;
+        if (start < from - 1e-9 || start >= to - 1e-9) continue;
+        double end = std::min(sounding[i].second, to);
+        for (size_t j = i + 1; j < sounding.size(); ++j)
+            if (sounding[j].first > start + 1e-9) {
+                end = std::min(end, sounding[j].first);
+                break;
+            }
+        if (end - start >= 1.75 - 1e-9) rests.emplace_back(start + 0.5, end);
+    }
+    std::sort(rests.begin(), rests.end());
     for (const auto& [a, b] : rests) {
         const double first = std::ceil(a * 2.0 - 1e-6) / 2.0;
         const int slots = static_cast<int>(std::floor((b - first) * 2.0 + 1e-6));

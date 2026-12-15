@@ -243,7 +243,9 @@ std::vector<ClipNote> bassOnHits(const std::vector<ChordPoint>& chords, double f
 // An answering line: short rising phrases of chord tones in the rests of
 // another part. `sounding` holds that part's notes as [start, end) in quarters
 // of the clock. Wherever it rests for a quarter or more inside [from, to),
-// after its first note, up to four eighth notes climb the chord in force (in
+// after its first note, or holds one note for a quarter and three sixteenths
+// more (then from an eighth after that note starts), up to four eighth notes
+// climb the chord in force (in
 // the octave and a half from G3), the last one held, with an eighth left free
 // before the part comes back in. Note starts are relative to `from`.
 std::vector<ClipNote> answerInRests(const std::vector<ChordPoint>& chords, double from, double to,
