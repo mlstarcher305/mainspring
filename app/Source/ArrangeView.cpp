@@ -737,6 +737,7 @@ private:
             write.addItem(608, "Melody sketch", target != nullptr && !owner_.locked_);
             write.addItem(609, "Another melody sketch", target != nullptr && !owner_.locked_);
             write.addItem(623, "An answering line where the melody rests", target != nullptr && !owner_.locked_);
+            write.addItem(624, "A harmony under the melody", target != nullptr && !owner_.locked_);
             write.addItem(617, "A slow line through the chords", target != nullptr && !owner_.locked_);
             {
                 juce::PopupMenu shapes;
@@ -798,7 +799,7 @@ private:
                 else owner.host_.log("Wrote a part on " + juce::String(static_cast<int>(written.size())) + (written.size() == 1 ? " track" : " tracks"));
                 return;
             }
-            if ((r >= 600 && r <= 609) || (r >= 612 && r <= 619) || r == 621 || r == 622 || r == 623) {
+            if ((r >= 600 && r <= 609) || (r >= 612 && r <= 619) || (r >= 621 && r <= 624)) {
                 auto& owner = safe->owner_;
                 // A time selection picks the stretch; without one, every chord.
                 double from = -1.0, to = -1.0;
@@ -810,8 +811,8 @@ private:
                 const ChordPart parts[] = {ChordPart::Chords, ChordPart::Bass,        ChordPart::Arpeggio,  ChordPart::Stabs,
                                            ChordPart::Offbeat, ChordPart::BassEighths, ChordPart::BassFifths, ChordPart::BassWalk,
                                            ChordPart::Melody, ChordPart::Line,        ChordPart::BassKick, ChordPart::Pedal,
-                                           ChordPart::BassOctaves, ChordPart::Strum, ChordPart::Answer};
-                const ChordPart part = parts[r == 623 ? 14 : r == 622 ? 13 : r == 621 ? 12 : r == 619 ? 11 : r == 618 ? 10 : r == 617 ? 9 : r >= 612 ? 2 : r == 609 ? 8 : r - 600];
+                                           ChordPart::BassOctaves, ChordPart::Strum, ChordPart::Answer, ChordPart::Harmony};
+                const ChordPart part = parts[r == 624 ? 15 : r == 623 ? 14 : r == 622 ? 13 : r == 621 ? 12 : r == 619 ? 11 : r == 618 ? 10 : r == 617 ? 9 : r >= 612 ? 2 : r == 609 ? 8 : r - 600];
                 Session& session = owner.host_.session();
                 // Another melody: the next of the eight tunes, in place of the sketch that is there.
                 int variation = r >= 612 && r <= 616 ? r - 611 : 0;  // the arpeggio's other shapes

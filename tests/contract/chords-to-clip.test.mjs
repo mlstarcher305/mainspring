@@ -145,6 +145,25 @@ test('an answering line plays where the highest other part rests', () =>
     assert.match(full.error.message, /rests/);
   }));
 
+test('a harmony follows the highest other part on chord tones below it', () =>
+  withServer([], async (s) => {
+    const lead = await ok(s, 'tracks.add', { kind: 'midi', name: 'Lead', clock: 'a' });
+    const voice = await ok(s, 'tracks.add', { kind: 'midi', name: 'Second voice', clock: 'a' });
+    await ok(s, 'clocks.writeChords', { clock: 'a', text: 'C | F' });
+    assert.equal((await s.rpc('clips.fromChords', { track: voice.id, part: 'harmony' })).error?.code, 1004);
+
+    // E G A G over C, then F A C5 over F.
+    const sung = (start, pitch, length = 1) => ({ start, length, pitch, velocity: 0.8 });
+    await ok(s, 'clips.addMidi', { track: lead.id, start: 0, length: 8, notes: [sung(0, 76), sung(1, 79), sung(2, 81), sung(3, 79), sung(4, 77), sung(5, 81), sung(6, 84, 2)] });
+    const harmony = await ok(s, 'clips.fromChords', { track: voice.id, part: 'harmony' });
+    assert.equal(harmony.name, 'Harmony');
+    // Under E the C, under G the E, under A the E (the nearest tone of C a third or more below), then under F, A and C the tones of F.
+    assert.deepEqual(harmony.notes.map((n) => [n.start, n.length, n.pitch]), [[0, 1, 72], [1, 1, 76], [2, 1, 76], [3, 1, 76], [4, 1, 72], [5, 1, 77], [6, 2, 81]]);
+    assert.ok(harmony.notes.every((n) => Math.abs(n.velocity - 0.68) < 1e-6), 'a little softer than the tune');
+    await ok(s, 'project.undo', {});
+    assert.equal((await ok(s, 'tracks.get', { track: voice.id })).clips.length, 0);
+  }));
+
 test('a pedal note holds the key note under every chord', () =>
   withServer([], async (s) => {
     const bass = await ok(s, 'tracks.add', { kind: 'midi', name: 'Bass', clock: 'a' });

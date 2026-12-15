@@ -71,7 +71,7 @@ signalbox clocks set-chords A '[{"at":0,"root":0,"type":"maj"},{"at":4,"root":9,
 ## Chords as notes
 
 `clips.fromChords {track, part?, from?, to?}` makes a MIDI clip on the track from the chords of its clock.
-`part` is `chords` (the default), `bass`, `arpeggio`, `stabs`, `offbeat`, `bassEighths`, `bassFifths`, `strum`, `bassWalk`, `bassOctaves`, `bassKick`, `pedal`, `melody`, `line` or `answer`; `from` and `to` are quarters of the clock and default
+`part` is `chords` (the default), `bass`, `arpeggio`, `stabs`, `offbeat`, `bassEighths`, `bassFifths`, `strum`, `bassWalk`, `bassOctaves`, `bassKick`, `pedal`, `melody`, `line`, `answer` or `harmony`; `from` and `to` are quarters of the clock and default
 to the first chord and the end of the bar the last chord starts in. It returns the clip. The notes are
 ordinary notes afterwards, so the other note tools ([QUANTIZE.md](QUANTIZE.md)) work on them.
 
@@ -93,6 +93,11 @@ up to four eighth notes climbing the chord in force from G3, the last one held, 
 before the tune comes back in. Write the melody first; it is refused when no other part plays in the
 stretch or when the tune never rests or holds a long note. In the chord menu it is **An answering line where the melody
 rests**.
+
+`harmony` gives the tune a second voice: under each note of the highest other pitched part it writes a
+note with the same start and length on the nearest chord tone a third to a sixth below, a little softer,
+so the two move together and the lower one never leaves the chord. Write it again when the tune or the
+chords change. In the chord menu it is **A harmony under the melody**.
 
 `strum` plays the chords the way a rhythm guitar does: down strokes on beats 1, 2 and 4, up strokes on the
 eighths between them (down, down up, up down up), counted from the bar line so a chord that changes in the

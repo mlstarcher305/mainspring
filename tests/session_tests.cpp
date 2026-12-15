@@ -7208,3 +7208,39 @@ TEST_CASE("two tracks trade parts in one section and keep them everywhere else")
         if (t.id == guitar) CHECK(t.clips.size() == 1);
     }
 }
+
+TEST_CASE("a harmony under the tune: chord tones a third to a sixth below, note for note") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string lead = s.addTrack(TrackKind::Midi, "Lead");
+    const std::string voice = s.addTrack(TrackKind::Midi, "Voice");
+    const std::string bass = s.addTrack(TrackKind::Midi, "Bass");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == voice) clock = t.clock;
+    std::string error;
+    REQUIRE(s.setChords(clock, {{0.0, 9, "min", -1}, {4.0, 7, "maj", -1}}, error));  // Am, then G
+    const size_t steps = s.history().undo.size();
+    CHECK(s.clipFromChords(voice, ChordPart::Harmony, 0.0, 8.0, error).empty());
+    CHECK(s.history().undo.size() == steps);
+    s.addMidiClip(bass, 0.0, 8.0, {ClipNote{0.0, 4.0, 33, 0.8f}, ClipNote{4.0, 4.0, 31, 0.8f}});
+    // The tune: E5 D5 C5 over Am, then D5 B4 over G.
+    s.addMidiClip(lead, 0.0, 8.0, {ClipNote{0.0, 1.0, 76, 0.8f}, ClipNote{1.0, 1.0, 74, 0.8f}, ClipNote{2.0, 2.0, 72, 0.8f}, ClipNote{4.0, 2.0, 74, 0.8f}, ClipNote{6.0, 2.0, 71, 0.8f}});
+    const std::string id = s.clipFromChords(voice, ChordPart::Harmony, 0.0, 8.0, error);
+    REQUIRE_MESSAGE(!id.empty(), error);
+    CHECK(s.history().undo.size() == steps + 3);
+    for (const auto& t : s.state().tracks) {
+        if (t.id != voice) continue;
+        REQUIRE(t.clips.size() == 1);
+        const auto& c = t.clips[0];
+        CHECK(c.name == "Harmony");
+        REQUIRE(c.notes.size() == 5);
+        const int expected[] = {72, 69, 69, 71, 67};  // C under E, A under D, A under C; B under D, G under B
+        for (size_t i = 0; i < 5; ++i) CHECK(c.notes[i].pitch == expected[i]);
+        CHECK(c.notes[2].start == doctest::Approx(2.0));
+        CHECK(c.notes[2].length == doctest::Approx(2.0));
+        CHECK(c.notes[0].velocity == doctest::Approx(0.68));
+    }
+}

@@ -966,6 +966,29 @@ std::vector<ClipNote> answerInRests(const std::vector<ChordPoint>& chords, doubl
     return out;
 }
 
+std::vector<ClipNote> harmonyUnder(const std::vector<ChordPoint>& chords, double from, double to, const std::vector<ClipNote>& tune) {
+    std::vector<ClipNote> out;
+    for (const auto& note : tune) {
+        if (note.start < from - 1e-9 || note.start >= to - 1e-9) continue;
+        const ChordPoint* chord = nullptr;
+        for (const auto& c : chords)
+            if (c.quarter <= note.start + 1e-9) chord = &c;
+        const ChordDef* def = chord ? findChord(chord->type) : nullptr;
+        if (!def || def->mask == 0) continue;
+        for (int pitch = note.pitch - 3; pitch >= note.pitch - 9 && pitch >= 0; --pitch) {
+            if (!(def->mask & (1u << ((((pitch - chord->root) % 12) + 12) % 12)))) continue;
+            ClipNote n = note;
+            n.start = note.start - from;
+            n.length = std::min(note.length, to - note.start);
+            n.pitch = pitch;
+            n.velocity = note.velocity * 0.85f;
+            out.push_back(n);
+            break;
+        }
+    }
+    return out;
+}
+
 int turnChords(std::vector<ClipNote>& notes, const std::vector<int>& which, ChordTurn turn) {
     auto chosen = chosenNotes(notes, which);
     std::stable_sort(chosen.begin(), chosen.end(), [&](size_t a, size_t b) { return notes[a].start < notes[b].start; });
