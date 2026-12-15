@@ -77,6 +77,9 @@ console.log(clips.map((c) => `${c.track}: ${c.part}`).join(', '));
 const loop = await sb.markers.add({ seconds: 0, name: 'Loop' });
 const { markers } = await sb.markers.sketchSong({ id: loop.id });
 
+// A drum fill into every section.
+await sb.markers.fillBefore({});
+
 // A beat of silence before each chorus, and an ending the band slows into.
 for (const m of markers.filter((m) => m.name === 'Chorus')) {
   await sb.markers.breakBefore({ id: m.id, length: 'beat' });
@@ -148,7 +151,8 @@ set, the chart can be written by the chords' places in the key instead: `I | IV`
 - The section tools take a marker's `id`: `markers.muteTrack`,
   `markers.resizeSection`, `markers.transposeSection`, `markers.moveSection`,
   `markers.duplicateSection`, `markers.insertSection`, `markers.fadeSection`,
-  `markers.breakBefore`, `markers.buildInto`.
+  `markers.breakBefore`, `markers.buildInto`, `markers.fillBefore` (without an `id` it writes a drum fill
+  before every section).
 - Chord tools: `clocks.keyChords` lists the chords of the key, `clocks.chordNumerals` reads the chart as
   Roman numerals,
   `clocks.colourChords`, `clocks.paceChords`, `clocks.repeatChords` and

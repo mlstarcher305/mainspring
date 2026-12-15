@@ -1399,57 +1399,34 @@ private:
         {
             // A drum fill in the bar before this marker, on the selected drum track or the first one
             // (the tracks that do not transpose with the song). What was in that bar of the track goes.
-            std::string drums, drumClock;
+            std::string drums;
             for (const auto& t : owner_.state_.tracks)
                 if (!owner_.host_.session().transposesWithSong(t.id) && t.holdsType("midi") &&
-                    (drums.empty() || t.id == owner_.selectedTrack_)) {
+                    (drums.empty() || t.id == owner_.selectedTrack_))
                     drums = t.id;
-                    drumClock = t.clock;
-                }
             juce::PopupMenu fills;
-            // Writes one fill into the bar that ends at `seconds`; the id of its clip, empty when there is no room.
-            auto putFill = [safe, drums, drumClock](double seconds, const std::string& text) -> std::string {
-                auto& s = safe->owner_.host_.session();
-                const ClockInfo* c = findClock(safe->owner_.state_, drumClock);
-                if (!c || !c->map) return {};
-                const double end = s.quarterAt(drumClock, seconds);
-                const double start = std::max(0.0, c->map->barStartAtOrBefore(end - 1e-3));
-                if (!(end > start + 1e-6)) return {};
-                const double bar = c->map->nextBarAtOrAfter(start + 1e-6) - start;
-                s.clearTime({drums}, s.secondsAt(drumClock, start), seconds);
-                const std::string clip = s.addMidiClip(drums, start, end - start);
-                std::string error;
-                if (!clip.empty() && !s.setClipPattern(drums, clip, text, bar, error)) safe->owner_.host_.log("Fill: " + juce::String(error));
-                return clip;
-            };
-            std::vector<std::string> fillTexts;
+            int fillCount = 0;
             for (const auto& beat : kStarterBeats) {
                 if (!beat.fill) continue;
-                fillTexts.emplace_back(beat.pattern);
-                fills.addItem(beat.name, [safe, marker, putFill, text = std::string(beat.pattern)] {
+                fills.addItem(beat.name, [safe, marker, drums, index = fillCount] {
                     if (!safe) return;
-                    auto& s = safe->owner_.host_.session();
-                    s.beginEdit("Add a fill");
-                    const std::string clip = putFill(marker.seconds, text);
-                    s.endEdit();
-                    if (!clip.empty()) safe->owner_.selectedClip_ = clip;
+                    std::vector<signalbox::Session::ClipRef> written;
+                    std::string error;
+                    if (safe->owner_.host_.session().fillBeforeSections(marker.id, drums, index, written, error) < 0)
+                        safe->owner_.host_.log("Fill: " + juce::String(error));
+                    else if (!written.empty()) safe->owner_.selectedClip_ = written.front().clip;
                     safe->owner_.repaint();
                 });
+                ++fillCount;
             }
             // One click for the whole song: the fills take turns, so no two sections in a row start alike.
             fills.addSeparator();
-            fills.addItem("A fill before every section", !fillTexts.empty(), false, [safe, all, putFill, fillTexts] {
+            fills.addItem("A fill before every section", fillCount > 0, false, [safe, drums] {
                 if (!safe) return;
-                auto& s = safe->owner_.host_.session();
-                std::vector<double> places;
-                for (const auto& x : all)
-                    if (x.seconds > 1e-3) places.push_back(x.seconds);
-                std::sort(places.begin(), places.end());
-                s.beginEdit("Add fills");
-                size_t turn = 0;
-                for (const double seconds : places)
-                    if (!putFill(seconds, fillTexts[turn % fillTexts.size()]).empty()) ++turn;
-                s.endEdit();
+                std::vector<signalbox::Session::ClipRef> written;
+                std::string error;
+                if (safe->owner_.host_.session().fillBeforeSections({}, drums, -1, written, error) < 0)
+                    safe->owner_.host_.log("Fill: " + juce::String(error));
                 safe->owner_.repaint();
             });
             menu.addSubMenu("Add a drum fill before this section", fills, open && !drums.empty() && marker.seconds > 1e-3);

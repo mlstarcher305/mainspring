@@ -1129,6 +1129,16 @@ public:
     // stays. Returns how many clips or pieces went, -1 with `error` when the
     // marker is unknown or at the start, 0 when nothing played there.
     int breakBeforeSection(const std::string& markerId, bool wholeBar, int who, std::string& error);
+    // A drum fill in the bar that ends at a marker, or before every marker
+    // that is not at the start when `markerId` is empty. `trackId` is the
+    // drum track (a trigger track or one with the Drum Machine); empty takes
+    // the first. `fill` counts the fills of kStarterBeats from 0; -1 lets
+    // them take turns so no two sections in a row start alike. What the track
+    // held in that bar goes and a pattern clip takes its place. One undo
+    // step. Returns the clips written in `out` and their number; -1 with
+    // `error` when the marker, track or fill is unknown, there is no drum
+    // track, or no marker has a bar before it.
+    int fillBeforeSections(const std::string& markerId, const std::string& trackId, int fill, std::vector<ClipRef>& out, std::string& error);
     // A turnaround before a section: the last bar of the first clock before
     // the marker gets the dominant seventh of the chord the section starts on
     // (the chord sounding at the marker, or without chords the tonic of the

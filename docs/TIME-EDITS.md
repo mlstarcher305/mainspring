@@ -101,7 +101,9 @@ Right-click a marker:
   are the ones under **Add a beat here** ([DRUMS.md](DRUMS.md)).
   The last item of that submenu, **A fill before every section**, does the whole song at once: every marker
   after the start gets a fill in the bar before it, and the four fills take turns so two sections in a row
-  do not start alike. It is one undo step.
+  do not start alike. It is one undo step. Over the API both are `markers.fillBefore`: with a marker's `id`
+  for one fill (and `fill`: `snareRoll`, `tomRun`, `buildUp` or `lastBeat`), without one for the whole song;
+  `track` names the drum track. It returns the pattern clips it wrote.
 - **Export this section...** asks for a file and renders just that stretch of the mix to it, with the
   section's name in the suggested file name. It is the mix as File > Export Mix writes it, cut at the
   section's ends with no tail, so a section that loops cleanly in the song loops cleanly as a file. Over the

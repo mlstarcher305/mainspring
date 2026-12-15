@@ -6323,3 +6323,64 @@ TEST_CASE("sections with only letters are named by how many tracks play in them"
     CHECK(same.nameSectionsByParts(clock, error).empty());
     CHECK(error.find("as many tracks") != std::string::npos);
 }
+
+TEST_CASE("a drum fill takes the bar before a marker, or before every marker") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    std::string clock, error;
+    for (const auto& t : s.state().tracks)
+        if (t.id == keys) clock = t.clock;
+    std::vector<Session::ClipRef> written;
+    s.addMarker(0.0, "Intro");
+    const std::string verse = s.addMarker(s.secondsAt(clock, 16.0), "Verse");
+    const std::string chorus = s.addMarker(s.secondsAt(clock, 32.0), "Chorus");
+    CHECK(s.fillBeforeSections(verse, "", -1, written, error) == -1);  // no drum track yet
+    const std::string drums = s.addTrack("trigger", "Kit");
+    const std::string beat = s.addMidiClip(drums, 0.0, 48.0, {});
+    REQUIRE(s.setClipPattern(drums, beat, "bd*4", 4.0, error));
+    CHECK(s.fillBeforeSections("nope", "", -1, written, error) == -1);
+    CHECK(s.fillBeforeSections(verse, keys, -1, written, error) == -1);  // not a drum track
+    CHECK(s.fillBeforeSections(verse, "", 99, written, error) == -1);
+    CHECK(s.fillBeforeSections(s.markers().front().id, "", -1, written, error) == -1);  // nothing before the start
+
+    const auto clipsOf = [&](const std::string& track) {
+        for (const auto& t : s.state().tracks)
+            if (t.id == track) return t.clips;
+        return std::vector<Clip>{};
+    };
+    // One fill: bar 4 of the kit becomes a pattern clip of its own, and the beat goes on around it.
+    const size_t steps = s.history().undo.size();
+    REQUIRE(s.fillBeforeSections(verse, "", 1, written, error) == 1);
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(s.history().undo.back() == "Add a fill");
+    CHECK(written[0].track == drums);
+    bool seen = false;
+    for (const auto& c : clipsOf(drums))
+        if (c.id == written[0].clip) {
+            seen = true;
+            CHECK(c.start == doctest::Approx(12.0));
+            CHECK(c.length == doctest::Approx(4.0));
+            CHECK(c.pattern.find("ht") != std::string::npos);  // the tom run
+        }
+    CHECK(seen);
+    CHECK(clipsOf(drums).size() == 3);
+    CHECK(clipsOf(keys).empty());
+    s.undo();
+    CHECK(clipsOf(drums).size() == 1);
+
+    // Before every section: two markers after the start, two fills that differ.
+    REQUIRE(s.fillBeforeSections("", drums, -1, written, error) == 2);
+    CHECK(s.history().undo.back() == "Add fills");
+    std::vector<std::string> patterns;
+    for (const auto& w : written)
+        for (const auto& c : clipsOf(drums))
+            if (c.id == w.clip) patterns.push_back(c.pattern);
+    REQUIRE(patterns.size() == 2);
+    CHECK(patterns[0] != patterns[1]);
+    s.undo();
+    CHECK(clipsOf(drums).size() == 1);
+    (void)chorus;
+}

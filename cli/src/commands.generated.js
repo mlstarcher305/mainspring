@@ -8945,6 +8945,56 @@ export const commands = [
   },
   {
     "namespace": "markers",
+    "verb": "fill-before",
+    "method": "markers.fillBefore",
+    "summary": "Write a drum fill into the bar before a marker, or before every marker.",
+    "description": "The drummer's way of announcing a section: the bar that ends at the marker, on a drum track, is replaced by a one-bar fill written as a pattern clip, so it can be edited as text afterwards (`clips.setPattern`). With no `id` every marker that is not at the start gets one and the fills take turns, so no two sections in a row start alike. `track` is a trigger track or one with the Drum Machine; left out, the first such track is taken. What the track held in that bar is cleared first, as `tracks.clearTime` does; other tracks are untouched. One undo step. The app has this on a marker's menu as Add a drum fill before this section. Refused when there is no drum track, when `track` is not one, or when no marker has a bar before it.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "The marker the fill leads into. Left out: every marker after the start."
+      },
+      {
+        "name": "track",
+        "flag": "track",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "The drum track. Left out: the first trigger track or track with the Drum Machine."
+      },
+      {
+        "name": "fill",
+        "flag": "fill",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "enum": [
+          "snareRoll",
+          "tomRun",
+          "buildUp",
+          "lastBeat"
+        ],
+        "description": "Which fill. Left out: they take turns in this order."
+      }
+    ],
+    "example": {
+      "name": "A tom run into the chorus",
+      "argv": [
+        "markers",
+        "fill-before",
+        "--id",
+        "m1",
+        "--fill",
+        "tomRun"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
     "verb": "turnaround",
     "method": "markers.turnaround",
     "summary": "Turn the bar before a section to the chord that pulls into it.",

@@ -1,6 +1,7 @@
 // Insert, delete and duplicate time: edits that move everything after a moment
 // on the timeline, on every track at once.
 #include "SessionInternal.h"
+#include "signalbox/StarterBeats.h"
 
 #include <algorithm>
 #include <cmath>
@@ -685,6 +686,76 @@ int Session::breakBeforeSection(const std::string& markerId, bool wholeBar, int 
     const int removed = clearTime(ids, from, at);
     if (removed < 0) error = "The break could not be made";
     return removed;
+}
+
+int Session::fillBeforeSections(const std::string& markerId, const std::string& trackId, int fill, std::vector<ClipRef>& out, std::string& error) {
+    out.clear();
+    std::vector<const char*> fills;
+    for (const auto& beat : kStarterBeats)
+        if (beat.fill) fills.push_back(beat.pattern);
+    if (fill < -1 || fill >= static_cast<int>(fills.size())) {
+        error = "There is no such fill";
+        return -1;
+    }
+    std::vector<double> places;
+    bool found = markerId.empty();
+    for (const auto& m : markers_)
+        if (markerId.empty() ? m.seconds > 1e-3 : m.id == markerId) {
+            places.push_back(m.seconds);
+            found = true;
+        }
+    if (!found) {
+        error = "No marker '" + markerId + "'";
+        return -1;
+    }
+    std::sort(places.begin(), places.end());
+    const auto isDrums = [this](const TrackModel& t) { return t.kind == "trigger" || (t.kind == "midi" && !transposesWithSong(t.id)); };
+    const TrackModel* track = nullptr;
+    for (const auto& t : tracks_)
+        if (!track && (trackId.empty() ? isDrums(t) : t.id == trackId)) track = &t;
+    if (!track) {
+        error = trackId.empty() ? "There is no drum track to play a fill" : "No track '" + trackId + "'";
+        return -1;
+    }
+    if (!isDrums(*track)) {
+        error = "A fill goes on a drum track: a trigger track or one with the Drum Machine";
+        return -1;
+    }
+    const std::string drums = track->id, clock = track->clock;
+    std::shared_ptr<const TimeMap> map;
+    for (const auto& info : state().clocks)
+        if (info.id == clock) map = info.map;
+    // The bar that ends at each place, on the drum track's clock.
+    struct Bar {
+        double seconds, start, end, length;
+    };
+    std::vector<Bar> bars;
+    for (const double seconds : places) {
+        if (!map) break;
+        double end = quarterAt(clock, seconds);
+        // A marker on a bar line: seconds and back leaves a hair of error, which would show in the clip's length.
+        const double line = map->nextBarAtOrAfter(end - 1e-6);
+        if (std::abs(line - end) < 1e-6) end = line;
+        const double start = std::max(0.0, map->barStartAtOrBefore(end - 1e-3));
+        if (!(end > start + 1e-6)) continue;
+        bars.push_back({seconds, start, end, map->nextBarAtOrAfter(start + 1e-6) - start});
+    }
+    if (bars.empty()) {
+        error = markerId.empty() ? "No marker has a bar before it for a fill" : "There is no room for a fill before this marker";
+        return -1;
+    }
+    EditScope editScope(*this, bars.size() == 1 ? "Add a fill" : "Add fills");
+    size_t turn = 0;
+    for (const auto& bar : bars) {
+        clearTime({drums}, secondsAt(clock, bar.start), bar.seconds);
+        const std::string clip = addMidiClip(drums, bar.start, bar.end - bar.start);
+        if (clip.empty()) continue;
+        std::string ignored;
+        setClipPattern(drums, clip, fills[fill >= 0 ? static_cast<size_t>(fill) : turn % fills.size()], bar.length, ignored);
+        out.push_back({drums, clip});
+        ++turn;
+    }
+    return static_cast<int>(out.size());
 }
 
 int Session::buildIntoSection(const std::string& markerId, int bars, std::string& error) {

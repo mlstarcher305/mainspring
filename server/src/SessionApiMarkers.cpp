@@ -490,6 +490,22 @@ void SessionApi::bindMarkers() {
         if (removed < 0) throw ApiError(errc::InvalidValue, error);
         return json{{"removed", removed}, {"marker", markerJson(find(id))}};
     });
+    api_.on("markers.fillBefore", [this, find](const json& p, CallContext&) {
+        const std::string id = p.value("id", std::string());
+        if (!id.empty()) find(id);
+        const std::string trackId = p.contains("track") ? track(session_.state(), p["track"]).id : std::string();
+        static const char* const kFills[] = {"snareRoll", "tomRun", "buildUp", "lastBeat"};
+        int fill = -1;
+        if (p.contains("fill"))
+            for (int i = 0; i < 4; ++i)
+                if (p["fill"].get<std::string>() == kFills[i]) fill = i;
+        std::vector<Session::ClipRef> written;
+        std::string error;
+        if (session_.fillBeforeSections(id, trackId, fill, written, error) < 0) throw ApiError(errc::InvalidValue, error);
+        json clips = json::array();
+        for (const auto& w : written) clips.push_back(clipById(w.track, w.clip));
+        return json{{"track", written.empty() ? json(nullptr) : json(written.front().track)}, {"clips", clips}};
+    });
     api_.on("markers.turnaround", [this, find](const json& p, CallContext&) {
         const std::string id = p["id"].get<std::string>();
         find(id);

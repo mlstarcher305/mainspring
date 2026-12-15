@@ -322,6 +322,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#markers.resizeSection">markers.resizeSection</a>
 <a href="#markers.insertSection">markers.insertSection</a>
 <a href="#markers.breakBefore">markers.breakBefore</a>
+<a href="#markers.fillBefore">markers.fillBefore</a>
 <a href="#markers.turnaround">markers.turnaround</a>
 <a href="#markers.pickup">markers.pickup</a>
 <a href="#markers.buildInto">markers.buildInto</a>
@@ -15206,6 +15207,136 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;id&quot;: &quot;m9&quot;
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="markers.fillBefore"><h3>markers.fillBefore</h3><p class="sum">Write a drum fill into the bar before a marker, or before every marker.</p>
+<p class="desc">The drummer's way of announcing a section: the bar that ends at the marker, on a drum track, is replaced by a one-bar fill written as a pattern clip, so it can be edited as text afterwards (`clips.setPattern`). With no `id` every marker that is not at the start gets one and the fills take turns, so no two sections in a row start alike. `track` is a trigger track or one with the Drum Machine; left out, the first such track is taken. What the track held in that bar is cleared first, as `tracks.clearTime` does; other tracks are untouched. One undo step. The app has this on a marker's menu as Add a drum fill before this section. Refused when there is no drum track, when `track` is not one, or when no marker has a bar before it.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>id</code></td><td><code>MarkerId</code></td><td>The marker the fill leads into. Left out: every marker after the start. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>track</code></td><td><code>TrackId</code></td><td>The drum track. Left out: the first trigger track or track with the Drum Machine. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>fill</code></td><td><code>&quot;snareRoll&quot; | &quot;tomRun&quot; | &quot;buildUp&quot; | &quot;lastBeat&quot;</code></td><td>Which fill. Left out: they take turns in this order. <span style="color:var(--muted)">(one of &quot;snareRoll&quot;, &quot;tomRun&quot;, &quot;buildUp&quot;, &quot;lastBeat&quot;)</span></td></tr>
+</table>
+<div>Result: <code>{ /** The drum track the fills went on. */ track: TrackId; /** The fills, one pattern clip each, in order. */ clips: Clip[]; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A tom run into the chorus <span style="font-weight:400">(after tracks.add, clips.addMidi, markers.add)</span></div>
+<pre>await ms.markers.fillBefore({ id: &quot;m1&quot;, fill: &quot;tomRun&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.fillBefore&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;m1&quot;,
+    &quot;fill&quot;: &quot;tomRun&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;clips&quot;: [
+    {
+      &quot;id&quot;: &quot;c4&quot;,
+      &quot;lane&quot;: 0,
+      &quot;length&quot;: 4,
+      &quot;loop&quot;: 4,
+      &quot;muted&quot;: false,
+      &quot;name&quot;: &quot;Kit&quot;,
+      &quot;notes&quot;: [
+        {
+          &quot;length&quot;: 1,
+          &quot;pitch&quot;: 36,
+          &quot;start&quot;: 0,
+          &quot;velocity&quot;: 0.8
+        },
+        {
+          &quot;length&quot;: 0.3333333333333333,
+          &quot;pitch&quot;: 42,
+          &quot;start&quot;: 0,
+          &quot;velocity&quot;: 0.8
+        },
+        {
+          &quot;length&quot;: 0.3333333333333333,
+          &quot;pitch&quot;: 42,
+          &quot;start&quot;: 0.3333333333333333,
+          &quot;velocity&quot;: 0.8
+        },
+        {
+          &quot;length&quot;: 0.33333333333333337,
+          &quot;pitch&quot;: 42,
+          &quot;start&quot;: 0.6666666666666666,
+          &quot;velocity&quot;: 0.8
+        },
+        {
+          &quot;length&quot;: 0.33333333333333326,
+          &quot;pitch&quot;: 42,
+          &quot;start&quot;: 1,
+          &quot;velocity&quot;: 0.8
+        },
+        {
+          &quot;length&quot;: 0.25,
+          &quot;pitch&quot;: 50,
+          &quot;start&quot;: 2,
+          &quot;velocity&quot;: 0.8
+        },
+        {
+          &quot;length&quot;: 0.25,
+          &quot;pitch&quot;: 50,
+          &quot;start&quot;: 2.25,
+          &quot;velocity&quot;: 0.8
+        },
+        {
+          &quot;length&quot;: 0.25,
+          &quot;pitch&quot;: 47,
+          &quot;start&quot;: 2.5,
+          &quot;velocity&quot;: 0.8
+        },
+        {
+          &quot;length&quot;: 0.25,
+          &quot;pitch&quot;: 47,
+          &quot;start&quot;: 2.75,
+          &quot;velocity&quot;: 0.8
+        },
+        {
+          &quot;length&quot;: 0.25,
+          &quot;pitch&quot;: 45,
+          &quot;start&quot;: 3,
+          &quot;velocity&quot;: 0.8
+        },
+        {
+          &quot;length&quot;: 0.25,
+          &quot;pitch&quot;: 45,
+          &quot;start&quot;: 3.25,
+          &quot;velocity&quot;: 0.8
+        },
+        {
+          &quot;length&quot;: 0.25,
+          &quot;pitch&quot;: 45,
+          &quot;start&quot;: 3.5,
+          &quot;velocity&quot;: 0.8
+        },
+        {
+          &quot;length&quot;: 0.25,
+          &quot;pitch&quot;: 45,
+          &quot;start&quot;: 3.75,
+          &quot;velocity&quot;: 0.8
+        }
+      ],
+      &quot;pattern&quot;: {
+        &quot;cycle&quot;: 4,
+        &quot;text&quot;: &quot;bd ~ ~ ~, hh*4 ~ ~, ~ ~ [ht ht mt mt] [lt lt lt lt]&quot;
+      },
+      &quot;start&quot;: 4,
+      &quot;type&quot;: &quot;midi&quot;
+    }
+  ],
+  &quot;track&quot;: &quot;t3&quot;
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Without a drum track it is refused <span style="font-weight:400">(after markers.add)</span></div>
+<pre>await ms.markers.fillBefore();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.fillBefore&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
 </section>
 <section class="m" id="markers.turnaround"><h3>markers.turnaround</h3><p class="sum">Turn the bar before a section to the chord that pulls into it.</p>
 <p class="desc">The harmony's way of setting a section up. The last bar of the first clock before the marker gets the dominant seventh of the chord the section starts on (the chord sounding at the marker, or on a clock without chords the tonic of the key there): G7 before a chorus that starts on C. Chords that were written inside that bar are replaced, the section's first chord is written at the marker when none starts there, and with `fit` (the default) the pitched parts playing in that bar have their notes moved onto the new chord, as `clocks.fitParts` does. One undo step. Refused when the marker is at the start, when the clock has neither chords nor a key, or when the bar already holds that dominant in any colour (G13 or G7b9 before C is left as it is).</p>

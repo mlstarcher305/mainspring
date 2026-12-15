@@ -3971,6 +3971,24 @@ Example, a bar of silence before the chorus:
 signalbox markers break-before m2
 ```
 
+### signalbox markers fill-before
+
+Write a drum fill into the bar before a marker, or before every marker.
+
+```
+signalbox markers fill-before [--id <string>] [--track <string>] [--fill <string>]
+```
+
+- `--id` (string): The marker the fill leads into. Left out: every marker after the start.
+- `--track` (string): The drum track. Left out: the first trigger track or track with the Drum Machine.
+- `--fill` ("snareRoll" | "tomRun" | "buildUp" | "lastBeat"): Which fill. Left out: they take turns in this order.
+
+Example, a tom run into the chorus:
+
+```sh
+signalbox markers fill-before --id m1 --fill tomRun
+```
+
 ### signalbox markers turnaround
 
 Turn the bar before a section to the chord that pulls into it.

@@ -357,3 +357,41 @@ test('a pickup walks one track up the scale into a section\'s first note', () =>
     assert.equal((await s.rpc('markers.pickup', { id: 'm99', track: lead.id })).error?.code, 1001);
     assert.equal((await s.rpc('markers.pickup', { id: chorus.id, track: 't99' })).error?.code, 1001);
   }));
+
+test('a drum fill takes the bar before a marker, and the fills take turns over the whole song', () =>
+  withServer([], async (s) => {
+    await ok(s, 'markers.add', { seconds: 0, name: 'Intro' });
+    const verse = await ok(s, 'markers.add', { seconds: 8, name: 'Verse' });     // bar 5 at 120 BPM
+    const chorus = await ok(s, 'markers.add', { seconds: 16, name: 'Chorus' });  // bar 9
+    // The server's own tracks play a synth: neither is a drum track.
+    assert.equal((await s.rpc('markers.fillBefore', { id: chorus.id })).error?.code, 1004);
+    assert.equal((await s.rpc('markers.fillBefore', { id: chorus.id, track: 'drums' })).error?.code, 1004);
+
+    const kit = await ok(s, 'tracks.add', { kind: 'trigger', name: 'Kit', clock: 'a' });
+    const beat = await ok(s, 'clips.addMidi', { track: kit.id, start: 0, length: 48 });
+    await ok(s, 'clips.setPattern', { track: kit.id, clip: beat.id, pattern: 'bd*4', cycle: 4 });
+
+    const one = await ok(s, 'markers.fillBefore', { id: chorus.id, fill: 'snareRoll' });
+    assert.equal(one.track, kit.id);
+    assert.deepEqual(one.clips.map((c) => [c.start, c.length]), [[28, 4]]);
+    assert.ok(one.clips[0].pattern.text.includes('sn*8'));
+    assert.deepEqual(await starts(s, kit.id), [0, 28, 32]);
+    await ok(s, 'project.undo', {});
+    assert.deepEqual(await starts(s, kit.id), [0]);
+
+    // Every marker after the start, each with a different fill, in one undo step.
+    const all = await ok(s, 'markers.fillBefore', {});
+    assert.deepEqual(all.clips.map((c) => c.start), [12, 28]);
+    assert.notEqual(all.clips[0].pattern.text, all.clips[1].pattern.text);
+    assert.deepEqual(await starts(s, kit.id), [0, 12, 16, 28, 32]);
+    await ok(s, 'project.undo', {});
+    assert.deepEqual(await starts(s, kit.id), [0]);
+
+    // Nothing comes before the first marker; unknown ids are not found; a fill needs a name it knows.
+    const first = (await ok(s, 'markers.list', {})).markers[0];
+    assert.equal((await s.rpc('markers.fillBefore', { id: first.id })).error?.code, 1004);
+    assert.equal((await s.rpc('markers.fillBefore', { id: 'm99' })).error?.code, 1001);
+    assert.equal((await s.rpc('markers.fillBefore', { track: 'nope' })).error?.code, 1001);
+    assert.equal((await s.rpc('markers.fillBefore', { fill: 'cowbell' })).error?.code, -32602);
+    assert.equal(verse.name, 'Verse');
+  }));
