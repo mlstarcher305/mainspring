@@ -285,6 +285,34 @@ tracks apart** and **Set rough levels by part** (right-click a track header). Fo
 change into the last chorus, see **Transpose this section** > **From here to the end**
 ([TIME-EDITS.md](../TIME-EDITS.md)).
 
+## Sounds, space and a balance by ear
+
+A band you put together yourself starts with every track on the same instrument and no effects. Name the
+tracks for what they play and three calls take it from there: the first gives each track an instrument
+that fits its name, the second a first effect chain where the name asks for one (glue on the drums, space
+on a lead, width on strings or a pad; bass and piano stay dry), and the third sets the faders by hearing
+the song's fullest section instead of guessing from names.
+
+```js
+for (const name of ['Drums', 'Bass', 'Piano', 'Strings', 'Lead'])
+  await sb.tracks.add({ kind: 'midi', name, clock });
+await sb.tracks.instrumentsByName({});             // [{ id, instrument, kind, path }, ...]
+await sb.tracks.effectsByName({});                 // [{ id, preset: 'Glue', slot: 1 }, ...]
+const song = await sb.project.fromChart({ text: chart });
+
+const chorus = song.markers.find((m) => m.name === 'Chorus');
+await sb.tracks.levelByListening({ marker: chorus.id });
+let heard;
+do heard = await sb.tracks.listening({}); while (!heard.finished);
+console.log(heard.tracks);                          // what was heard and where each fader went
+```
+
+`project.fromChart` with `band: true` does the first two for the tracks it adds (`song.added`,
+`song.effects`). Instruments and effects that are Faust modules need a Signalbox built with Faust; without
+it the calls pick only what the build can load. In the app these are **Choose instruments by the tracks'
+names** and **Choose effects by the tracks' names** (right-click a track header) and **Set levels by
+listening to this section** (right-click a marker).
+
 ## For agents
 
 - Read before you write: `project.describe` says what the project holds
