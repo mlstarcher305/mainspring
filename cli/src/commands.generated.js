@@ -1238,6 +1238,47 @@ export const commands = [
   },
   {
     "namespace": "clocks",
+    "verb": "slow-ending",
+    "method": "clocks.slowEnding",
+    "summary": "Slow the tempo down over the last bars of the song.",
+    "description": "A ritardando for the ending: over the last `bars` bars before the end of the clock's last clip the tempo falls in a straight line to `to` percent of what it is where the slowing starts. It is written as two tempo changes (a ramp), to see and edit with `clocks.setTempoChanges`; clips stay on their quarters and take longer to play. It goes well after `clips.addEnding`, so the held chord arrives late and stays. Refused for a linked clock, for a clock nothing plays on, and when the tempo already changes in or after those bars (take those changes out first, which is also how to undo a slowing by hand). Markers are placed in seconds, so one that lies after the start of the slowing no longer sits on its bar. One undo step.",
+    "params": [
+      {
+        "name": "clock",
+        "flag": "clock",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clock's id."
+      },
+      {
+        "name": "bars",
+        "flag": "bars",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "How many bars the slowing takes, counted back from the end of the last clip. Default 2."
+      },
+      {
+        "name": "to",
+        "flag": "to",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "The tempo at the very end, as a percentage of the tempo where the slowing starts. Default 70."
+      }
+    ],
+    "example": {
+      "name": "The last two bars slow to 70 percent",
+      "argv": [
+        "clocks",
+        "slow-ending",
+        "a"
+      ]
+    }
+  },
+  {
+    "namespace": "clocks",
     "verb": "set-meter-changes",
     "method": "clocks.setMeterChanges",
     "summary": "Set every meter along a clock, for odd bars and changing time signatures.",

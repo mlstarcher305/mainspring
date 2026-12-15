@@ -74,6 +74,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clocks.keyFromClip">clocks.keyFromClip</a>
 <a href="#clocks.tempoFromClip">clocks.tempoFromClip</a>
 <a href="#clocks.setTempoChanges">clocks.setTempoChanges</a>
+<a href="#clocks.slowEnding">clocks.slowEnding</a>
 <a href="#clocks.setMeterChanges">clocks.setMeterChanges</a>
 <a href="#clocks.link">clocks.link</a>
 <a href="#clocks.unlink">clocks.unlink</a>
@@ -2282,6 +2283,67 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     }
   ]
 }</pre></div></div>
+</section>
+<section class="m" id="clocks.slowEnding"><h3>clocks.slowEnding</h3><p class="sum">Slow the tempo down over the last bars of the song.</p>
+<p class="desc">A ritardando for the ending: over the last `bars` bars before the end of the clock's last clip the tempo falls in a straight line to `to` percent of what it is where the slowing starts. It is written as two tempo changes (a ramp), to see and edit with `clocks.setTempoChanges`; clips stay on their quarters and take longer to play. It goes well after `clips.addEnding`, so the held chord arrives late and stays. Refused for a linked clock, for a clock nothing plays on, and when the tempo already changes in or after those bars (take those changes out first, which is also how to undo a slowing by hand). Markers are placed in seconds, so one that lies after the start of the slowing no longer sits on its bar. One undo step.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clocks.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>clock</code> <span class="req">required</span></td><td><code>ClockId</code></td><td>The clock's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>bars</code></td><td><code>number</code></td><td>How many bars the slowing takes, counted back from the end of the last clip. Default 2. <span style="color:var(--muted)">(≥ 1, ≤ 8)</span></td></tr>
+<tr><td><code>to</code></td><td><code>number</code></td><td>The tempo at the very end, as a percentage of the tempo where the slowing starts. Default 70. <span style="color:var(--muted)">(≥ 30, ≤ 95)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-ClockState">ClockState</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">The last two bars slow to 70 percent <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clocks.slowEnding({ clock: &quot;a&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clocks.slowEnding&quot;,
+  &quot;params&quot;: {
+    &quot;clock&quot;: &quot;a&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;bar&quot;: 1,
+  &quot;beat&quot;: 1,
+  &quot;bpm&quot;: 120,
+  &quot;id&quot;: &quot;a&quot;,
+  &quot;link&quot;: null,
+  &quot;meter&quot;: {
+    &quot;denominator&quot;: 4,
+    &quot;numerator&quot;: 4
+  },
+  &quot;quarter&quot;: 0,
+  &quot;tempos&quot;: [
+    {
+      &quot;at&quot;: 0,
+      &quot;bpm&quot;: 120,
+      &quot;ramp&quot;: false
+    },
+    {
+      &quot;at&quot;: 8,
+      &quot;bpm&quot;: 120,
+      &quot;ramp&quot;: true
+    },
+    {
+      &quot;at&quot;: 16,
+      &quot;bpm&quot;: 84,
+      &quot;ramp&quot;: false
+    }
+  ]
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Nothing plays on the clock yet</div>
+<pre>await ms.clocks.slowEnding({ clock: &quot;a&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clocks.slowEnding&quot;,
+  &quot;params&quot;: {
+    &quot;clock&quot;: &quot;a&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
 </section>
 <section class="m" id="clocks.setMeterChanges"><h3>clocks.setMeterChanges</h3><p class="sum">Set every meter along a clock, for odd bars and changing time signatures.</p>
 <p class="desc">The list is complete and starts at bar 1 with the clock's base meter; send one entry to remove all changes. Metronome tracks and bar numbers follow it. One undo step.</p>

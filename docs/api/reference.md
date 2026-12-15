@@ -2358,6 +2358,94 @@ await ms.clocks.setTempoChanges({ clock: "a", tempos: [{at: 0, bpm: 120, ramp: t
 }
 ```
 
+### clocks.slowEnding
+
+Slow the tempo down over the last bars of the song. A ritardando for the ending: over the last `bars` bars before the end of the clock's last clip the tempo falls in a straight line to `to` percent of what it is where the slowing starts. It is written as two tempo changes (a ramp), to see and edit with `clocks.setTempoChanges`; clips stay on their quarters and take longer to play. It goes well after `clips.addEnding`, so the held chord arrives late and stays. Refused for a linked clock, for a clock nothing plays on, and when the tempo already changes in or after those bars (take those changes out first, which is also how to undo a slowing by hand). Markers are placed in seconds, so one that lies after the start of the slowing no longer sits on its bar. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `clock` | `ClockId` | yes | The clock's id. (1 to 64 characters) |
+| `bars` | `number` | no | How many bars the slowing takes, counted back from the end of the last clip. Default 2. (≥ 1, ≤ 8) |
+| `to` | `number` | no | The tempo at the very end, as a percentage of the tempo where the slowing starts. Default 70. (≥ 30, ≤ 95) |
+
+Result: `ClockState`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clocks.changed`
+
+Example, The last two bars slow to 70 percent (after clips.addMidi):
+
+```ts
+await ms.clocks.slowEnding({ clock: "a" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.slowEnding",
+  "params": {
+    "clock": "a"
+  }
+}
+```
+
+```json
+{
+  "bar": 1,
+  "beat": 1,
+  "bpm": 120,
+  "id": "a",
+  "link": null,
+  "meter": {
+    "denominator": 4,
+    "numerator": 4
+  },
+  "quarter": 0,
+  "tempos": [
+    {
+      "at": 0,
+      "bpm": 120,
+      "ramp": false
+    },
+    {
+      "at": 8,
+      "bpm": 120,
+      "ramp": true
+    },
+    {
+      "at": 16,
+      "bpm": 84,
+      "ramp": false
+    }
+  ]
+}
+```
+
+Example, Nothing plays on the clock yet:
+
+```ts
+await ms.clocks.slowEnding({ clock: "a" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.slowEnding",
+  "params": {
+    "clock": "a"
+  }
+}
+```
+
+```json
+// error 1004
+```
+
 ### clocks.setMeterChanges
 
 Set every meter along a clock, for odd bars and changing time signatures. The list is complete and starts at bar 1 with the clock's base meter; send one entry to remove all changes. Metronome tracks and bar numbers follow it. One undo step.

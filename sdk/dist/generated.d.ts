@@ -1949,6 +1949,17 @@ export interface ClocksSetTempoChangesParams {
 }
 /** Result of clocks.setTempoChanges. */
 export type ClocksSetTempoChangesResult = ClockState;
+/** Parameters of clocks.slowEnding. */
+export interface ClocksSlowEndingParams {
+    /** The clock's id. */
+    clock: ClockId;
+    /** How many bars the slowing takes, counted back from the end of the last clip. Default 2. */
+    bars?: number;
+    /** The tempo at the very end, as a percentage of the tempo where the slowing starts. Default 70. */
+    to?: number;
+}
+/** Result of clocks.slowEnding. */
+export type ClocksSlowEndingResult = ClockState;
 /** Parameters of clocks.setMeterChanges. */
 export interface ClocksSetMeterChangesParams {
     /** The clock's id. */
@@ -5354,6 +5365,10 @@ export interface Methods {
         params: ClocksSetTempoChangesParams;
         result: ClocksSetTempoChangesResult;
     };
+    "clocks.slowEnding": {
+        params: ClocksSlowEndingParams;
+        result: ClocksSlowEndingResult;
+    };
     "clocks.setMeterChanges": {
         params: ClocksSetMeterChangesParams;
         result: ClocksSetMeterChangesResult;
@@ -6740,6 +6755,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         setTempoChanges: (params: ClocksSetTempoChangesParams) => Promise<ClocksSetTempoChangesResult>;
+        /**
+         * Slow the tempo down over the last bars of the song.
+         * A ritardando for the ending: over the last `bars` bars before the end of the clock's last clip the tempo falls in a straight line to `to` percent of what it is where the slowing starts. It is written as two tempo changes (a ramp), to see and edit with `clocks.setTempoChanges`; clips stay on their quarters and take longer to play. It goes well after `clips.addEnding`, so the held chord arrives late and stays. Refused for a linked clock, for a clock nothing plays on, and when the tempo already changes in or after those bars (take those changes out first, which is also how to undo a slowing by hand). Markers are placed in seconds, so one that lies after the start of the slowing no longer sits on its bar. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        slowEnding: (params: ClocksSlowEndingParams) => Promise<ClocksSlowEndingResult>;
         /**
          * Set every meter along a clock, for odd bars and changing time signatures.
          * The list is complete and starts at bar 1 with the clock's base meter; send one entry to remove all changes. Metronome tracks and bar numbers follow it. One undo step.

@@ -1228,6 +1228,45 @@ export const tools = [
     }
   },
   {
+    "name": "clocks_slowEnding",
+    "method": "clocks.slowEnding",
+    "description": "Slow the tempo down over the last bars of the song.\n\nA ritardando for the ending: over the last `bars` bars before the end of the clock's last clip the tempo falls in a straight line to `to` percent of what it is where the slowing starts. It is written as two tempo changes (a ramp), to see and edit with `clocks.setTempoChanges`; clips stay on their quarters and take longer to play. It goes well after `clips.addEnding`, so the held chord arrives late and stays. Refused for a linked clock, for a clock nothing plays on, and when the tempo already changes in or after those bars (take those changes out first, which is also how to undo a slowing by hand). Markers are placed in seconds, so one that lies after the start of the slowing no longer sits on its bar. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (The last two bars slow to 70 percent): {\"clock\":\"a\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "clock": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clock's id."
+        },
+        "bars": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8,
+          "default": 2,
+          "description": "How many bars the slowing takes, counted back from the end of the last clip. Default 2."
+        },
+        "to": {
+          "type": "number",
+          "minimum": 30,
+          "maximum": 95,
+          "default": 70,
+          "description": "The tempo at the very end, as a percentage of the tempo where the slowing starts. Default 70."
+        }
+      },
+      "required": [
+        "clock"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "clocks_setMeterChanges",
     "method": "clocks.setMeterChanges",
     "description": "Set every meter along a clock, for odd bars and changing time signatures.\n\nThe list is complete and starts at bar 1 with the clock's base meter; send one entry to remove all changes. Metronome tracks and bar numbers follow it. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Clock b in 4/4, with a bar of 7/8 at bar 9): {\"clock\":\"b\",\"meters\":[{\"bar\":1,\"numerator\":4,\"denominator\":4},{\"bar\":9,\"numerator\":7,\"denominator\":8},{\"bar\":10,\"numerator\":4,\"denominator\":4}]}",

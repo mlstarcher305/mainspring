@@ -477,6 +477,15 @@ public:
     // Tempo points may ramp to the next point. Meter points sit on bars,
     // counted from 0.
     bool setTempoMap(const std::string& clock, std::vector<TempoPoint> points);
+    // A ritardando: over the last `bars` (1 to 8) bars before the end of the
+    // clock's last clip the tempo falls in a straight line to `percent` (30
+    // to 95) of what it is where the slowing starts, as two tempo points
+    // (a ramp). Refuses a linked clock, a clock with no clips, and a clock
+    // whose tempo already changes in or after those bars. Markers are in
+    // seconds: one that lies after the start of the slowing no longer sits on
+    // its bar. Returns the quarter the slowing starts at, or -1 and an error.
+    // One undo step, "Slow down into the end".
+    double slowIntoEnd(const std::string& clock, int bars, double percent, std::string& error);
     bool setMeterMap(const std::string& clock, std::vector<MeterPoint> points);
     // The map a clock follows for bars and meters (and tempo, when free).
     std::shared_ptr<const TimeMap> clockMap(const std::string& clock) const;

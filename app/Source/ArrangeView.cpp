@@ -4883,6 +4883,13 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
         else safe->host_.log("Wrote an ending on " + juce::String(static_cast<int>(written.size())) + (written.size() == 1 ? " track" : " tracks"));
         safe->repaint();
     });
+    // A ritardando over the last two bars: the tempo falls to 70 percent by the end of the last clip.
+    m.addItem("Slow down into the end", open, false, [safe] {
+        if (!safe) return;
+        std::string error;
+        if (safe->host_.session().slowIntoEnd(safe->referenceClock(), 2, 70.0, error) < 0.0) safe->host_.log("Slow down: " + juce::String(error));
+        safe->repaint();
+    });
     {
         // The form the markers make now, to change and write again from the first marker.
         double first = 0.0;

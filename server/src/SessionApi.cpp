@@ -754,6 +754,16 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         addClockMaps(j, clock(s, json(id)));
         return j;
     });
+    api_.on("clocks.slowEnding", [this](const json& p, CallContext&) {
+        const std::string id = clock(session_.state(), p["clock"]).id;
+        std::string error;
+        const double from = session_.slowIntoEnd(id, p.value("bars", 2), p.value("to", 70.0), error);
+        if (from < 0.0) throw ApiError(errc::InvalidValue, error, json{{"clock", id}});
+        const SessionState s = session_.state();
+        json j = clockJson(clock(s, json(id)));
+        addClockMaps(j, clock(s, json(id)));
+        return j;
+    });
     api_.on("clocks.setMeterChanges", [this](const json& p, CallContext&) {
         const std::string id = clock(session_.state(), p["clock"]).id;
         std::vector<MeterPoint> points;

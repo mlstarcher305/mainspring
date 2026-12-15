@@ -4998,3 +4998,51 @@ TEST_CASE("fitting the parts to the chords moves every pitched part and leaves t
     REQUIRE(s.fitPartsToChords(clock, 8.0, 12.0, clips, notes, error));
     CHECK(clips == 0);
 }
+
+TEST_CASE("slow down into the end: a tempo ramp over the last bars") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const auto keys = s.addTrack(TrackKind::Midi, "Keys");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == keys) clock = t.clock;
+    std::string error;
+
+    // Nothing plays yet: refused, and no undo step is left behind.
+    const size_t empty = s.history().undo.size();
+    CHECK(s.slowIntoEnd(clock, 2, 70.0, error) < 0.0);
+    CHECK(s.history().undo.size() == empty);
+
+    const auto map = s.clockMap(clock);
+    REQUIRE(map);
+    const double bpm = map->bpmAt(0.0);
+    const double bar = map->barQuarter(1);
+    s.addMidiClip(keys, 0.0, bar * 4.0, {});
+    const size_t steps = s.history().undo.size();
+    CHECK(s.slowIntoEnd(clock, 0, 70.0, error) < 0.0);
+    CHECK(s.slowIntoEnd(clock, 2, 20.0, error) < 0.0);
+    CHECK(s.slowIntoEnd("nope", 2, 70.0, error) < 0.0);
+    CHECK(s.history().undo.size() == steps);
+
+    CHECK(s.slowIntoEnd(clock, 2, 70.0, error) == doctest::Approx(bar * 2.0));
+    CHECK(s.history().undo.size() == steps + 1);
+    const auto slowed = s.clockMap(clock);
+    const auto& points = slowed->tempos();
+    REQUIRE(points.size() == 3);
+    CHECK(points[1].quarter == doctest::Approx(bar * 2.0));
+    CHECK(points[1].bpm == doctest::Approx(bpm));
+    CHECK(points[1].ramp);
+    CHECK(points[2].quarter == doctest::Approx(bar * 4.0));
+    CHECK(points[2].bpm == doctest::Approx(bpm * 0.7));
+    CHECK(slowed->bpmAt(bar) == doctest::Approx(bpm));
+    CHECK(slowed->bpmAt(bar * 3.0) < bpm);
+    CHECK(slowed->bpmAt(bar * 3.0) > bpm * 0.7);
+
+    // A second time is refused: the tempo changes there already.
+    CHECK(s.slowIntoEnd(clock, 2, 70.0, error) < 0.0);
+    CHECK(s.history().undo.size() == steps + 1);
+    s.undo();
+    CHECK(s.clockMap(clock)->tempos().size() == 1);
+}

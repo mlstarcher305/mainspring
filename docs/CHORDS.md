@@ -142,6 +142,17 @@ chord on the chord lane. The clips are named Ending; it is one undo step.
 await sb.clips.addEnding({ clock: 'A', bars: 2 });    // returns {clock, from, clips: [{track, part, clip}]}
 ```
 
+**Slow down into the end**, the next item on that menu, makes the last two bars of the clock slow down
+steadily to 70 percent of the tempo, the way a band eases into its last chord. It writes two tempo changes:
+a ramp that starts at the bar line two bars before the end of the last clip, and the slower tempo at the
+end. Use it before End the song on a held chord, so the band slows into the chord and the chord is held at
+the slower tempo. It is refused when the tempo already changes in those bars, on a linked clock, and on a
+clock with no clips; it is one undo step, and the tempo changes can be edited afterwards like any others.
+
+```js
+await sb.clocks.slowEnding({ clock: 'A', bars: 2, to: 70 });  // 1 to 8 bars, to 30..95 percent; returns the clock
+```
+
 ## The chords of the key
 
 When the clock has a key, a chord's menu on the chord lane starts with **In C Major** (or whatever the key

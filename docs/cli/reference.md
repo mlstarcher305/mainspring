@@ -563,6 +563,24 @@ Example, ramp clock a from 120 to 140 over eight bars:
 signalbox clocks set-tempo-changes a '[{"at":0,"bpm":120,"ramp":true},{"at":32,"bpm":140}]'
 ```
 
+### signalbox clocks slow-ending
+
+Slow the tempo down over the last bars of the song.
+
+```
+signalbox clocks slow-ending <clock> [--bars <integer>] [--to <number>]
+```
+
+- `<clock>` (string): The clock's id.
+- `--bars` (integer): How many bars the slowing takes, counted back from the end of the last clip. Default 2.
+- `--to` (number): The tempo at the very end, as a percentage of the tempo where the slowing starts. Default 70.
+
+Example, the last two bars slow to 70 percent:
+
+```sh
+signalbox clocks slow-ending a
+```
+
 ### signalbox clocks set-meter-changes
 
 Set every meter along a clock, for odd bars and changing time signatures.

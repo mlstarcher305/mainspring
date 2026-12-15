@@ -236,6 +236,14 @@ describe("clocks.setTempoChanges", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clocks.setTempoChanges", { notAParam: 1 }, -32602)));
 });
 
+describe("clocks.slowEnding", () => {
+  test("example: The last two bars slow to 70 percent", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":16}}], (s) => expectResult(s, "clocks.slowEnding", {"clock":"a"}, {"bar":1,"beat":1,"bpm":120,"id":"a","link":null,"meter":{"denominator":4,"numerator":4},"quarter":0,"tempos":[{"at":0,"bpm":120,"ramp":false},{"at":8,"bpm":120,"ramp":true},{"at":16,"bpm":84,"ramp":false}]}, ["/tempos"])));
+  test("emits clocks.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":16}}], (s) => expectEvent(s, "clocks.slowEnding", {"clock":"a"}, "clocks.changed")));
+  test("example: Nothing plays on the clock yet", () => withServer([], (s) => expectError(s, "clocks.slowEnding", {"clock":"a"}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clocks.slowEnding", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clocks.slowEnding", { notAParam: 1 }, -32602)));
+});
+
 describe("clocks.setMeterChanges", () => {
   test("example: Clock b in 4/4, with a bar of 7/8 at bar 9", () => withServer([], (s) => expectResult(s, "clocks.setMeterChanges", {"clock":"b","meters":[{"bar":1,"numerator":4,"denominator":4},{"bar":9,"numerator":7,"denominator":8},{"bar":10,"numerator":4,"denominator":4}]}, {"id":"b","bpm":90,"meter":{"numerator":4,"denominator":4},"link":null,"quarter":0,"bar":1,"beat":1,"meters":[{"bar":1,"numerator":4,"denominator":4},{"bar":9,"numerator":7,"denominator":8},{"bar":10,"numerator":4,"denominator":4}]}, ["/id","/meters"])));
   test("emits clocks.changed", () => withServer([], (s) => expectEvent(s, "clocks.setMeterChanges", {"clock":"b","meters":[{"bar":1,"numerator":4,"denominator":4},{"bar":9,"numerator":7,"denominator":8},{"bar":10,"numerator":4,"denominator":4}]}, "clocks.changed")));

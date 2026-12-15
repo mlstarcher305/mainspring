@@ -3814,6 +3814,132 @@
       "x-osc": null
     },
     {
+      "name": "clocks.slowEnding",
+      "summary": "Slow the tempo down over the last bars of the song.",
+      "description": "A ritardando for the ending: over the last `bars` bars before the end of the clock's last clip the tempo falls in a straight line to `to` percent of what it is where the slowing starts. It is written as two tempo changes (a ramp), to see and edit with `clocks.setTempoChanges`; clips stay on their quarters and take longer to play. It goes well after `clips.addEnding`, so the held chord arrives late and stays. Refused for a linked clock, for a clock nothing plays on, and when the tempo already changes in or after those bars (take those changes out first, which is also how to undo a slowing by hand). Markers are placed in seconds, so one that lies after the start of the slowing no longer sits on its bar. One undo step.",
+      "params": [
+        {
+          "name": "clock",
+          "description": "The clock's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClockId"
+          }
+        },
+        {
+          "name": "bars",
+          "description": "How many bars the slowing takes, counted back from the end of the last clip. Default 2.",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8,
+            "default": 2
+          }
+        },
+        {
+          "name": "to",
+          "description": "The tempo at the very end, as a percentage of the tempo where the slowing starts. Default 70.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 30,
+            "maximum": 95,
+            "default": 70
+          }
+        }
+      ],
+      "examples": [
+        {
+          "name": "The last two bars slow to 70 percent",
+          "params": [
+            {
+              "name": "clock",
+              "value": "a"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 16
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "bar": 1,
+              "beat": 1,
+              "bpm": 120,
+              "id": "a",
+              "link": null,
+              "meter": {
+                "denominator": 4,
+                "numerator": 4
+              },
+              "quarter": 0,
+              "tempos": [
+                {
+                  "at": 0,
+                  "bpm": 120,
+                  "ramp": false
+                },
+                {
+                  "at": 8,
+                  "bpm": 120,
+                  "ramp": true
+                },
+                {
+                  "at": 16,
+                  "bpm": 84,
+                  "ramp": false
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/tempos"
+          ]
+        },
+        {
+          "name": "Nothing plays on the clock yet",
+          "params": [
+            {
+              "name": "clock",
+              "value": "a"
+            }
+          ],
+          "x-error": 1004
+        }
+      ],
+      "result": {
+        "name": "clock",
+        "schema": {
+          "$ref": "#/components/schemas/ClockState"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-emits": [
+        "clocks.changed"
+      ],
+      "x-permission": "clocks",
+      "x-show-lock": true,
+      "x-osc": null
+    },
+    {
       "name": "clocks.setMeterChanges",
       "summary": "Set every meter along a clock, for odd bars and changing time signatures.",
       "description": "The list is complete and starts at bar 1 with the clock's base meter; send one entry to remove all changes. Metronome tracks and bar numbers follow it. One undo step.",
@@ -15498,7 +15624,7 @@
             },
             {
               "name": "length",
-              "value": 1e-07
+              "value": 1e-7
             }
           ],
           "x-setup": [
