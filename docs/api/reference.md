@@ -17056,6 +17056,70 @@ await ms.markers.fadeOutEnding();
 // error 1004
 ```
 
+### markers.repeatLifted
+
+Play the last chorus once more, a step higher. The oldest trick for a last chorus: play it again and take the song up. The section at `id` (left out: the last section whose name starts with Chorus, Refrain or Hook and that holds clips) is played once more right after itself, as `markers.duplicateSection` does, and everything from the repeat to the end of the song moves up by `semitones`: the notes on every pitched track, the chords, and the key where a clock has one, as `markers.transposeSection` does with `key` and `toEnd`. What follows the chorus, an outro for instance, moves later and stays in the new key. Drum tracks and audio clips are repeated but not transposed. One undo step. The app has this on the timeline's menu as Repeat the last chorus. Refused when no section is named for a chorus and no `id` is given, when the marker starts no section, or when the section holds no clips.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `MarkerId` | no | The marker of the section to repeat. Left out: the last section named Chorus, Refrain or Hook. (1 to 64 characters) |
+| `semitones` | `number` | no | How far up the repeat and what follows go. Default 2, a whole tone. (≥ 1, ≤ 4) |
+
+Result: `{ /** How many clips were transposed. */ clips: number; /** The repeat's marker. */ marker: Marker; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`, `markers.changed`
+
+Example, The chorus once more, a tone up (after clips.addMidi, markers.add, clocks.setChords):
+
+```ts
+await ms.markers.repeatLifted();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.repeatLifted",
+  "params": {}
+}
+```
+
+```json
+{
+  "clips": 1,
+  "marker": {
+    "colour": null,
+    "end": null,
+    "id": "m2",
+    "name": "Chorus",
+    "seconds": 4
+  }
+}
+```
+
+Example, Without a section named for a chorus it is refused:
+
+```ts
+await ms.markers.repeatLifted();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.repeatLifted",
+  "params": {}
+}
+```
+
+```json
+// error 1004
+```
+
 ### markers.muteTrack
 
 Silence one track over a section, or bring it back: drop the drums in the intro. A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The track's clips that cross the section's edges are cut there, and its clips inside the section are muted (or, with `muted: false`, unmuted). The rest of the track plays as before, and nothing is removed, so the part can come back. One undo step; none when the clips were already so. Refused when the marker starts no section.

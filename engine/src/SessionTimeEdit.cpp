@@ -264,6 +264,48 @@ int Session::endOnFadingRepeat(std::string& marker, std::string& error) {
     return fadeSection(marker, true, error);
 }
 
+int Session::repeatSectionLifted(const std::string& markerId, int semitones, std::string& marker, std::string& error) {
+    marker.clear();
+    if (semitones < 1 || semitones > 4) {
+        error = "A lift is 1 to 4 semitones up";
+        return -1;
+    }
+    std::vector<std::string> all;
+    for (const auto& t : tracks_) all.push_back(t.id);
+    std::string source = markerId;
+    if (source.empty()) {
+        // The last chorus: the last section named for one that has clips.
+        auto sorted = markers_;
+        std::stable_sort(sorted.begin(), sorted.end(), [](const MarkerInfo& x, const MarkerInfo& y) { return x.seconds < y.seconds; });
+        for (const auto& m : sorted) {
+            std::string lower;
+            for (char ch : m.name) lower += static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+            bool chorus = false;
+            for (const char* word : {"chorus", "refrain", "hook"}) chorus = chorus || lower.rfind(word, 0) == 0;
+            double a = 0.0, b = 0.0;
+            if (chorus && sectionRange(m.id, a, b) && !clipsBetween(all, a, b).empty()) source = m.id;
+        }
+        if (source.empty()) {
+            error = "No section is called Chorus: name one, or say which section to repeat";
+            return -1;
+        }
+    } else {
+        double a = 0.0, b = 0.0;
+        if (!sectionRange(source, a, b)) {
+            error = "No section starts at marker '" + source + "'";
+            return -1;
+        }
+        if (clipsBetween(all, a, b).empty()) {
+            error = "This section holds no clips to repeat";
+            return -1;
+        }
+    }
+    EditScope editScope(*this, "Lifted repeat");
+    marker = duplicateSection(source, error);
+    if (marker.empty()) return -1;
+    return transposeSection(marker, semitones, error, true, true);
+}
+
 namespace {
 // Which parts a section's name sends out, by the word the name starts with.
 struct SitOutRule {

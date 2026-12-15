@@ -315,6 +315,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#markers.transposeSection">markers.transposeSection</a>
 <a href="#markers.fadeSection">markers.fadeSection</a>
 <a href="#markers.fadeOutEnding">markers.fadeOutEnding</a>
+<a href="#markers.repeatLifted">markers.repeatLifted</a>
 <a href="#markers.muteTrack">markers.muteTrack</a>
 <a href="#markers.breakDown">markers.breakDown</a>
 <a href="#markers.stagger">markers.stagger</a>
@@ -14903,6 +14904,43 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;jsonrpc&quot;: &quot;2.0&quot;,
   &quot;id&quot;: 1,
   &quot;method&quot;: &quot;markers.fadeOutEnding&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="markers.repeatLifted"><h3>markers.repeatLifted</h3><p class="sum">Play the last chorus once more, a step higher.</p>
+<p class="desc">The oldest trick for a last chorus: play it again and take the song up. The section at `id` (left out: the last section whose name starts with Chorus, Refrain or Hook and that holds clips) is played once more right after itself, as `markers.duplicateSection` does, and everything from the repeat to the end of the song moves up by `semitones`: the notes on every pitched track, the chords, and the key where a clock has one, as `markers.transposeSection` does with `key` and `toEnd`. What follows the chorus, an outro for instance, moves later and stays in the new key. Drum tracks and audio clips are repeated but not transposed. One undo step. The app has this on the timeline's menu as Repeat the last chorus. Refused when no section is named for a chorus and no `id` is given, when the marker starts no section, or when the section holds no clips.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span><span class="tag">sends markers.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>id</code></td><td><code>MarkerId</code></td><td>The marker of the section to repeat. Left out: the last section named Chorus, Refrain or Hook. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>semitones</code></td><td><code>number</code></td><td>How far up the repeat and what follows go. Default 2, a whole tone. <span style="color:var(--muted)">(≥ 1, ≤ 4)</span></td></tr>
+</table>
+<div>Result: <code>{ /** How many clips were transposed. */ clips: number; /** The repeat's marker. */ marker: Marker; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">The chorus once more, a tone up <span style="font-weight:400">(after clips.addMidi, markers.add, clocks.setChords)</span></div>
+<pre>await ms.markers.repeatLifted();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.repeatLifted&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;clips&quot;: 1,
+  &quot;marker&quot;: {
+    &quot;colour&quot;: null,
+    &quot;end&quot;: null,
+    &quot;id&quot;: &quot;m2&quot;,
+    &quot;name&quot;: &quot;Chorus&quot;,
+    &quot;seconds&quot;: 4
+  }
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Without a section named for a chorus it is refused</div>
+<pre>await ms.markers.repeatLifted();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.repeatLifted&quot;,
   &quot;params&quot;: {}
 }</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
 </section>

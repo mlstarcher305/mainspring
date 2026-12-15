@@ -1099,6 +1099,15 @@ public:
     // in `marker`; -1 with `error` when there are no markers, no section
     // holds clips, or nothing reaches the mix outputs.
     int endOnFadingRepeat(std::string& marker, std::string& error);
+    // The last chorus once more and higher: the section at `markerId` (empty:
+    // the last section named Chorus, Refrain or Hook that has clips) is
+    // played again right after itself (duplicateSection) and everything from
+    // the repeat to the end of the song moves up by `semitones` (1 to 4),
+    // chords and key with it (transposeSection with the key, to the end). One
+    // undo step, "Lifted repeat". Returns the clips transposed and the
+    // repeat's marker in `marker`; -1 with `error` when no section is named
+    // for a chorus, the marker starts no section, or it holds no clips.
+    int repeatSectionLifted(const std::string& markerId, int semitones, std::string& marker, std::string& error);
     int muteSectionTrack(const std::string& markerId, const std::string& trackId, bool muted, std::string& error);
     // A section thinned to some of its parts in one step, each of the others
     // muted there as muteSectionTrack does and the kept ones brought back:

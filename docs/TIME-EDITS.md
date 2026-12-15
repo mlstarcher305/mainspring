@@ -224,6 +224,11 @@ Right-click a marker:
   section and move just the one chosen: the lead an octave higher for the last chorus, or the bass an octave
   lower in the bridge. The chords and the key stay as they are. Over the API that is `tracks: [...]`, with
   any number of semitones.
+  **Repeat the last chorus**, on the timeline's own menu (right-click a lane) once the song has markers,
+  does the whole move in one step: the last section named Chorus (or Refrain, or Hook) is played once more
+  right after itself, and the repeat and everything after it go up **A semitone higher** or **A whole tone
+  higher**, chords and key included. An outro after the chorus moves later and stays in the new key. Over
+  the API: `markers.repeatLifted {id?, semitones?}`, where `id` picks another section to repeat.
 
 The last marker's section ends where the last clip ends. Each is one step to undo, and they move exactly
 what the time edits above move.

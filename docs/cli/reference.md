@@ -3848,6 +3848,23 @@ Example, the chorus once more, fading:
 signalbox markers fade-out-ending
 ```
 
+### signalbox markers repeat-lifted
+
+Play the last chorus once more, a step higher.
+
+```
+signalbox markers repeat-lifted [--id <string>] [--semitones <integer>]
+```
+
+- `--id` (string): The marker of the section to repeat. Left out: the last section named Chorus, Refrain or Hook.
+- `--semitones` (integer): How far up the repeat and what follows go. Default 2, a whole tone.
+
+Example, the chorus once more, a tone up:
+
+```sh
+signalbox markers repeat-lifted
+```
+
 ### signalbox markers mute-track
 
 Silence one track over a section, or bring it back: drop the drums in the intro.

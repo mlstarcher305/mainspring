@@ -504,6 +504,14 @@ void SessionApi::bindMarkers() {
         if (strips < 0) throw ApiError(errc::InvalidValue, error);
         return json{{"strips", strips}, {"marker", markerJson(find(made))}};
     });
+    api_.on("markers.repeatLifted", [this, find](const json& p, CallContext&) {
+        const std::string id = p.value("id", std::string());
+        if (!id.empty()) find(id);
+        std::string made, error;
+        const int clips = session_.repeatSectionLifted(id, p.value("semitones", 2), made, error);
+        if (clips < 0) throw ApiError(errc::InvalidValue, error);
+        return json{{"clips", clips}, {"marker", markerJson(find(made))}};
+    });
     api_.on("markers.muteTrack", [this, find](const json& p, CallContext&) {
         const std::string id = p["id"].get<std::string>();
         find(id);

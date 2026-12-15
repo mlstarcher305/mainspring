@@ -1671,6 +1671,14 @@ describe("markers.fadeOutEnding", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "markers.fadeOutEnding", { notAParam: 1 }, -32602)));
 });
 
+describe("markers.repeatLifted", () => {
+  test("example: The chorus once more, a tone up", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":8,"notes":[{"start":0,"length":1,"pitch":60,"velocity":0.8},{"start":4,"length":1,"pitch":60,"velocity":0.8}]}},{"method":"markers.add","params":{"seconds":2,"name":"Chorus"}},{"method":"clocks.setChords","params":{"clock":"a","chords":[{"at":0,"root":0,"type":"maj"}]}}], (s) => expectResult(s, "markers.repeatLifted", {}, {"clips":1,"marker":{"colour":null,"end":null,"id":"m2","name":"Chorus","seconds":4}}, ["/clips","/marker/name","/marker/seconds"])));
+  test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":8,"notes":[{"start":0,"length":1,"pitch":60,"velocity":0.8},{"start":4,"length":1,"pitch":60,"velocity":0.8}]}},{"method":"markers.add","params":{"seconds":2,"name":"Chorus"}},{"method":"clocks.setChords","params":{"clock":"a","chords":[{"at":0,"root":0,"type":"maj"}]}}], (s) => expectEvent(s, "markers.repeatLifted", {}, "clips.changed")));
+  test("emits markers.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":8,"notes":[{"start":0,"length":1,"pitch":60,"velocity":0.8},{"start":4,"length":1,"pitch":60,"velocity":0.8}]}},{"method":"markers.add","params":{"seconds":2,"name":"Chorus"}},{"method":"clocks.setChords","params":{"clock":"a","chords":[{"at":0,"root":0,"type":"maj"}]}}], (s) => expectEvent(s, "markers.repeatLifted", {}, "markers.changed")));
+  test("example: Without a section named for a chorus it is refused", () => withServer([], (s) => expectError(s, "markers.repeatLifted", {}, 1004)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "markers.repeatLifted", { notAParam: 1 }, -32602)));
+});
+
 describe("markers.muteTrack", () => {
   test("example: No drums in the chorus", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":8,"notes":[{"start":0,"length":1,"pitch":60,"velocity":0.8},{"start":4,"length":1,"pitch":60,"velocity":0.8}]}},{"method":"markers.add","params":{"seconds":2,"name":"Chorus"}}], (s) => expectResult(s, "markers.muteTrack", {"id":"m1","track":"drums"}, {"clips":1,"marker":{"id":"m1","name":"Chorus","seconds":2,"colour":null,"end":null}}, ["/clips","/marker/name"])));
   test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":8,"notes":[{"start":0,"length":1,"pitch":60,"velocity":0.8},{"start":4,"length":1,"pitch":60,"velocity":0.8}]}},{"method":"markers.add","params":{"seconds":2,"name":"Chorus"}}], (s) => expectEvent(s, "markers.muteTrack", {"id":"m1","track":"drums"}, "clips.changed")));

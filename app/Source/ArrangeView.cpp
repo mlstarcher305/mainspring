@@ -5207,6 +5207,19 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
             });
         m.addSubMenu("Start the song with a count-in", count, open);
     }
+    // The last chorus once more, a step higher, and the song stays up there.
+    if (!host_.session().markers().empty()) {
+        juce::PopupMenu lift;
+        for (const int by : {1, 2})
+            lift.addItem(by == 1 ? "A semitone higher" : "A whole tone higher", [safe, by] {
+                if (!safe) return;
+                std::string made, error;
+                if (safe->host_.session().repeatSectionLifted({}, by, made, error) < 0) safe->host_.log("Repeat: " + juce::String(error));
+                safe->markerLane_->repaint();
+                safe->repaint();
+            });
+        m.addSubMenu("Repeat the last chorus", lift, open);
+    }
     // The record ending: the last section once more, fading out.
     if (!host_.session().markers().empty())
         m.addItem("End the song on a repeat that fades out", open, false, [safe] {

@@ -8646,6 +8646,38 @@ export const commands = [
   },
   {
     "namespace": "markers",
+    "verb": "repeat-lifted",
+    "method": "markers.repeatLifted",
+    "summary": "Play the last chorus once more, a step higher.",
+    "description": "The oldest trick for a last chorus: play it again and take the song up. The section at `id` (left out: the last section whose name starts with Chorus, Refrain or Hook and that holds clips) is played once more right after itself, as `markers.duplicateSection` does, and everything from the repeat to the end of the song moves up by `semitones`: the notes on every pitched track, the chords, and the key where a clock has one, as `markers.transposeSection` does with `key` and `toEnd`. What follows the chorus, an outro for instance, moves later and stays in the new key. Drum tracks and audio clips are repeated but not transposed. One undo step. The app has this on the timeline's menu as Repeat the last chorus. Refused when no section is named for a chorus and no `id` is given, when the marker starts no section, or when the section holds no clips.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "The marker of the section to repeat. Left out: the last section named Chorus, Refrain or Hook."
+      },
+      {
+        "name": "semitones",
+        "flag": "semitones",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "How far up the repeat and what follows go. Default 2, a whole tone."
+      }
+    ],
+    "example": {
+      "name": "The chorus once more, a tone up",
+      "argv": [
+        "markers",
+        "repeat-lifted"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
     "verb": "mute-track",
     "method": "markers.muteTrack",
     "summary": "Silence one track over a section, or bring it back: drop the drums in the intro.",

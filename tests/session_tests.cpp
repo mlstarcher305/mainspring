@@ -6651,3 +6651,36 @@ TEST_CASE("one part moves an octave over a section and the chords stay") {
     CHECK(leadPitches == std::vector<int>{72, 88});
     CHECK(bassPitches == std::vector<int>{36, 43});
 }
+
+TEST_CASE("the last chorus repeats a tone up in one undo step") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string clock = s.state().tracks.front().clock;
+    std::string error, made;
+    s.addMidiClip(keys, 0.0, 16.0, {ClipNote{0.0, 1.0, 60, 0.8f}, ClipNote{8.0, 1.0, 64, 0.8f}});
+    s.addMarker(0.0, "Verse");
+    CHECK(s.repeatSectionLifted({}, 2, made, error) == -1);  // no chorus by name
+    CHECK(s.repeatSectionLifted({}, 9, made, error) == -1);
+    s.addMarker(s.secondsAt(clock, 8.0), "chorus 1");
+    const size_t steps = s.history().undo.size();
+
+    REQUIRE(s.repeatSectionLifted({}, 2, made, error) >= 1);
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(s.history().undo.back() == "Lifted repeat");
+    REQUIRE(s.markers().size() == 3);
+    std::vector<std::pair<double, int>> heard;
+    for (const auto& t : s.state().tracks)
+        for (const auto& c : t.clips)
+            for (const auto& n : c.notes)
+                if (n.start >= c.offset - 1e-6 && n.start < c.offset + c.length - 1e-6) heard.emplace_back(c.start + n.start - c.offset, n.pitch);
+    std::sort(heard.begin(), heard.end());
+    REQUIRE(heard.size() == 3);
+    CHECK(heard[1].second == 64);
+    CHECK(heard[2].first == doctest::Approx(16.0));
+    CHECK(heard[2].second == 66);
+    s.undo();
+    CHECK(s.markers().size() == 2);
+}
