@@ -362,6 +362,40 @@ bool Session::keyFromClip(const std::string& trackId, const std::string& clipId,
     return setClockKey(clockId, root, minor ? "minor" : "major", error);
 }
 
+int Session::clipInRhythm(const std::string& trackId, const std::string& clipId, const std::string& rhythmTrack,
+                          const std::string& rhythmClip, std::string& error) {
+    auto midiClip = [&](const std::string& t, const std::string& id) -> const Clip* {
+        const TrackModel* m = findModel(t);
+        if (m)
+            for (const auto& c : m->clips)
+                if (c.id == id && c.type == Clip::Type::Midi) return &c;
+        error = "No MIDI clip '" + id + "' on track '" + t + "'";
+        return nullptr;
+    };
+    const Clip* target = midiClip(trackId, clipId);
+    const Clip* source = target ? midiClip(rhythmTrack, rhythmClip) : nullptr;
+    if (!target || !source) return -1;
+    if (trackId == rhythmTrack && clipId == rhythmClip) {
+        error = "A clip already plays in its own rhythm: name another clip";
+        return -1;
+    }
+    std::vector<ClipNote> rhythm;
+    std::vector<ClipControl> controls;
+    heardContent(*source, rhythm, controls);
+    if (rhythm.empty() || target->notes.empty()) {
+        error = rhythm.empty() ? "The rhythm's clip plays no notes" : "The clip has no notes to play in that rhythm";
+        return -1;
+    }
+    const double span = target->loopLength > 0 ? target->loopLength : target->offset + target->length;
+    const double rhythmSpan = source->length;
+    return editClipNotes(trackId, clipId, "Play in a rhythm", [&](std::vector<ClipNote>& notes) {
+        auto written = notesInRhythm(notes, rhythm, rhythmSpan, span);
+        if (written.empty()) return 0;
+        notes = std::move(written);
+        return static_cast<int>(notes.size());
+    });
+}
+
 bool Session::keyFromParts(const std::string& clockId, std::string& error) {
     const ClockModel* clock = findClockModel(clockId);
     if (!clock) {

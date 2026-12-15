@@ -3040,6 +3040,49 @@ export const commands = [
   },
   {
     "namespace": "clips",
+    "verb": "apply-rhythm",
+    "method": "clips.applyRhythm",
+    "summary": "Play a MIDI clip in the rhythm of another clip.",
+    "description": "The clip keeps its pitches where they sound and takes its note starts, lengths and velocities from the clip named in `rhythm`: these chords in that groove. The rhythm clip is read as it is heard (loops unrolled) and repeated end to end over this clip's length; its notes that start together count as one place, with the longest length and the loudest velocity among them. At each place the pitches sounding in this clip there are played; in a gap, those that started last before it. The rhythm clip can be on any track, so a drum clip gives its hits and a bass line its pushes, and it is not changed. One undo step. Refused when either clip has no notes or both names are the same clip.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "rhythm",
+        "flag": "rhythm",
+        "required": true,
+        "positional": true,
+        "type": "json",
+        "description": "The clip whose rhythm to take."
+      }
+    ],
+    "example": {
+      "name": "A held third played where the other clip's kick falls",
+      "argv": [
+        "clips",
+        "apply-rhythm",
+        "drums",
+        "c1",
+        "{\"track\":\"bells\",\"clip\":\"c2\"}"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
     "verb": "rotate",
     "method": "clips.rotate",
     "summary": "Rotate a MIDI clip's notes: all start later or earlier, and those pushed off one end come round to the other.",

@@ -118,6 +118,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clips.keepLine">clips.keepLine</a>
 <a href="#clips.thin">clips.thin</a>
 <a href="#clips.foldNotes">clips.foldNotes</a>
+<a href="#clips.applyRhythm">clips.applyRhythm</a>
 <a href="#clips.rotate">clips.rotate</a>
 <a href="#clips.fitToChords">clips.fitToChords</a>
 <a href="#clips.turnChords">clips.turnChords</a>
@@ -5272,6 +5273,108 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;clip&quot;: &quot;nope&quot;,
     &quot;low&quot;: 28,
     &quot;high&quot;: 43
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="clips.applyRhythm"><h3>clips.applyRhythm</h3><p class="sum">Play a MIDI clip in the rhythm of another clip.</p>
+<p class="desc">The clip keeps its pitches where they sound and takes its note starts, lengths and velocities from the clip named in `rhythm`: these chords in that groove. The rhythm clip is read as it is heard (loops unrolled) and repeated end to end over this clip's length; its notes that start together count as one place, with the longest length and the loudest velocity among them. At each place the pitches sounding in this clip there are played; in a gap, those that started last before it. The rhythm clip can be on any track, so a drum clip gives its hits and a bass line its pushes, and it is not changed. One undo step. Refused when either clip has no notes or both names are the same clip.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>rhythm</code> <span class="req">required</span></td><td><code>{ track: TrackId; clip: ClipId; }</code></td><td>The clip whose rhythm to take.</td></tr>
+</table>
+<div>Result: <code>{ /** How many notes the clip holds now. */ notes: number; clip: Clip; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A held third played where the other clip's kick falls <span style="font-weight:400">(after clips.addMidi, clips.addMidi)</span></div>
+<pre>await ms.clips.applyRhythm({ track: &quot;drums&quot;, clip: &quot;c1&quot;, rhythm: {track: &quot;bells&quot;, clip: &quot;c2&quot;} });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.applyRhythm&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;clip&quot;: &quot;c1&quot;,
+    &quot;rhythm&quot;: {
+      &quot;track&quot;: &quot;bells&quot;,
+      &quot;clip&quot;: &quot;c2&quot;
+    }
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;notes&quot;: 8,
+  &quot;clip&quot;: {
+    &quot;id&quot;: &quot;c1&quot;,
+    &quot;type&quot;: &quot;midi&quot;,
+    &quot;name&quot;: &quot;drums&quot;,
+    &quot;start&quot;: 0,
+    &quot;length&quot;: 4,
+    &quot;notes&quot;: [
+      {
+        &quot;start&quot;: 0,
+        &quot;length&quot;: 0.5,
+        &quot;pitch&quot;: 60,
+        &quot;velocity&quot;: 0.9
+      },
+      {
+        &quot;start&quot;: 0,
+        &quot;length&quot;: 0.5,
+        &quot;pitch&quot;: 64,
+        &quot;velocity&quot;: 0.9
+      },
+      {
+        &quot;start&quot;: 1.5,
+        &quot;length&quot;: 0.5,
+        &quot;pitch&quot;: 60,
+        &quot;velocity&quot;: 0.9
+      },
+      {
+        &quot;start&quot;: 1.5,
+        &quot;length&quot;: 0.5,
+        &quot;pitch&quot;: 64,
+        &quot;velocity&quot;: 0.9
+      },
+      {
+        &quot;start&quot;: 2,
+        &quot;length&quot;: 0.5,
+        &quot;pitch&quot;: 60,
+        &quot;velocity&quot;: 0.9
+      },
+      {
+        &quot;start&quot;: 2,
+        &quot;length&quot;: 0.5,
+        &quot;pitch&quot;: 64,
+        &quot;velocity&quot;: 0.9
+      },
+      {
+        &quot;start&quot;: 3.5,
+        &quot;length&quot;: 0.5,
+        &quot;pitch&quot;: 60,
+        &quot;velocity&quot;: 0.9
+      },
+      {
+        &quot;start&quot;: 3.5,
+        &quot;length&quot;: 0.5,
+        &quot;pitch&quot;: 64,
+        &quot;velocity&quot;: 0.9
+      }
+    ]
+  }
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown clip is not found</div>
+<pre>await ms.clips.applyRhythm({ track: &quot;drums&quot;, clip: &quot;nope&quot;, rhythm: {track: &quot;drums&quot;, clip: &quot;nope&quot;} });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.applyRhythm&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;clip&quot;: &quot;nope&quot;,
+    &quot;rhythm&quot;: {
+      &quot;track&quot;: &quot;drums&quot;,
+      &quot;clip&quot;: &quot;nope&quot;
+    }
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
 </section>

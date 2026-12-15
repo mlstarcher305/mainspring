@@ -10375,6 +10375,242 @@
       ]
     },
     {
+      "name": "clips.applyRhythm",
+      "summary": "Play a MIDI clip in the rhythm of another clip.",
+      "description": "The clip keeps its pitches where they sound and takes its note starts, lengths and velocities from the clip named in `rhythm`: these chords in that groove. The rhythm clip is read as it is heard (loops unrolled) and repeated end to end over this clip's length; its notes that start together count as one place, with the longest length and the loudest velocity among them. At each place the pitches sounding in this clip there are played; in a gap, those that started last before it. The rhythm clip can be on any track, so a drum clip gives its hits and a bass line its pushes, and it is not changed. One undo step. Refused when either clip has no notes or both names are the same clip.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        },
+        {
+          "name": "rhythm",
+          "description": "The clip whose rhythm to take.",
+          "required": true,
+          "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "track",
+              "clip"
+            ],
+            "properties": {
+              "track": {
+                "$ref": "#/components/schemas/TrackId"
+              },
+              "clip": {
+                "$ref": "#/components/schemas/ClipId"
+              }
+            }
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "notes",
+            "clip"
+          ],
+          "properties": {
+            "notes": {
+              "type": "integer",
+              "description": "How many notes the clip holds now."
+            },
+            "clip": {
+              "$ref": "#/components/schemas/Clip"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "A held third played where the other clip's kick falls",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "rhythm",
+              "value": {
+                "track": "bells",
+                "clip": "c2"
+              }
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 4,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 0,
+                    "length": 4,
+                    "pitch": 64,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            },
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 2,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 0.5,
+                    "pitch": 36,
+                    "velocity": 0.9
+                  },
+                  {
+                    "start": 1.5,
+                    "length": 0.5,
+                    "pitch": 36,
+                    "velocity": 0.9
+                  }
+                ]
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "notes": 8,
+              "clip": {
+                "id": "c1",
+                "type": "midi",
+                "name": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 0.5,
+                    "pitch": 60,
+                    "velocity": 0.9
+                  },
+                  {
+                    "start": 0,
+                    "length": 0.5,
+                    "pitch": 64,
+                    "velocity": 0.9
+                  },
+                  {
+                    "start": 1.5,
+                    "length": 0.5,
+                    "pitch": 60,
+                    "velocity": 0.9
+                  },
+                  {
+                    "start": 1.5,
+                    "length": 0.5,
+                    "pitch": 64,
+                    "velocity": 0.9
+                  },
+                  {
+                    "start": 2,
+                    "length": 0.5,
+                    "pitch": 60,
+                    "velocity": 0.9
+                  },
+                  {
+                    "start": 2,
+                    "length": 0.5,
+                    "pitch": 64,
+                    "velocity": 0.9
+                  },
+                  {
+                    "start": 3.5,
+                    "length": 0.5,
+                    "pitch": 60,
+                    "velocity": 0.9
+                  },
+                  {
+                    "start": 3.5,
+                    "length": 0.5,
+                    "pitch": 64,
+                    "velocity": 0.9
+                  }
+                ]
+              }
+            }
+          },
+          "x-check": [
+            "/notes",
+            "/clip/notes"
+          ]
+        },
+        {
+          "name": "An unknown clip is not found",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "nope"
+            },
+            {
+              "name": "rhythm",
+              "value": {
+                "track": "drums",
+                "clip": "nope"
+              }
+            }
+          ],
+          "x-error": 1001
+        }
+      ]
+    },
+    {
       "name": "clips.rotate",
       "summary": "Rotate a MIDI clip's notes: all start later or earlier, and those pushed off one end come round to the other.",
       "description": "Every note (or each of `notes`) starts `by` quarters later, or earlier when `by` is negative, and a note pushed past the end of the clip's content (its loop, when it loops) comes round to the front. The pattern keeps its length and its notes while its downbeat moves: a hat pattern turned by a sixteenth, a riff that starts on its second beat. A note that would pass the end is cut there. One undo step.",

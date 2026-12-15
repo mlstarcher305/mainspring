@@ -330,3 +330,31 @@ test('notes fold into a range by octaves, in one undo step', () =>
     const one = await ok(s, 'clips.foldNotes', { track: track.id, clip: clip.id, low: 60, high: 71, notes: [3] });
     assert.deepEqual(one.clip.notes.map((x) => x.pitch), [36, 36, 38, 67]);
   }));
+
+test("a clip plays in another clip's rhythm, and the other clip stays as it was", () =>
+  withServer([], async (s) => {
+    const keys = await ok(s, 'tracks.add', { kind: 'midi', name: 'Keys' });
+    const kit = await ok(s, 'tracks.add', { kind: 'trigger', name: 'Kit', clock: keys.clock });
+    const held = [60, 64, 67].map((pitch) => ({ start: 0, length: 8, pitch, velocity: 0.8 }));
+    const chords = await ok(s, 'clips.addMidi', { track: keys.id, start: 0, length: 8, notes: held });
+    const hits = [0, 1.5, 2.5].map((start) => ({ start, length: 0.25, pitch: 36, velocity: 0.9 }));
+    const beat = await ok(s, 'clips.addMidi', { track: kit.id, start: 0, length: 4, notes: hits });
+    const empty = await ok(s, 'clips.addMidi', { track: kit.id, start: 4, length: 4 });
+    const before = (await ok(s, 'project.history', {})).undo.length;
+
+    const rhythm = { track: kit.id, clip: beat.id };
+    assert.equal((await s.rpc('clips.applyRhythm', { track: keys.id, clip: chords.id, rhythm: { track: kit.id, clip: empty.id } })).error.code, 1004);
+    assert.equal((await s.rpc('clips.applyRhythm', { track: keys.id, clip: chords.id, rhythm: { track: keys.id, clip: chords.id } })).error.code, 1004);
+    assert.equal((await s.rpc('clips.applyRhythm', { track: keys.id, clip: chords.id, rhythm: { track: kit.id, clip: 'nope' } })).error.code, 1001);
+    assert.equal((await ok(s, 'project.history', {})).undo.length, before);
+
+    const r = await ok(s, 'clips.applyRhythm', { track: keys.id, clip: chords.id, rhythm });
+    assert.equal(r.notes, 18);  // three hits a bar, two bars, three pitches
+    assert.deepEqual([...new Set(r.clip.notes.map((n) => n.start))], [0, 1.5, 2.5, 4, 5.5, 6.5]);
+    assert.ok(r.clip.notes.every((n) => n.length === 0.25 && Math.abs(n.velocity - 0.9) < 1e-6));
+    assert.deepEqual([...new Set(r.clip.notes.map((n) => n.pitch))].sort(), [60, 64, 67]);
+    assert.equal((await ok(s, 'tracks.get', { track: kit.id })).clips[0].notes.length, 3);
+    assert.equal((await ok(s, 'project.history', {})).undo.length, before + 1);
+    await ok(s, 'project.undo', {});
+    assert.equal((await ok(s, 'tracks.get', { track: keys.id })).clips[0].notes.length, 3);
+  }));

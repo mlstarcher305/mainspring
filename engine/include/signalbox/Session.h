@@ -729,6 +729,13 @@ public:
     // -1 when it is not a MIDI clip.
     int rotateClipNotes(const std::string& trackId, const std::string& clipId, double by, const std::vector<int>& which = {});
     int thinClipNotes(const std::string& trackId, const std::string& clipId, NoteThin keep, const std::vector<int>& which = {});
+    // Plays one MIDI clip in the rhythm of another (notesInRhythm): the clip
+    // keeps its pitches where they sound and takes the other clip's note
+    // starts, lengths and velocities, as that clip is heard and repeated over
+    // this one's length. The other clip may be on any track (a drum clip gives
+    // its hits). One undo step. Returns the notes written, or -1 with `error`.
+    int clipInRhythm(const std::string& trackId, const std::string& clipId, const std::string& rhythmTrack,
+                     const std::string& rhythmClip, std::string& error);
     // Brings a MIDI clip's notes (or `which`) into the pitches low..high by
     // octaves (foldNotes). One undo step when a note moves. Returns the notes
     // moved, or -1 (not a MIDI clip, or a range narrower than 11 semitones).

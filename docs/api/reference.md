@@ -6130,6 +6130,135 @@ await ms.clips.foldNotes({ track: "drums", clip: "nope", low: 28, high: 43 });
 // error 1001
 ```
 
+### clips.applyRhythm
+
+Play a MIDI clip in the rhythm of another clip. The clip keeps its pitches where they sound and takes its note starts, lengths and velocities from the clip named in `rhythm`: these chords in that groove. The rhythm clip is read as it is heard (loops unrolled) and repeated end to end over this clip's length; its notes that start together count as one place, with the longest length and the loudest velocity among them. At each place the pitches sounding in this clip there are played; in a gap, those that started last before it. The rhythm clip can be on any track, so a drum clip gives its hits and a bass line its pushes, and it is not changed. One undo step. Refused when either clip has no notes or both names are the same clip.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `rhythm` | `{ track: TrackId; clip: ClipId; }` | yes | The clip whose rhythm to take. |
+
+Result: `{ /** How many notes the clip holds now. */ notes: number; clip: Clip; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, A held third played where the other clip's kick falls (after clips.addMidi, clips.addMidi):
+
+```ts
+await ms.clips.applyRhythm({ track: "drums", clip: "c1", rhythm: {track: "bells", clip: "c2"} });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.applyRhythm",
+  "params": {
+    "track": "drums",
+    "clip": "c1",
+    "rhythm": {
+      "track": "bells",
+      "clip": "c2"
+    }
+  }
+}
+```
+
+```json
+{
+  "notes": 8,
+  "clip": {
+    "id": "c1",
+    "type": "midi",
+    "name": "drums",
+    "start": 0,
+    "length": 4,
+    "notes": [
+      {
+        "start": 0,
+        "length": 0.5,
+        "pitch": 60,
+        "velocity": 0.9
+      },
+      {
+        "start": 0,
+        "length": 0.5,
+        "pitch": 64,
+        "velocity": 0.9
+      },
+      {
+        "start": 1.5,
+        "length": 0.5,
+        "pitch": 60,
+        "velocity": 0.9
+      },
+      {
+        "start": 1.5,
+        "length": 0.5,
+        "pitch": 64,
+        "velocity": 0.9
+      },
+      {
+        "start": 2,
+        "length": 0.5,
+        "pitch": 60,
+        "velocity": 0.9
+      },
+      {
+        "start": 2,
+        "length": 0.5,
+        "pitch": 64,
+        "velocity": 0.9
+      },
+      {
+        "start": 3.5,
+        "length": 0.5,
+        "pitch": 60,
+        "velocity": 0.9
+      },
+      {
+        "start": 3.5,
+        "length": 0.5,
+        "pitch": 64,
+        "velocity": 0.9
+      }
+    ]
+  }
+}
+```
+
+Example, An unknown clip is not found:
+
+```ts
+await ms.clips.applyRhythm({ track: "drums", clip: "nope", rhythm: {track: "drums", clip: "nope"} });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.applyRhythm",
+  "params": {
+    "track": "drums",
+    "clip": "nope",
+    "rhythm": {
+      "track": "drums",
+      "clip": "nope"
+    }
+  }
+}
+```
+
+```json
+// error 1001
+```
+
 ### clips.rotate
 
 Rotate a MIDI clip's notes: all start later or earlier, and those pushed off one end come round to the other. Every note (or each of `notes`) starts `by` quarters later, or earlier when `by` is negative, and a note pushed past the end of the clip's content (its loop, when it loops) comes round to the front. The pattern keeps its length and its notes while its downbeat moves: a hat pattern turned by a sixteenth, a riff that starts on its second beat. A note that would pass the end is cut there. One undo step.

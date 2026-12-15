@@ -2503,6 +2503,24 @@ export type ClipsFoldNotesResult = {
     changed: number;
     clip: Clip;
 };
+/** Parameters of clips.applyRhythm. */
+export interface ClipsApplyRhythmParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** The clip whose rhythm to take. */
+    rhythm: {
+        track: TrackId;
+        clip: ClipId;
+    };
+}
+/** Result of clips.applyRhythm. */
+export type ClipsApplyRhythmResult = {
+    /** How many notes the clip holds now. */
+    notes: number;
+    clip: Clip;
+};
 /** Parameters of clips.rotate. */
 export interface ClipsRotateParams {
     /** The track's id. */
@@ -5660,6 +5678,10 @@ export interface Methods {
         params: ClipsFoldNotesParams;
         result: ClipsFoldNotesResult;
     };
+    "clips.applyRhythm": {
+        params: ClipsApplyRhythmParams;
+        result: ClipsApplyRhythmResult;
+    };
     "clips.rotate": {
         params: ClipsRotateParams;
         result: ClipsRotateResult;
@@ -7178,6 +7200,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         foldNotes: (params: ClipsFoldNotesParams) => Promise<ClipsFoldNotesResult>;
+        /**
+         * Play a MIDI clip in the rhythm of another clip.
+         * The clip keeps its pitches where they sound and takes its note starts, lengths and velocities from the clip named in `rhythm`: these chords in that groove. The rhythm clip is read as it is heard (loops unrolled) and repeated end to end over this clip's length; its notes that start together count as one place, with the longest length and the loudest velocity among them. At each place the pitches sounding in this clip there are played; in a gap, those that started last before it. The rhythm clip can be on any track, so a drum clip gives its hits and a bass line its pushes, and it is not changed. One undo step. Refused when either clip has no notes or both names are the same clip.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        applyRhythm: (params: ClipsApplyRhythmParams) => Promise<ClipsApplyRhythmResult>;
         /**
          * Rotate a MIDI clip's notes: all start later or earlier, and those pushed off one end come round to the other.
          * Every note (or each of `notes`) starts `by` quarters later, or earlier when `by` is negative, and a note pushed past the end of the clip's content (its loop, when it loops) comes round to the front. The pattern keeps its length and its notes while its downbeat moves: a hat pattern turned by a sixteenth, a riff that starts on its second beat. A note that would pass the end is cut there. One undo step.

@@ -1277,6 +1277,24 @@ Example, a line that wanders comes into the bass register:
 signalbox clips fold-notes drums c1 28 43
 ```
 
+### signalbox clips apply-rhythm
+
+Play a MIDI clip in the rhythm of another clip.
+
+```
+signalbox clips apply-rhythm <track> <clip> <rhythm>
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `<rhythm>` (json): The clip whose rhythm to take.
+
+Example, a held third played where the other clip's kick falls:
+
+```sh
+signalbox clips apply-rhythm drums c1 '{"track":"bells","clip":"c2"}'
+```
+
 ### signalbox clips rotate
 
 Rotate a MIDI clip's notes: all start later or earlier, and those pushed off one end come round to the other.

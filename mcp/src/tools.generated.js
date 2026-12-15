@@ -3011,6 +3011,62 @@ export const tools = [
     }
   },
   {
+    "name": "clips_applyRhythm",
+    "method": "clips.applyRhythm",
+    "description": "Play a MIDI clip in the rhythm of another clip.\n\nThe clip keeps its pitches where they sound and takes its note starts, lengths and velocities from the clip named in `rhythm`: these chords in that groove. The rhythm clip is read as it is heard (loops unrolled) and repeated end to end over this clip's length; its notes that start together count as one place, with the longest length and the loudest velocity among them. At each place the pitches sounding in this clip there are played; in a gap, those that started last before it. The rhythm clip can be on any track, so a drum clip gives its hits and a bass line its pushes, and it is not changed. One undo step. Refused when either clip has no notes or both names are the same clip.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (A held third played where the other clip's kick falls): {\"track\":\"drums\",\"clip\":\"c1\",\"rhythm\":{\"track\":\"bells\",\"clip\":\"c2\"}}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "rhythm": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "track",
+            "clip"
+          ],
+          "properties": {
+            "track": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "A track's id, such as \"drums\"."
+            },
+            "clip": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "A clip's id, unique within the project."
+            }
+          },
+          "description": "The clip whose rhythm to take."
+        }
+      },
+      "required": [
+        "track",
+        "clip",
+        "rhythm"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "clips_rotate",
     "method": "clips.rotate",
     "description": "Rotate a MIDI clip's notes: all start later or earlier, and those pushed off one end come round to the other.\n\nEvery note (or each of `notes`) starts `by` quarters later, or earlier when `by` is negative, and a note pushed past the end of the clip's content (its loop, when it loops) comes round to the front. The pattern keeps its length and its notes while its downbeat moves: a hat pattern turned by a sixteenth, a riff that starts on its second beat. A note that would pass the end is cut there. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (A pattern turned one quarter later): {\"track\":\"drums\",\"clip\":\"c1\",\"by\":1}",

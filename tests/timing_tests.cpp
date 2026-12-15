@@ -273,6 +273,47 @@ TEST_CASE("chord inversion moves one note of each chord past the others") {
     CHECK(turnChords(notes, {6}, ChordTurn::Up) == 0);
 }
 
+TEST_CASE("one part in another's rhythm: its pitches where the other plays") {
+    using namespace signalbox;
+    auto note = [](double start, double length, int pitch, float velocity = 0.8f) {
+        ClipNote n;
+        n.start = start;
+        n.length = length;
+        n.pitch = pitch;
+        n.velocity = velocity;
+        return n;
+    };
+    // Two bars of held chords: C then F; a gap in the last beat.
+    const std::vector<ClipNote> chords = {note(0, 4, 60), note(0, 4, 64), note(0, 4, 67), note(4, 3, 60), note(4, 3, 65), note(4, 3, 69)};
+    // A one-bar rhythm: the beat, the and of two (two hits together), and four.
+    const std::vector<ClipNote> rhythm = {note(0, 0.5, 36, 0.9f), note(1.5, 0.25, 36, 0.5f), note(1.5, 0.75, 42, 0.7f), note(3, 1.5, 38, 0.6f)};
+    const auto out = notesInRhythm(chords, rhythm, 4.0, 8.0);
+    REQUIRE(out.size() == 18);  // three places a bar, two bars, three pitches each
+    CHECK(out[0].start == doctest::Approx(0.0));
+    CHECK(out[0].pitch == 60);
+    CHECK(out[0].velocity == doctest::Approx(0.9f));
+    CHECK(out[3].start == doctest::Approx(1.5));
+    CHECK(out[3].length == doctest::Approx(0.75));   // the longer of the two hits there
+    CHECK(out[3].velocity == doctest::Approx(0.7f));  // and the louder
+    CHECK(out[6].start == doctest::Approx(3.0));
+    CHECK(out[6].length == doctest::Approx(1.5));
+    CHECK(out[9].start == doctest::Approx(4.0));
+    CHECK(out[10].pitch == 65);
+    // In the gap at beat four of the second bar the F chord is played again, cut at the end.
+    CHECK(out[15].start == doctest::Approx(7.0));
+    CHECK(out[15].pitch == 60);
+    CHECK(out[16].pitch == 65);
+    CHECK(out[15].length == doctest::Approx(1.0));
+    // Before the first note: what starts first.
+    const auto late = notesInRhythm({note(2, 2, 72)}, {note(0, 1, 36)}, 4.0, 4.0);
+    REQUIRE(late.size() == 1);
+    CHECK(late[0].start == doctest::Approx(0.0));
+    CHECK(late[0].pitch == 72);
+    CHECK(notesInRhythm(chords, {}, 4.0, 8.0).empty());
+    CHECK(notesInRhythm({}, rhythm, 4.0, 8.0).empty());
+    CHECK(notesInRhythm(chords, rhythm, 0.0, 8.0).empty());
+}
+
 TEST_CASE("notes come into a range by octaves and keep their names") {
     using namespace signalbox;
     auto note = [](int pitch) {

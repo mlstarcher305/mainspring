@@ -416,6 +416,59 @@ int rotateNotes(std::vector<ClipNote>& notes, const std::vector<int>& which, dou
     return moved;
 }
 
+std::vector<ClipNote> notesInRhythm(const std::vector<ClipNote>& notes, const std::vector<ClipNote>& rhythm, double rhythmSpan,
+                                    double span) {
+    std::vector<ClipNote> out;
+    if (notes.empty() || rhythm.empty() || !(rhythmSpan > 0.0) || !(span > 0.0)) return out;
+    struct Place {
+        double start, length;
+        float velocity;
+    };
+    std::vector<ClipNote> ordered = rhythm;
+    std::stable_sort(ordered.begin(), ordered.end(), [](const ClipNote& a, const ClipNote& b) { return a.start < b.start; });
+    std::vector<Place> places;
+    for (const auto& n : ordered) {
+        if (n.start < -1e-9 || n.start >= rhythmSpan - 1e-9) continue;
+        if (!places.empty() && n.start - places.back().start <= 1.0 / 64.0) {
+            places.back().length = std::max(places.back().length, n.length);
+            places.back().velocity = std::max(places.back().velocity, n.velocity);
+        } else {
+            places.push_back({std::max(0.0, n.start), n.length, n.velocity});
+        }
+    }
+    double first = notes.front().start;
+    for (const auto& n : notes) first = std::min(first, n.start);
+    for (double tile = 0.0; tile < span - 1e-9 && out.size() < 100000; tile += rhythmSpan) {
+        for (const auto& place : places) {
+            const double at = tile + place.start;
+            if (at >= span - 1e-9) break;
+            // What sounds here; in a gap, what started last; before everything, what starts first.
+            std::vector<int> pitches;
+            for (const auto& n : notes)
+                if (n.start <= at + 1e-6 && at < n.start + n.length - 1e-6) pitches.push_back(n.pitch);
+            if (pitches.empty()) {
+                double last = -1e18;
+                for (const auto& n : notes)
+                    if (n.start <= at + 1e-6) last = std::max(last, n.start);
+                if (last < -1e17) last = first;
+                for (const auto& n : notes)
+                    if (std::abs(n.start - last) <= 1.0 / 64.0) pitches.push_back(n.pitch);
+            }
+            std::sort(pitches.begin(), pitches.end());
+            pitches.erase(std::unique(pitches.begin(), pitches.end()), pitches.end());
+            for (const int pitch : pitches) {
+                ClipNote n;
+                n.start = at;
+                n.length = std::max(1.0 / 64.0, std::min(place.length, span - at));
+                n.pitch = pitch;
+                n.velocity = place.velocity;
+                out.push_back(n);
+            }
+        }
+    }
+    return out;
+}
+
 int foldNotes(std::vector<ClipNote>& notes, const std::vector<int>& which, int low, int high) {
     if (low < 0 || high > 127 || high - low < 11) return -1;
     int moved = 0;

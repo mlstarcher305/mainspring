@@ -2601,6 +2601,9 @@ private:
             m.addItem(23, "Write its chords to the chord lane");
             m.addItem(24, "Set the key from its notes");
             m.addItem(36, "Put each pitch on a track of its own");
+            m.addItem(37, "Copy its rhythm");
+            m.addItem(38, "Play in the copied rhythm",
+                      !owner_.rhythmClip_.empty() && !(owner_.rhythmTrack_ == info_.id && owner_.rhythmClip_ == c.id));
             // On a drum track: another stock beat in this clip's place (ids 1400 and up, in kStarterBeats order).
             if (!owner_.host_.session().transposesWithSong(info_.id)) {
                 juce::PopupMenu beats;
@@ -2818,6 +2821,15 @@ private:
                 s.beginEdit(r >= 1500 ? "A fill every few bars" : "No fills");
                 if (!s.setClipPattern(t, clip.id, text, clip.patternCycle, error)) safe->owner_.host_.log("Fill: " + juce::String(error));
                 s.endEdit();
+            }
+            if (r == 37) {
+                safe->owner_.rhythmTrack_ = t;
+                safe->owner_.rhythmClip_ = clip.id;
+            }
+            if (r == 38) {
+                std::string error;
+                if (s.clipInRhythm(t, clip.id, safe->owner_.rhythmTrack_, safe->owner_.rhythmClip_, error) < 0)
+                    safe->owner_.host_.log("Couldn't play it in that rhythm: " + juce::String(error));
             }
             if (r == 36) {
                 std::string error;
