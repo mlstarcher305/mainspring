@@ -17,7 +17,7 @@
 // SPDX-License-Identifier: MIT
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { basename, extname, resolve } from 'node:path';
-import { parseMidi, writeMidi, heardNotes } from './smf.js';
+import { parseMidi, writeMidi, heardNotes, gmProgram } from './smf.js';
 
 const { connect } = await import(process.env.SIGNALBOX_SDK ?? '@signalbox/sdk');
 const config = { file: 'example.mid', prefix: '', clock: null, instruments: true, export: '', section: '', ...(existsSync('config.json') ? JSON.parse(readFileSync('config.json', 'utf8')) : {}) };
@@ -70,7 +70,9 @@ if (config.export) {
       ++next;
     }
     notes.sort((a, b) => a.start - b.start || a.pitch - b.pitch);
-    parts.push({ name: t.name, channel, notes });
+    // The General MIDI sound nearest the track's instrument, else its name, so another program opens the file with fitting sounds.
+    const program = drums ? undefined : gmProgram(t.slots?.[0]?.loaded) ?? gmProgram(t.name);
+    parts.push({ name: t.name, channel, ...(program === undefined ? {} : { program }), notes });
   }
   let tempos = clock?.tempos?.length ? clock.tempos.map((t) => ({ at: t.at, bpm: t.bpm })) : [{ at: 0, bpm: clock?.bpm ?? 120 }];
   if (config.section) {

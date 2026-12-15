@@ -40,6 +40,26 @@ export function gmName(program) {
 }
 
 /**
+ * The General MIDI program (0 to 127) for an instrument or a part by its name
+ * ("Bass Guitar", "Warm Strings 2"), or undefined when the words say nothing.
+ * The longest name wins, so "upright bass" is not taken for any bass.
+ */
+export function gmProgram(text) {
+  const words = ` ${String(text ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `;
+  const table = [
+    ['electric piano', 4], ['upright bass', 32], ['double bass', 32], ['synth bass', 38], ['sub bass', 38], ['bass 808', 38], ['bass guitar', 33],
+    ['electric guitar', 27], ['slide guitar', 26], ['pipe organ', 19], ['music box', 10], ['steel pan', 114], ['hand drum', 116],
+    ['piano', 0], ['keys', 4], ['rhodes', 4], ['harpsichord', 6], ['clav', 7], ['bells', 14], ['bell', 14], ['chimes', 14], ['vibes', 11], ['vibraphone', 11],
+    ['marimba', 12], ['mallet', 12], ['xylophone', 13], ['organ', 16], ['guitar', 24], ['mandolin', 24], ['bass', 33], ['808', 38], ['violin', 40], ['viola', 41],
+    ['cello', 42], ['bow', 42], ['pizzicato', 45], ['harp', 46], ['timpani', 47], ['strings', 48], ['choir', 52], ['voices', 52], ['trumpet', 56], ['trombone', 57],
+    ['horn', 60], ['horns', 61], ['brass', 61], ['sax', 65], ['saxophone', 65], ['oboe', 68], ['clarinet', 71], ['woodwind', 71], ['reeds', 71], ['flute', 73],
+    ['lead', 80], ['melody', 80], ['pluck', 84], ['pad', 88], ['sitar', 104], ['kalimba', 108],
+  ];
+  for (const [name, program] of table) if (words.includes(` ${name} `)) return program;
+  return undefined;
+}
+
+/**
  * Parses a MIDI file. Returns { format, ppq, tracks: [{ name, channel, program?, notes }] }
  * with note start and length in quarters and velocity 0 to 1. A format 0 file's
  * single track is split by channel. `tempos` ([{ at, bpm }]) and `numerator`,

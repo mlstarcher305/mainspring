@@ -41,7 +41,9 @@ The file appears in the extension's folder. It is a format 1 file with:
 
 - a tempo track first, with the tempo, the tempo changes and the time signature of the first clock (or
   the clock named by `"clock"`);
-- one part per track that has notes, named after the track.
+- one part per track that has notes, named after the track, with the General MIDI program nearest its
+  instrument (a bass guitar is program 34, strings 49; a track whose instrument names no such sound goes by
+  its own name), so another program opens the file with fitting sounds.
 
 The notes are written **as the song plays**: a looped clip is written out for its whole length, a clip
 written as a pattern gives the notes the pattern makes, a clip that starts partway into its content

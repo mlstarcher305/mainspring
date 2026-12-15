@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { withExtension, waitFor, trackNamed } from '../../tests/harness/extension.mjs';
-import { parseMidi, writeMidi, heardNotes, gmName } from './smf.js';
+import { parseMidi, writeMidi, heardNotes, gmName, gmProgram } from './smf.js';
 
 test('reads back what it writes', () => {
   const notes = [
@@ -43,6 +43,13 @@ test('a part without a name is called after its sound, and the program comes bac
   assert.deepEqual(song.tracks.map((t) => t.program), [33, 48, undefined, 30, undefined]);
   assert.deepEqual([0, 19, 24, 27, 32, 38, 42, 52, 60, 65, 73, 81, 90, 108, 118, 125].map(gmName),
     ['Piano', 'Organ', 'Guitar', 'Electric Guitar', 'Upright Bass', 'Synth Bass', 'Cello', 'Choir', 'Brass', 'Sax', 'Flute', 'Lead', 'Pad', 'Kalimba', 'Percussion', '']);
+});
+
+test('an instrument or a part name gives its General MIDI program', () => {
+  assert.deepEqual(['Bass Guitar', 'Upright Bass', 'Piano', 'Keys', 'Warm Strings 2', 'Electric Guitar', 'Lead', 'Basic synth', '', undefined].map(gmProgram),
+    [33, 32, 0, 4, 48, 27, 80, undefined, undefined, undefined]);
+  // What the importer calls a sound comes back as a program of the same family.
+  for (const p of [0, 16, 24, 27, 33, 48, 61, 65, 73, 80, 88]) assert.equal(gmName(gmProgram(gmName(p))), gmName(p), String(p));
 });
 
 test('refuses files that are not MIDI', () => {
@@ -125,6 +132,8 @@ test('export writes the song as it plays, with drums on channel 10', () =>
       assert.deepEqual(song.tempos, [{ at: 0, bpm: 132 }]);
       assert.deepEqual([song.numerator, song.denominator], [3, 4]);
       assert.deepEqual(song.tracks.map((t) => [t.name, t.channel]), [['Lead', 0], ['Kit', 9]]);
+      // The Lead plays the default synth, which names no General MIDI sound, so its name gives the program; drums carry none.
+      assert.deepEqual(song.tracks.map((t) => t.program), [80, undefined]);
       assert.deepEqual(song.tracks[0].notes.map((n) => [n.start, n.length, n.pitch]), [[6, 1, 60], [8, 0.5, 67]]);
       // The one-bar pattern plays twice in its six quarters.
       assert.deepEqual(song.tracks[1].notes.map((n) => n.start), [0, 1.5, 3, 4.5]);
