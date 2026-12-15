@@ -7363,6 +7363,8 @@ TEST_CASE("levels by listening put a quiet part and a loud one where their roles
     CHECK(k.loudness > l.loudness + 3.0);  // the keys were heard as the louder part
     // The quiet lead needs the most fader, so it sits at the top; the keys come down under it.
     CHECK(l.gain == doctest::Approx(0.8f));
+    CHECK(status.trim == 0.0);  // two quiet parts leave room at the top
+    CHECK(status.peak < -1.0);
     CHECK(k.gain < 0.6f);
     // Behind the faders the lead now sits where a lead belongs against an accompaniment: 0.7 to 0.5.
     const double after = (l.loudness + 20.0 * std::log10(l.gain)) - (k.loudness + 20.0 * std::log10(k.gain));
@@ -7385,4 +7387,38 @@ TEST_CASE("levels by listening put a quiet part and a loud one where their roles
     s.undo();
     for (const auto& t : s.state().tracks)
         if (t.id == keys) CHECK(t.gain != doctest::Approx(k.gain));
+}
+
+TEST_CASE("levels by listening bring every fader down together when the parts would clip") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    // Six parts, each a full chord struck hard at the same moment.
+    std::vector<std::string> ids;
+    for (int i = 0; i < 6; ++i) {
+        ids.push_back(s.addTrack(TrackKind::Midi, "Part " + std::to_string(i + 1)));
+        std::vector<ClipNote> notes;
+        for (int n = 0; n < 6; ++n) notes.push_back(ClipNote{0.0, 4.0, 48 + i + n * 4, 1.0f});
+        s.addMidiClip(ids.back(), 0.0, 4.0, notes);
+    }
+    std::string error;
+    REQUIRE_MESSAGE(s.levelByListening({}, error), error);
+    for (int i = 0; i < 4000 && s.listenStatus().running; ++i) s.idle();
+    const auto status = s.listenStatus();
+    REQUIRE(status.finished);
+    REQUIRE(status.tracks.size() == 6);
+    MESSAGE("trim " << status.trim << " peak " << status.peak);
+    CHECK(status.trim < -0.5);
+    CHECK(status.peak == doctest::Approx(-1.0).epsilon(0.15));
+    // The loudest fader is under 0.8 by the trim, and no fader is above it.
+    float top = 0.0f;
+    for (const auto& t : status.tracks) top = std::max(top, t.gain);
+    CHECK(top == doctest::Approx(0.8 * std::pow(10.0, status.trim / 20.0)).epsilon(0.02));
+    // Listening again finds the same room and moves nothing.
+    const size_t steps = s.history().undo.size();
+    REQUIRE(s.levelByListening({}, error));
+    for (int i = 0; i < 4000 && s.listenStatus().running; ++i) s.idle();
+    CHECK(s.history().undo.size() == steps);
+    CHECK(s.listenStatus().trim == doctest::Approx(status.trim));
 }

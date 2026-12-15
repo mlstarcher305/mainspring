@@ -21,7 +21,7 @@ const heard = async (s) => {
 
 test('the faders are set by how loud each part was heard, in one undo step, and a second listen moves nothing', () =>
   withServer([], async (s) => {
-    assert.deepEqual(await ok(s, 'tracks.listening', {}), { running: false, finished: false, progress: 0, error: '', tracks: [] });
+    assert.deepEqual(await ok(s, 'tracks.listening', {}), { running: false, finished: false, progress: 0, error: '', tracks: [], trim: 0, peak: -144 });
     assert.equal((await s.rpc('tracks.levelByListening', {})).error?.code, 1004);   // nothing on the timeline
     assert.equal((await s.rpc('tracks.levelByListening', { tracks: ['nope'] })).error?.code, 1001);
     const lead = await ok(s, 'tracks.add', { kind: 'midi', name: 'Lead', clock: 'a' });
@@ -48,6 +48,10 @@ test('the faders are set by how loud each part was heard, in one undo step, and 
     }
     assert.deepEqual(told?.params.tracks, st.tracks);   // the spare track and the other clock's are passed over
     const [d, l] = st.tracks;
+    // Two quiet parts leave room at the top: no fader came down for headroom, and the estimate says so.
+    assert.equal(st.trim, 0);
+    assert.ok(st.peak < -1 && st.peak > -144, String(st.peak));
+    assert.equal(told?.params.trim, 0);
     assert.equal(l.role, 'lead');
     assert.ok(d.loudness > l.loudness + 3, `heard ${d.loudness} and ${l.loudness} dB`);
     // The soft tune needs the most fader and takes the top of the scale; the loud part comes down under it.

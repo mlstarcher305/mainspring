@@ -1752,11 +1752,15 @@ export interface ListenStatus {
     role: "drums" | "bass" | "lead" | "support";
     /** How loud the track is before its fader while it plays, in dB (RMS). */
     loudness: number;
-    /** Where its fader was put. */
+    /** Where its fader was put, after any `trim`. */
     gain: number;
     /** Whether that moved the fader. */
     changed: boolean;
   }>;
+  /** How far every fader came down, in dB, so that the parts together stay under -1 dB at their loudest moment. 0 when there was room already. */
+  trim?: number;
+  /** The mix's loudest moment at the new faders, in dB, estimated from each track's peaks block by block (sounds that do not move together add by the root of the sum of their squares). -144 until a listen has measured something. */
+  peak?: number;
 }
 
 // ---------------------------------------------------------------- methods

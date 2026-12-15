@@ -567,7 +567,8 @@ public:
     // measured before its fader; the faders are then set so the parts sit as
     // roughLevels means them to (drums in front, bass and lead just under,
     // the rest further back) however loud each instrument happens to be. The
-    // loudest fader ends at 0.8. Muted tracks, tracks that stay silent,
+    // loudest fader ends at 0.8, or lower when the parts together would pass
+    // -1 dB at their loudest moment (`trim`). Muted tracks, tracks that stay silent,
     // signal tracks and tracks without clips are left alone. One undo step
     // ("Levels by listening") when the render ends. False with `error` when
     // fewer than two tracks have clips or a render or export is running.
@@ -583,6 +584,8 @@ public:
         double progress = 0.0;  // 0..1
         std::string error;
         std::vector<HeardLevel> tracks;  // filled when finished
+        double trim = 0.0;               // dB every fader came down to leave room at the top (0 or less)
+        double peak = -144.0;            // dB, the mix's loudest moment at the new faders, as estimated
         int serial = 0;                  // goes up when a listen starts and when it ends
     };
     bool levelByListening(const std::vector<std::string>& trackIds, std::string& error);

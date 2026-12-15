@@ -269,7 +269,9 @@ hearing the song. Signalbox renders it in the background, without a sound and fa
 measures how loud each track is before its fader over the stretches where it plays. When the render ends
 the faders move, in one undo step: a part ends up in front or further back by its role, as above, however
 loud or quiet its instrument happens to be. The track that needs the most fader goes to 0.8 and the
-others come down under it. Muted tracks, tracks that never sound, signal tracks and tracks without clips
+others come down under it. Then it leaves room at the top: where the parts together would pass -1 dB at
+their loudest moment, every fader comes down by the same amount, so the balance holds and the mix does
+not clip. Muted tracks, tracks that never sound, signal tracks and tracks without clips
 are left alone, and a solo does not get in the way. Listening to the same song again moves nothing.
 
 ```js
@@ -281,7 +283,9 @@ console.log(heard.tracks);   // [{ id, role: 'lead', loudness: -31.2, gain: 0.8,
 
 `tracks.levelByListening {tracks?}` starts the listen and returns its state; `tracks.listening {}` gives
 the progress and, once `finished`, every track that was heard with its `role`, its `loudness` in dB
-before the fader, the `gain` its fader was put at and whether that `changed` it. `track.changed` is sent
+before the fader, the `gain` its fader was put at and whether that `changed` it, plus `trim` (how many dB
+every fader came down for headroom, 0 when there was room) and `peak` (the estimated loudest moment of the
+mix at the new faders, in dB). `track.changed` is sent
 for each fader that moves, and the event `tracks.listening` carries the same state when a listen starts
 and when it ends, so a client that subscribes need not ask. It refuses (1004) when fewer than two tracks have clips and while an export or
 another listen runs; a listen that hears fewer than two tracks ends with an `error` and moves nothing.

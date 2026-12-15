@@ -1057,7 +1057,8 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         json heard = json::array();
         for (const auto& t : st.tracks)
             heard.push_back({{"id", t.id}, {"role", t.role}, {"loudness", std::round(t.loudness * 100.0) / 100.0}, {"gain", std::round(double(t.gain) * 1000.0) / 1000.0}, {"changed", t.changed}});
-        return json{{"running", st.running}, {"finished", st.finished}, {"progress", st.progress}, {"error", st.error}, {"tracks", heard}};
+        return json{{"running", st.running}, {"finished", st.finished}, {"progress", st.progress}, {"error", st.error}, {"tracks", heard},
+                    {"trim", st.trim}, {"peak", st.peak}};
     };
     api_.on("tracks.levelByListening", [this, listenJson](const json& p, CallContext&) {
         std::vector<std::string> ids;
@@ -2334,7 +2335,8 @@ void SessionApi::publish(Server& server) {
             tracks.push_back({{"id", t.id}, {"role", t.role}, {"loudness", std::round(t.loudness * 100.0) / 100.0},
                               {"gain", std::round(double(t.gain) * 1000.0) / 1000.0}, {"changed", t.changed}});
         server.publish("tracks.listening", json{{"running", heard.running}, {"finished", heard.finished}, {"progress", heard.progress},
-                                                 {"error", heard.error}, {"tracks", tracks}});
+                                                 {"error", heard.error}, {"tracks", tracks},
+                                                 {"trim", heard.trim}, {"peak", heard.peak}});
     }
     if (exportChanged_) {
         exportChanged_ = false;

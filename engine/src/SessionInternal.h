@@ -268,12 +268,18 @@ struct SessionExporter {
         struct Heard {
             double sum = 0.0;  // of the mean squares of the blocks that count
             int64_t blocks = 0;
+            std::vector<float> peaks;  // the highest sample of every block, silent ones too
         };
         std::vector<Heard> tracks;
         void strip(int kind, int index, const float* const* audio, int, int n, int) override {
             if (kind != 3 || index < 0 || index >= static_cast<int>(tracks.size()) || n <= 0) return;
             double energy = 0.0;
-            for (int i = 0; i < n; ++i) energy += 0.5 * (double(audio[0][i]) * audio[0][i] + double(audio[1][i]) * audio[1][i]);
+            float peak = 0.0f;
+            for (int i = 0; i < n; ++i) {
+                energy += 0.5 * (double(audio[0][i]) * audio[0][i] + double(audio[1][i]) * audio[1][i]);
+                peak = std::max(peak, std::max(std::abs(audio[0][i]), std::abs(audio[1][i])));
+            }
+            tracks[static_cast<size_t>(index)].peaks.push_back(peak);
             energy /= n;
             if (energy < 1e-6) return;  // under -60 dB: the track rests here
             tracks[static_cast<size_t>(index)].sum += energy;
