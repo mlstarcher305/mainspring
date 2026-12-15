@@ -51,6 +51,10 @@ so, and the next call connects.
   clips, the song's sections with their chords and the tracks that play in
   each, and its length). It is the call to start with, and what answers
   "What's in my project right now?" in one step.
+- **`project_review`**: what stands out in the project (a silent or muted
+  track, a missing key or chords, a part outside the key, sections that are
+  all alike), each with the tool that usually deals with it. A good call
+  after a round of edits, and what answers "What should I fix in this song?".
 - **`events_wait`**: listens for events (for example `clocks.tick` or
   `extensions.log`) for a few seconds and returns what arrived, so the agent
   can see the effect of what it did.

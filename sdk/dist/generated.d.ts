@@ -2332,7 +2332,7 @@ export interface ClipsFromChordsParams {
     /** A track that holds MIDI clips. The chords are those of its clock. */
     track: TrackId;
     /** What to write. Default chords. */
-    part?: "chords" | "bass" | "arpeggio" | "stabs" | "offbeat" | "bassEighths" | "bassFifths" | "bassWalk" | "melody";
+    part?: "chords" | "bass" | "arpeggio" | "stabs" | "offbeat" | "bassEighths" | "bassFifths" | "bassWalk" | "melody" | "line";
     /** Where the clip starts, in quarters of the track's clock. Default: the first chord. */
     from?: number;
     /** Where it ends. Default: the end of the bar the last chord starts in. */
@@ -3143,6 +3143,21 @@ export type ProjectDescribeResult = {
     /** The song's length in bars of the first clock; 0 with no clips. */
     bars: number;
     seconds: number;
+};
+/** Result of project.review. */
+export type ProjectReviewResult = {
+    findings: Array<{
+        kind: "noInstrument" | "mutedTrack" | "emptyTracks" | "noKey" | "noChords" | "outOfKey" | "noSections" | "emptySection" | "sameThroughout";
+        text: string;
+        /** The method that usually deals with it. */
+        method: string | null;
+        track?: TrackId;
+        tracks?: TrackId[];
+        clock?: ClockId;
+        marker?: string | null;
+        percent?: number;
+    }>;
+    text: string;
 };
 /** Parameters of project.new. */
 export interface ProjectNewParams {
@@ -4213,6 +4228,18 @@ export interface MarkersBuildIntoParams {
 }
 /** Result of markers.buildInto. */
 export type MarkersBuildIntoResult = {
+    notes: number;
+    marker: Marker;
+};
+/** Parameters of markers.scaleVelocities. */
+export interface MarkersScaleVelocitiesParams {
+    /** The marker the section starts at. */
+    id: MarkerId;
+    /** What each velocity is multiplied by: under 1 softer, over 1 louder. */
+    factor: number;
+}
+/** Result of markers.scaleVelocities. */
+export type MarkersScaleVelocitiesResult = {
     notes: number;
     marker: Marker;
 };
@@ -5810,6 +5837,10 @@ export interface Methods {
         params: Record<string, never>;
         result: ProjectDescribeResult;
     };
+    "project.review": {
+        params: Record<string, never>;
+        result: ProjectReviewResult;
+    };
     "project.new": {
         params: ProjectNewParams;
         result: ProjectNewResult;
@@ -6185,6 +6216,10 @@ export interface Methods {
     "markers.buildInto": {
         params: MarkersBuildIntoParams;
         result: MarkersBuildIntoResult;
+    };
+    "markers.scaleVelocities": {
+        params: MarkersScaleVelocitiesParams;
+        result: MarkersScaleVelocitiesResult;
     };
     "markers.sketchSong": {
         params: MarkersSketchSongParams;
@@ -7062,7 +7097,7 @@ export declare class GeneratedApi {
         legato: (params: ClipsLegatoParams) => Promise<ClipsLegatoResult>;
         /**
          * Write the chords along a track's clock into a new MIDI clip on the track.
-         * Turns the chord lane into something to hear and edit. `part` picks what is written: `chords` plays every tone of each chord in one register (F3 up to E4), so one chord leads to the next with little movement; `bass` plays the root, or the bass note of a slash chord, low; `arpeggio` plays the tones from middle C up, one after another in eighths. Five more give the part a rhythm, counted from where each chord starts: `stabs` plays the chord short on every quarter, `offbeat` on the eighth between quarters, `bassEighths` the bass note in eighths, `bassFifths` the bass note and the fifth above it turn about, in quarters, and `bassWalk` walks up the chord in quarters (root, third, fifth, then its seventh or sixth) and steps to a semitone from the next chord's bass note on the last quarter before it. `melody` sketches a tune above the chords in four-bar phrases: long notes on tones of the chord, short ones stepping between them through the clock's key (through the chord when there is no key), and each phrase ending on its chord's root; the same chords always give the same tune, so treat it as a first draft to edit. A chord that lasts longer than a bar is played again at each bar, and a stretch with no chord stays empty. The clip is named after the part and takes one undo step. The notes are ordinary notes: change them, or run the other note tools on them.
+         * Turns the chord lane into something to hear and edit. `part` picks what is written: `chords` plays every tone of each chord in one register (F3 up to E4), so one chord leads to the next with little movement; `bass` plays the root, or the bass note of a slash chord, low; `arpeggio` plays the tones from middle C up, one after another in eighths. Five more give the part a rhythm, counted from where each chord starts: `stabs` plays the chord short on every quarter, `offbeat` on the eighth between quarters, `bassEighths` the bass note in eighths, `bassFifths` the bass note and the fifth above it turn about, in quarters, and `bassWalk` walks up the chord in quarters (root, third, fifth, then its seventh or sixth) and steps to a semitone from the next chord's bass note on the last quarter before it. `melody` sketches a tune above the chords in four-bar phrases: long notes on tones of the chord, short ones stepping between them through the clock's key (through the chord when there is no key), and each phrase ending on its chord's root; the same chords always give the same tune, so treat it as a first draft to edit. `line` writes one long note a chord, the slow inner line a string or pad voice plays: the chord's third or its seventh (the sixth or the fifth when it has no seventh), whichever is nearest the note before, so it moves by a step or holds a shared tone (Dm7 G7 Cmaj7 gives F, F, E). A chord that lasts longer than a bar is played again at each bar, and a stretch with no chord stays empty. The clip is named after the part and takes one undo step. The notes are ordinary notes: change them, or run the other note tools on them.
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         fromChords: (params: ClipsFromChordsParams) => Promise<ClipsFromChordsResult>;
@@ -7803,6 +7838,11 @@ export declare class GeneratedApi {
          */
         describe: () => Promise<ProjectDescribeResult>;
         /**
+         * List what stands out in the project: silent parts, missing key or chords, notes outside the key.
+         * A second pair of ears for a script or an agent between edits. Each finding has a `kind`, a line of `text`, the ids it is about and the `method` that usually deals with it (null when there is none): `noInstrument` (a track has notes and nothing in its first slot), `mutedTrack` (a muted track holds clips), `emptyTracks` (tracks without clips beside tracks with them), `noKey` and `noChords` (a clock's pitched parts play and it has no key, or no chord, written), `outOfKey` (a pitched track spends a fifth or more of its notes' time outside the clock's key; `percent` says how much; not reported on clocks with key changes), `noSections` (eight bars or more and no marker), `emptySection` (nothing plays in a section that is not the last) and `sameThroughout` (three or more sections with the same two or more tracks playing in each). `text` is the findings as a list, or "Nothing stands out.". They are things to look at, not errors: a blues is out of its key on purpose. Read-only; it never changes anything. See `project.describe` for what the project holds.
+         */
+        review: () => Promise<ProjectReviewResult>;
+        /**
          * Start a new project: empty, or from a template.
          * With no template: one clock, one audio track, one MIDI track. With `template`, a copy of that template (see project.templates); the new project is unsaved, so the template itself is never changed. Unsaved changes in the current project are lost.
          * Errors: NotFound, Failed, ShowLocked.
@@ -8138,6 +8178,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         buildInto: (params: MarkersBuildIntoParams) => Promise<MarkersBuildIntoResult>;
+        /**
+         * Make a whole section play softer or louder.
+         * Dynamics by section: a verse that sits under its chorus, a last chorus that lifts. Every note in the section (from the marker to the next one, or to the end of the last clip) has its velocity multiplied by `factor`, kept between 0.02 and 1: 0.8 is a little softer, 0.6 much softer, 1.25 louder. MIDI clips are cut at the section's edges and a linked piece is unlinked, so the same clip in another section stays as it was; clips written as a pattern and audio clips are left alone (for those, use `markers.fadeSection` or a gain lane). One undo step. `notes` is how many notes changed: 0 when no notes play there, and then no undo step is taken. For a swell over a bar or two, see `markers.buildInto`.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        scaleVelocities: (params: MarkersScaleVelocitiesParams) => Promise<MarkersScaleVelocitiesResult>;
         /**
          * Turn one section into the sketch of a whole song.
          * Start from a loop with every part playing, marked as a section. Five copies follow it and the six sections are named Intro, Verse, Chorus, Breakdown, Chorus and Outro, with parts sitting out: no drums and no bass in the intro, no lead in the verse, no drums and no lead in the breakdown, no drums in the outro. A part sits out by having its clips in that section muted, the way `markers.muteTrack` does it, so `markers.muteTrack` brings it back or sends another out. Drums are trigger tracks and tracks with a Drum Machine; the bass is the MIDI track with the lowest notes and the lead the one with the highest, when enough other parts remain. A section is never left silent. That is the form `song`. `long` gives eight sections (Intro, Verse, Chorus, Verse, Chorus, Bridge, Chorus, Outro; the bridge plays without drums or lead) and `dance` seven (Intro, Build, Drop, Break, Build, Drop, Outro), where the bass waits for each drop, the lead joins in the builds and the break has no drums. What came after the section moves later. Refused when fewer than two tracks have clips in the section. One undo step.

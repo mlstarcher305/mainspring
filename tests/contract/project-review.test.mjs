@@ -1,0 +1,78 @@
+// project.review: what stands out in the project, as findings with the method that deals with each.
+// SPDX-License-Identifier: MIT
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { withServer } from './harness.mjs';
+
+const ok = async (s, name, params) => {
+  const reply = await s.rpc(name, params);
+  assert.equal(reply.error, undefined, `${name}: ${JSON.stringify(reply.error)}`);
+  return reply.result;
+};
+const kinds = (r) => r.findings.map((f) => f.kind);
+
+test('an empty project has nothing to review, and a review changes nothing', () =>
+  withServer([], async (s) => {
+    const before = (await ok(s, 'project.history', {})).undo.length;
+    const r = await ok(s, 'project.review', {});
+    assert.deepEqual(r.findings, []);
+    assert.equal(r.text, 'Nothing is on the timeline yet.');
+    assert.equal((await ok(s, 'project.history', {})).undo.length, before);
+  }));
+
+test('silent, muted and empty tracks, and a clock without key or chords', () =>
+  withServer([], async (s) => {
+    const bass = await ok(s, 'tracks.add', { kind: 'midi', name: 'Bass', clock: 'a' });
+    await ok(s, 'slots.set', { track: bass.id, slot: 0, kind: '' });
+    const notes = [0, 1, 2, 3].map((k) => ({ start: k, length: 1, pitch: 36 + k }));
+    await ok(s, 'clips.addMidi', { track: bass.id, start: 0, length: 4, notes });
+    await ok(s, 'clips.addMidi', { track: 'drums', start: 0, length: 4, notes: [{ start: 0, length: 4, pitch: 60 }] });
+    await ok(s, 'tracks.update', { track: 'drums', muted: true });
+
+    const r = await ok(s, 'project.review', {});
+    const by = Object.fromEntries(r.findings.map((f) => [f.kind, f]));
+    assert.equal(by.noInstrument.track, bass.id);
+    assert.equal(by.noInstrument.method, 'slots.set');
+    assert.equal(by.mutedTrack.track, 'drums');
+    assert.deepEqual(by.emptyTracks.tracks, ['bells']);
+    assert.equal(by.noKey.clock, 'a');
+    assert.equal(by.noKey.method, 'clocks.keyFromParts');
+    assert.equal(by.noChords.clock, 'a');
+    assert.ok(!kinds(r).includes('noSections'), 'one bar needs no markers');
+    assert.equal(r.text.split('\n').length, r.findings.length);
+    assert.ok(r.text.includes('Bass has notes but no instrument'));
+  }));
+
+test('notes outside the key, a song without sections, and sections that are all alike', () =>
+  withServer([], async (s) => {
+    await ok(s, 'clocks.setKey', { clock: 'a', root: 0, scale: 'major' });
+    await ok(s, 'clocks.writeChords', { clock: 'a', text: 'C F | G C' });
+    const lead = await ok(s, 'tracks.add', { kind: 'midi', name: 'Lead', clock: 'a' });
+    await ok(s, 'slots.set', { track: lead.id, slot: 0, kind: 'builtin', name: 'synth' });
+    // The drums track stays in C major; the lead plays half its notes on black keys.
+    const white = Array.from({ length: 32 }, (_, k) => ({ start: k, length: 1, pitch: [60, 62, 64, 65][k % 4] }));
+    const mixed = Array.from({ length: 32 }, (_, k) => ({ start: k, length: 1, pitch: k % 2 ? 61 : 60 }));
+    await ok(s, 'clips.addMidi', { track: 'drums', start: 0, length: 32, notes: white });
+    await ok(s, 'clips.addMidi', { track: lead.id, start: 0, length: 32, notes: mixed });
+
+    let r = await ok(s, 'project.review', {});
+    const out = r.findings.filter((f) => f.kind === 'outOfKey');
+    assert.equal(out.length, 1);
+    assert.equal(out[0].track, lead.id);
+    assert.equal(out[0].percent, 50);
+    assert.ok(out[0].text.includes('C Major'));
+    assert.ok(kinds(r).includes('noSections'));
+    assert.ok(!kinds(r).includes('noKey') && !kinds(r).includes('noChords') && !kinds(r).includes('noInstrument'));
+
+    // Three sections, the same two tracks in each.
+    await ok(s, 'markers.writeForm', { text: 'Verse 2 | Chorus 2 | Verse 2 | Outro 2', clock: 'a' });
+    r = await ok(s, 'project.review', {});
+    assert.ok(!kinds(r).includes('noSections'));
+    assert.ok(kinds(r).includes('sameThroughout'));
+
+    // With the lead out of the first verse the sections differ.
+    const verse = (await ok(s, 'markers.list', {})).markers.find((m) => m.name === 'Verse');
+    await ok(s, 'markers.muteTrack', { id: verse.id, track: lead.id });
+    r = await ok(s, 'project.review', {});
+    assert.ok(!kinds(r).includes('sameThroughout'));
+  }));

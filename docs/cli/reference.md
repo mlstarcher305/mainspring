@@ -1096,7 +1096,7 @@ signalbox clips from-chords <track> [--part <string>] [--from <number>] [--to <n
 ```
 
 - `<track>` (string): A track that holds MIDI clips. The chords are those of its clock.
-- `--part` ("chords" | "bass" | "arpeggio" | "stabs" | "offbeat" | "bassEighths" | "bassFifths" | "bassWalk" | "melody"): What to write. Default chords.
+- `--part` ("chords" | "bass" | "arpeggio" | "stabs" | "offbeat" | "bassEighths" | "bassFifths" | "bassWalk" | "melody" | "line"): What to write. Default chords.
 - `--from` (number): Where the clip starts, in quarters of the track's clock. Default: the first chord.
 - `--to` (number): Where it ends. Default: the end of the bar the last chord starts in.
 - `--variation` (integer): For the `melody` part: which of eight tunes to write over the same chords. 0 is the first; the others start from another note, order the bars' rhythms differently or turn the phrases the other way. For the `arpeggio` part: the shape, 0 up (the default), 1 down, 2 up and down, 3 broken (low, top, middle, top), 4 up in sixteenths, 5 up over two octaves; 6 and 7 are 0 and 1 again. Other parts ignore it.
@@ -2133,6 +2133,20 @@ Example, a short song with one clip:
 
 ```sh
 signalbox project describe
+```
+
+### signalbox project review
+
+List what stands out in the project: silent parts, missing key or chords, notes outside the key.
+
+```
+signalbox project review
+```
+
+Example, notes on a clock without key or chords:
+
+```sh
+signalbox project review
 ```
 
 ### signalbox project new
@@ -3724,6 +3738,23 @@ Example, the bar before the chorus grows louder:
 
 ```sh
 signalbox markers build-into m2
+```
+
+### signalbox markers scale-velocities
+
+Make a whole section play softer or louder.
+
+```
+signalbox markers scale-velocities <id> <factor>
+```
+
+- `<id>` (string): The marker the section starts at.
+- `<factor>` (number): What each velocity is multiplied by: under 1 softer, over 1 louder.
+
+Example, the verse plays softer:
+
+```sh
+signalbox markers scale-velocities m1 0.8
 ```
 
 ### signalbox markers sketch-song

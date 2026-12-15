@@ -127,6 +127,12 @@ Right-click a marker:
   the same clip elsewhere keeps its dynamics; clips written as a pattern and audio clips stay as they
   are. Picking it again deepens the build. Over the API this is `markers.buildInto` with the marker's
   `id` and `bars` (1 to 4, default 1); it returns how many `notes` changed.
+- **Play this section** has **Softer**, **Much softer** and **Louder**: every note in the section gets its
+  velocity scaled (to 80, 60 or 125 percent), so a verse can sit under its chorus or a last chorus can
+  lift. Clips are cut and unlinked as for a build, and clips written as a pattern and audio clips stay as
+  they are (**Fade this section** and gain lanes are for those). Over the API this is
+  `markers.scaleVelocities` with the marker's `id` and a `factor` from 0.25 to 2; it returns how many
+  `notes` changed.
 - **Make this section** has **Twice as long** and **Half as long**. Twice as long repeats everything in
   the section straight after it and leaves the marker where it is, so the verse simply goes round again.
   Half as long takes the second half out; the cut sits on the bar line nearest the middle (by the first
@@ -196,6 +202,17 @@ Tracks:
 Sections on clock A:
 Intro: bars 1 to 4. Dm9 | G13 | Cmaj9 | A7b13. Keys, Guitar.
 The song is 16 bars long (48 seconds).
+```
+
+`project.review` is the companion that says what stands out: a track with notes and no instrument, a muted
+track that holds clips, tracks without clips, a clock whose parts play but which has no key or no chords, a
+part that spends a fifth or more of its notes outside the key, a long song without markers, a section where
+nothing plays, and sections that all have the same tracks. Each finding names the track, clock or marker
+and the `method` that usually deals with it, and `text` lists them (or says "Nothing stands out."). They
+are things to look at, and some are meant: a blues leaves its key on purpose. It changes nothing.
+
+```sh
+signalbox call project.review '{}'
 ```
 
 ```js

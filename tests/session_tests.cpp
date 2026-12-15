@@ -5327,3 +5327,82 @@ TEST_CASE("the key from the parts reads every pitched part of the clock together
             CHECK(c.keyScale == "major");
         }
 }
+
+TEST_CASE("a slow line from the chords: thirds and sevenths, each the nearest to the last") {
+    using namespace signalbox;
+    // Dm7 G7 Cmaj7 A7: F holds over the first two, falls to E, then to C sharp.
+    const std::vector<ChordPoint> song = {{0.0, 2, "m7", -1}, {4.0, 7, "7", -1}, {8.0, 0, "maj7", -1}, {12.0, 9, "7", -1}};
+    const auto line = notesFromChords(song, 0.0, 16.0, ChordPart::Line, 4.0);
+    REQUIRE(line.size() == 4);
+    CHECK(line[0].pitch == 65);
+    CHECK(line[1].pitch == 65);
+    CHECK(line[2].pitch == 64);
+    CHECK(line[3].pitch == 61);
+    for (size_t i = 0; i < line.size(); ++i) {
+        CHECK(line[i].start == doctest::Approx(4.0 * static_cast<double>(i)));
+        CHECK(line[i].length == doctest::Approx(4.0 - 0.0625));
+    }
+    // Triads have no seventh: the fifth stands in, and no step is wider than a third.
+    const std::vector<ChordPoint> plain = {{0.0, 0, "maj", -1}, {4.0, 5, "maj", -1}, {8.0, 7, "maj", -1}, {12.0, 9, "min", -1}};
+    const auto simple = notesFromChords(plain, 0.0, 16.0, ChordPart::Line, 4.0);
+    REQUIRE(simple.size() == 4);
+    CHECK(simple[0].pitch == 64);  // E, the third of C
+    for (size_t i = 1; i < simple.size(); ++i) CHECK(std::abs(simple[i].pitch - simple[i - 1].pitch) <= 4);
+    // A stretch that starts inside a chord starts its note there.
+    const auto part = notesFromChords(song, 2.0, 8.0, ChordPart::Line, 4.0);
+    REQUIRE(part.size() == 2);
+    CHECK(part[0].start == doctest::Approx(0.0));
+    CHECK(part[1].start == doctest::Approx(2.0));
+}
+
+TEST_CASE("a section softer or louder: its notes scale, the rest of the song stays") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const auto keys = s.addTrack(TrackKind::Midi, "Keys");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == keys) clock = t.clock;
+    const double bar = s.clockMap(clock)->barQuarter(1);
+    std::vector<ClipNote> notes;
+    for (int i = 0; i < 16; ++i) {
+        ClipNote n;
+        n.start = i * bar / 4.0;
+        n.length = bar / 4.0;
+        n.velocity = 0.8f;
+        notes.push_back(n);
+    }
+    s.addMidiClip(keys, 0.0, bar * 4.0, notes);
+    const auto verse = s.addMarker(0.0, "Verse");
+    const auto chorus = s.addMarker(s.secondsAt(clock, bar * 2.0), "Chorus");
+    std::string error;
+    const size_t steps = s.history().undo.size();
+    CHECK(s.sectionDynamics("nope", 0.8, error) == -1);
+    CHECK(s.sectionDynamics(verse, 1.0, error) == -1);
+    CHECK(s.sectionDynamics(verse, 0.1, error) == -1);
+    CHECK(s.sectionDynamics(verse, 2.5, error) == -1);
+    CHECK(s.history().undo.size() == steps);
+
+    auto heard = [&] {
+        std::vector<float> out(16, -1.0f);
+        for (const auto& t : s.state().tracks)
+            for (const auto& c : t.clips)
+                for (const auto& n : c.notes)
+                    if (n.start >= c.offset - 1e-6 && n.start < c.offset + c.length - 1e-6)
+                        out[static_cast<size_t>(std::lround((c.start + n.start - c.offset) / (bar / 4.0)))] = n.velocity;
+        return out;
+    };
+    CHECK(s.sectionDynamics(verse, 0.5, error) == 8);
+    CHECK(s.history().undo.size() == steps + 1);
+    auto now = heard();
+    for (int i = 0; i < 16; ++i) CHECK(now[static_cast<size_t>(i)] == doctest::Approx(i < 8 ? 0.4f : 0.8f));
+    // Louder stops at full velocity.
+    CHECK(s.sectionDynamics(chorus, 2.0, error) == 8);
+    now = heard();
+    for (int i = 8; i < 16; ++i) CHECK(now[static_cast<size_t>(i)] == doctest::Approx(1.0f));
+    s.undo();
+    s.undo();
+    CHECK(s.history().undo.size() == steps);
+    CHECK(s.state().tracks[0].clips.size() == 1);
+}

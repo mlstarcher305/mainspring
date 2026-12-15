@@ -4,7 +4,9 @@
 //
 // The markers.* methods: named places on the timeline.
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <utility>
 
 #include "signalbox/api/Api.h"
 #include "signalbox/Scales.h"
@@ -170,6 +172,113 @@ void SessionApi::bindMarkers() {
                     {"bars", bars},
                     {"seconds", seconds}};
     });
+    // What a second pair of ears would point out, for a script or an agent between edits.
+    api_.on("project.review", [this](const json&, CallContext&) {
+        const SessionState state = session_.state();
+        json findings = json::array();
+        std::string text;
+        auto add = [&](const char* kind, const std::string& line, json where, const char* method) {
+            where["kind"] = kind;
+            where["text"] = line;
+            where["method"] = method ? json(method) : json(nullptr);
+            findings.push_back(std::move(where));
+            text += (text.empty() ? "" : "\n") + ("- " + line);
+        };
+        auto list = [](const std::vector<std::string>& names) {
+            std::string out;
+            for (size_t i = 0; i < names.size(); ++i) out += (i == 0 ? "" : i + 1 == names.size() ? " and " : ", ") + names[i];
+            return out;
+        };
+        int withClips = 0;
+        std::vector<std::string> emptyNames;
+        json emptyIds = json::array();
+        for (const auto& t : state.tracks) {
+            if (t.holdsSignal) continue;
+            if (t.clips.empty()) {
+                emptyNames.push_back(t.name);
+                emptyIds.push_back(t.id);
+                continue;
+            }
+            ++withClips;
+            bool notes = false;
+            for (const auto& c : t.clips) notes = notes || (c.type == Clip::Type::Midi && !c.muted && !c.notes.empty());
+            bool sound = false;
+            for (const auto& slot : t.slots) sound = sound || (slot.index == 0 && !slot.spec.empty());
+            if (notes && !sound)
+                add("noInstrument", t.name + " has notes but no instrument, so it makes no sound.", json{{"track", t.id}}, "slots.set");
+            if (t.muted) add("mutedTrack", t.name + " has clips but is muted.", json{{"track", t.id}}, "tracks.update");
+        }
+        if (withClips > 0 && !emptyNames.empty())
+            add("emptyTracks", list(emptyNames) + (emptyNames.size() == 1 ? " has no clips." : " have no clips."), json{{"tracks", emptyIds}},
+                "tracks.removeEmpty");
+        for (const auto& c : state.clocks) {
+            // What the pitched parts on this clock play: seconds by note name, and by track.
+            double total = 0.0;
+            std::vector<std::pair<const TrackInfo*, std::array<double, 12>>> parts;
+            for (const auto& t : state.tracks) {
+                if (t.clock != c.id || !session_.transposesWithSong(t.id)) continue;
+                std::array<double, 12> held{};
+                double sum = 0.0;
+                for (const auto& clip : t.clips) {
+                    if (clip.type != Clip::Type::Midi || clip.muted) continue;
+                    for (const auto& n : clip.notes) {
+                        if (n.start < clip.offset - 1e-6 || n.start >= clip.offset + clip.length - 1e-6) continue;
+                        held[static_cast<size_t>(((n.pitch % 12) + 12) % 12)] += n.length;
+                        sum += n.length;
+                    }
+                }
+                if (sum > 0.0) parts.emplace_back(&t, held);
+                total += sum;
+            }
+            if (parts.empty()) continue;
+            const auto key = c.keyAt(0.0);
+            const ScaleDef* scale = findScale(key.second);
+            if (!scale)
+                add("noKey", "Clock " + c.id + " has no key, so the tools that follow the key have nothing to go by.", json{{"clock", c.id}},
+                    "clocks.keyFromParts");
+            if (c.chords.empty())
+                add("noChords", "Clock " + c.id + " has no chords written, though its parts play notes.", json{{"clock", c.id}},
+                    "clocks.chordsFromParts");
+            if (scale && c.keyChanges.empty()) {
+                const std::string keyName = std::string(kNoteNames[static_cast<size_t>(((key.first % 12) + 12) % 12)]) + " " + scale->name;
+                for (const auto& [t, held] : parts) {
+                    double in = 0.0, all = 0.0;
+                    for (int pc = 0; pc < 12; ++pc) {
+                        all += held[static_cast<size_t>(pc)];
+                        if (scale->mask & (1u << (((pc - key.first) % 12 + 12) % 12))) in += held[static_cast<size_t>(pc)];
+                    }
+                    const int percent = static_cast<int>(std::lround(100.0 * (all - in) / all));
+                    if (percent >= 20)
+                        add("outOfKey", t->name + " spends " + std::to_string(percent) + " percent of its notes outside " + keyName + ".",
+                            json{{"track", t->id}, {"clock", c.id}, {"percent", percent}}, "clips.transpose");
+                }
+            }
+        }
+        if (withClips > 0 && !state.clocks.empty()) {
+            const auto sections = session_.songOutline(state.clocks.front().id);
+            int bars = 0;
+            for (const auto& s : sections) bars = std::max(bars, s.bar + s.bars - 1);
+            if (session_.markers().empty()) {
+                if (bars >= 8)
+                    add("noSections", "The song is " + std::to_string(bars) + " bars long and has no markers to name its sections.", json::object(),
+                        "markers.writeForm");
+            } else {
+                bool same = sections.size() >= 3;
+                for (size_t i = 0; i < sections.size(); ++i) {
+                    const auto& s = sections[i];
+                    if (s.tracks.empty() && s.bars > 0 && i + 1 < sections.size())
+                        add("emptySection", "Nothing plays in " + (s.name.empty() ? std::string("the section at bar ") + std::to_string(s.bar) : s.name) + ".",
+                            json{{"marker", s.marker.empty() ? json(nullptr) : json(s.marker)}}, "markers.fillSections");
+                    same = same && s.tracks == sections.front().tracks && !s.tracks.empty();
+                }
+                if (same && sections.front().tracks.size() >= 2)
+                    add("sameThroughout", "The same tracks play in every section, so nothing sets the sections apart.", json::object(),
+                        "markers.muteTrack");
+            }
+        }
+        if (findings.empty()) text = withClips == 0 ? "Nothing is on the timeline yet." : "Nothing stands out.";
+        return json{{"findings", findings}, {"text", text}};
+    });
     api_.on("markers.update", [this, find](const json& p, CallContext&) {
         MarkerInfo m = find(p["id"].get<std::string>());
         if (p.contains("name")) m.name = p["name"].get<std::string>();
@@ -275,6 +384,14 @@ void SessionApi::bindMarkers() {
         find(id);
         std::string error;
         const int notes = session_.buildIntoSection(id, p.value("bars", 1), error);
+        if (notes < 0) throw ApiError(errc::InvalidValue, error);
+        return json{{"notes", notes}, {"marker", markerJson(find(id))}};
+    });
+    api_.on("markers.scaleVelocities", [this, find](const json& p, CallContext&) {
+        const std::string id = p["id"].get<std::string>();
+        find(id);
+        std::string error;
+        const int notes = session_.sectionDynamics(id, p["factor"].get<double>(), error);
         if (notes < 0) throw ApiError(errc::InvalidValue, error);
         return json{{"notes", notes}, {"marker", markerJson(find(id))}};
     });
