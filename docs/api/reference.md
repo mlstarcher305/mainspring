@@ -5412,6 +5412,108 @@ await ms.clips.addEnding({ clock: "a" });
 // error 1004
 ```
 
+### clips.addCountIn
+
+Start the song with a count-in on the drum track. One or two bars of the clock's first meter are inserted at the very start, so every clip, marker, chord, key change and automation point of the project moves later by that much, and the first drum track on the clock (a trigger track, a MIDI track with the Drum Machine, or one with Drum, Kit, Perc or Beat in its name) gets a clip named `Count-in` there, written as a pattern: rim clicks on every beat, or over two bars on every other beat and then on every beat ("one, two, one two three four"). It is an ordinary pattern clip to edit or mute afterwards. Refused when the clock has no drum track. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `clock` | `ClockId` | no | The clock whose drum track counts in. Default: the first clock. (1 to 64 characters) |
+| `bars` | `1 \| 2` | no | 1 (the default) or 2 bars. (one of 1, 2) |
+
+Result: `{ clock: ClockId; /** The drum track that counts in. */ track: TrackId; clip: Clip; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, A bar of clicks before the song (after clips.addMidi):
+
+```ts
+await ms.clips.addCountIn({ clock: "a" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.addCountIn",
+  "params": {
+    "clock": "a"
+  }
+}
+```
+
+```json
+{
+  "clip": {
+    "id": "c2",
+    "lane": 0,
+    "length": 4,
+    "loop": 4,
+    "muted": false,
+    "name": "Count-in",
+    "notes": [
+      {
+        "length": 1,
+        "pitch": 37,
+        "start": 0,
+        "velocity": 0.8
+      },
+      {
+        "length": 1,
+        "pitch": 37,
+        "start": 1,
+        "velocity": 0.8
+      },
+      {
+        "length": 1,
+        "pitch": 37,
+        "start": 2,
+        "velocity": 0.8
+      },
+      {
+        "length": 1,
+        "pitch": 37,
+        "start": 3,
+        "velocity": 0.8
+      }
+    ],
+    "pattern": {
+      "cycle": 4,
+      "text": "rim*4"
+    },
+    "start": 0,
+    "type": "midi"
+  },
+  "clock": "a",
+  "track": "drums"
+}
+```
+
+Example, An unknown clock is not found:
+
+```ts
+await ms.clips.addCountIn({ clock: "nothing" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.addCountIn",
+  "params": {
+    "clock": "nothing"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
 ### clips.transpose
 
 Move the notes of a MIDI clip up or down. Moves each note steps up (down when negative). A step is a semitone, or with inKey the next note of the key the track's clock is in where the clip starts (clocks.setKey); a note outside the key then counts from the key's nearest note, so a line moved in key stays in key. A note that would leave the 128 MIDI notes stays where it is. One undo step ("Transpose"); nothing is recorded when no note changes.

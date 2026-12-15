@@ -5027,6 +5027,13 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
                 safe->host_.log("Mark sections: " + juce::String(error));
             safe->markerLane_->repaint();
         });
+    // A bar of clicks on the drum track before the song starts; everything moves a bar later.
+    m.addItem("Start the song with a count-in", open, false, [safe] {
+        if (!safe) return;
+        std::string error, clip;
+        if (safe->host_.session().addCountIn(safe->referenceClock(), 1, clip, error).empty()) safe->host_.log("Count-in: " + juce::String(error));
+        safe->repaint();
+    });
     // One last held chord after the last clip, on every track that plays.
     m.addItem("End the song on a held chord", open, false, [safe] {
         if (!safe) return;

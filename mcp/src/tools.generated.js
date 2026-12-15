@@ -2717,6 +2717,38 @@ export const tools = [
     }
   },
   {
+    "name": "clips_addCountIn",
+    "method": "clips.addCountIn",
+    "description": "Start the song with a count-in on the drum track.\n\nOne or two bars of the clock's first meter are inserted at the very start, so every clip, marker, chord, key change and automation point of the project moves later by that much, and the first drum track on the clock (a trigger track, a MIDI track with the Drum Machine, or one with Drum, Kit, Perc or Beat in its name) gets a clip named `Count-in` there, written as a pattern: rim clicks on every beat, or over two bars on every other beat and then on every beat (\"one, two, one two three four\"). It is an ordinary pattern clip to edit or mute afterwards. Refused when the clock has no drum track. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (A bar of clicks before the song): {\"clock\":\"a\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "clock": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clock whose drum track counts in. Default: the first clock."
+        },
+        "bars": {
+          "type": "integer",
+          "enum": [
+            1,
+            2
+          ],
+          "default": 1,
+          "description": "1 (the default) or 2 bars."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "clips_transpose",
     "method": "clips.transpose",
     "description": "Move the notes of a MIDI clip up or down.\n\nMoves each note steps up (down when negative). A step is a semitone, or with inKey the next note of the key the track's clock is in where the clip starts (clocks.setKey); a note outside the key then counts from the key's nearest note, so a line moved in key stays in key. A note that would leave the 128 MIDI notes stays where it is. One undo step (\"Transpose\"); nothing is recorded when no note changes.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Up an octave): {\"track\":\"drums\",\"clip\":\"c1\",\"steps\":12}",

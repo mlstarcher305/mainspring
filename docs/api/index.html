@@ -112,6 +112,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clips.fromChords">clips.fromChords</a>
 <a href="#clips.partsFromChords">clips.partsFromChords</a>
 <a href="#clips.addEnding">clips.addEnding</a>
+<a href="#clips.addCountIn">clips.addCountIn</a>
 <a href="#clips.transpose">clips.transpose</a>
 <a href="#clips.mirror">clips.mirror</a>
 <a href="#clips.divideNotes">clips.divideNotes</a>
@@ -4755,6 +4756,81 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;clock&quot;: &quot;a&quot;
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="clips.addCountIn"><h3>clips.addCountIn</h3><p class="sum">Start the song with a count-in on the drum track.</p>
+<p class="desc">One or two bars of the clock's first meter are inserted at the very start, so every clip, marker, chord, key change and automation point of the project moves later by that much, and the first drum track on the clock (a trigger track, a MIDI track with the Drum Machine, or one with Drum, Kit, Perc or Beat in its name) gets a clip named `Count-in` there, written as a pattern: rim clicks on every beat, or over two bars on every other beat and then on every beat (&quot;one, two, one two three four&quot;). It is an ordinary pattern clip to edit or mute afterwards. Refused when the clock has no drum track. One undo step.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>clock</code></td><td><code>ClockId</code></td><td>The clock whose drum track counts in. Default: the first clock. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>bars</code></td><td><code>1 | 2</code></td><td>1 (the default) or 2 bars. <span style="color:var(--muted)">(one of 1, 2)</span></td></tr>
+</table>
+<div>Result: <code>{ clock: ClockId; /** The drum track that counts in. */ track: TrackId; clip: Clip; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A bar of clicks before the song <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.addCountIn({ clock: &quot;a&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.addCountIn&quot;,
+  &quot;params&quot;: {
+    &quot;clock&quot;: &quot;a&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;clip&quot;: {
+    &quot;id&quot;: &quot;c2&quot;,
+    &quot;lane&quot;: 0,
+    &quot;length&quot;: 4,
+    &quot;loop&quot;: 4,
+    &quot;muted&quot;: false,
+    &quot;name&quot;: &quot;Count-in&quot;,
+    &quot;notes&quot;: [
+      {
+        &quot;length&quot;: 1,
+        &quot;pitch&quot;: 37,
+        &quot;start&quot;: 0,
+        &quot;velocity&quot;: 0.8
+      },
+      {
+        &quot;length&quot;: 1,
+        &quot;pitch&quot;: 37,
+        &quot;start&quot;: 1,
+        &quot;velocity&quot;: 0.8
+      },
+      {
+        &quot;length&quot;: 1,
+        &quot;pitch&quot;: 37,
+        &quot;start&quot;: 2,
+        &quot;velocity&quot;: 0.8
+      },
+      {
+        &quot;length&quot;: 1,
+        &quot;pitch&quot;: 37,
+        &quot;start&quot;: 3,
+        &quot;velocity&quot;: 0.8
+      }
+    ],
+    &quot;pattern&quot;: {
+      &quot;cycle&quot;: 4,
+      &quot;text&quot;: &quot;rim*4&quot;
+    },
+    &quot;start&quot;: 0,
+    &quot;type&quot;: &quot;midi&quot;
+  },
+  &quot;clock&quot;: &quot;a&quot;,
+  &quot;track&quot;: &quot;drums&quot;
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown clock is not found</div>
+<pre>await ms.clips.addCountIn({ clock: &quot;nothing&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.addCountIn&quot;,
+  &quot;params&quot;: {
+    &quot;clock&quot;: &quot;nothing&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
 </section>
 <section class="m" id="clips.transpose"><h3>clips.transpose</h3><p class="sum">Move the notes of a MIDI clip up or down.</p>
 <p class="desc">Moves each note steps up (down when negative). A step is a semitone, or with inKey the next note of the key the track's clock is in where the clip starts (clocks.setKey); a note outside the key then counts from the key's nearest note, so a line moved in key stays in key. A note that would leave the 128 MIDI notes stays where it is. One undo step (&quot;Transpose&quot;); nothing is recorded when no note changes.</p>

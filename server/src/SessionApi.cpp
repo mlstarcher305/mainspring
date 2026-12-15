@@ -1167,6 +1167,15 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         for (const auto& w : written) clips.push_back({{"track", w.track}, {"part", w.part}, {"clip", clipById(w.track, w.clip)}});
         return json{{"clock", clockId}, {"from", clips[0]["clip"]["start"]}, {"clips", clips}};
     });
+    api_.on("clips.addCountIn", [this](const json& p, CallContext&) {
+        std::string clockId = p.value("clock", std::string());
+        if (clockId.empty() && !session_.state().clocks.empty()) clockId = session_.state().clocks.front().id;
+        clock(session_.state(), json(clockId));
+        std::string error, clip;
+        const std::string drums = session_.addCountIn(clockId, p.value("bars", 1), clip, error);
+        if (drums.empty()) throw ApiError(errc::InvalidValue, error);
+        return json{{"clock", clockId}, {"track", drums}, {"clip", clipById(drums, clip)}};
+    });
     api_.on("clips.addAudio", [this](const json& p, CallContext& ctx) {
         requireLocal(ctx, "Adding audio files");
         track(session_.state(), p["track"]);

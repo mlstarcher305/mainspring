@@ -2719,6 +2719,44 @@ export const commands = [
   },
   {
     "namespace": "clips",
+    "verb": "add-count-in",
+    "method": "clips.addCountIn",
+    "summary": "Start the song with a count-in on the drum track.",
+    "description": "One or two bars of the clock's first meter are inserted at the very start, so every clip, marker, chord, key change and automation point of the project moves later by that much, and the first drum track on the clock (a trigger track, a MIDI track with the Drum Machine, or one with Drum, Kit, Perc or Beat in its name) gets a clip named `Count-in` there, written as a pattern: rim clicks on every beat, or over two bars on every other beat and then on every beat (\"one, two, one two three four\"). It is an ordinary pattern clip to edit or mute afterwards. Refused when the clock has no drum track. One undo step.",
+    "params": [
+      {
+        "name": "clock",
+        "flag": "clock",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "The clock whose drum track counts in. Default: the first clock."
+      },
+      {
+        "name": "bars",
+        "flag": "bars",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "enum": [
+          1,
+          2
+        ],
+        "description": "1 (the default) or 2 bars."
+      }
+    ],
+    "example": {
+      "name": "A bar of clicks before the song",
+      "argv": [
+        "clips",
+        "add-count-in",
+        "--clock",
+        "a"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
     "verb": "transpose",
     "method": "clips.transpose",
     "summary": "Move the notes of a MIDI clip up or down.",

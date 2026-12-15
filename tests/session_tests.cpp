@@ -5839,3 +5839,54 @@ TEST_CASE("a clip is split into a call and an answer on two tracks") {
     CHECK(s.state().tracks.size() == 1);
     CHECK(s.history().undo.size() == steps);
 }
+
+TEST_CASE("a count-in is a bar of clicks before the song") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    std::string clock, error, clip;
+    for (const auto& t : s.state().tracks)
+        if (t.id == keys) clock = t.clock;
+    ClipNote n;
+    n.start = 0.0;
+    n.length = 1.0;
+    n.pitch = 60;
+    s.addMidiClip(keys, 0.0, 8.0, {n});
+    const size_t steps = s.history().undo.size();
+    // No drum track yet: refused, nothing moves.
+    CHECK(s.addCountIn(clock, 1, clip, error).empty());
+    CHECK(error.find("drum") != std::string::npos);
+    CHECK(s.addCountIn(clock, 3, clip, error).empty());
+    CHECK(s.addCountIn("nothing", 1, clip, error).empty());
+    CHECK(s.history().undo.size() == steps);
+
+    const std::string kit = s.addTrack("trigger", "Kit");
+    const size_t withKit = s.history().undo.size();
+    CHECK(s.addCountIn(clock, 2, clip, error) == kit);
+    CHECK(s.history().undo.size() == withKit + 1);
+    CHECK(s.history().undo.back() == "Add a count-in");
+    for (const auto& t : s.state().tracks) {
+        if (t.id == keys) {
+            REQUIRE(t.clips.size() == 1);
+            CHECK(t.clips[0].start == doctest::Approx(8.0));  // two bars later
+        }
+        if (t.id == kit) {
+            REQUIRE(t.clips.size() == 1);
+            CHECK(t.clips[0].id == clip);
+            CHECK(t.clips[0].name == "Count-in");
+            CHECK(t.clips[0].start == doctest::Approx(0.0));
+            CHECK(t.clips[0].length == doctest::Approx(8.0));
+            // "One, two" and then "one two three four".
+            std::string at;
+            for (const auto& note : t.clips[0].notes) at += std::to_string(static_cast<int>(std::lround(note.start))) + " ";
+            CHECK(at == "0 2 4 5 6 7 ");
+        }
+    }
+    s.undo();
+    for (const auto& t : s.state().tracks) {
+        if (t.id == keys) CHECK(t.clips[0].start == doctest::Approx(0.0));
+        if (t.id == kit) CHECK(t.clips.empty());
+    }
+}

@@ -56,6 +56,21 @@ start, so start the clip on the first bar of a section and the fill lands on the
 another beat under **Change the beat to** keeps the fill and how often it plays. From the
 API, send the same text with `clips.setPattern`.
 
+## A count-in
+
+**Start the song with a count-in**, on the timeline's right-click menu, puts one bar in front of the song
+and writes a clip named Count-in on the first drum track: rim clicks on every beat. Everything else (clips,
+markers, chords, key changes, automation) moves one bar later, so nothing else changes. The clip is an
+ordinary pattern clip (`rim*4` in 4/4): edit its text, mute it or delete it. It is one undo step, and it is
+refused when the clock has no drum track.
+
+```js
+await sb.clips.addCountIn({ clock: 'A', bars: 2 });   // returns {clock, track, clip}
+```
+
+With `bars: 2` the count is "one, two, one two three four": every other beat in the first bar and every
+beat in the second.
+
 ## The Drum Machine window
 
 - **Pads** (left): a 4 by 4 grid, pad 1 at the bottom left like most

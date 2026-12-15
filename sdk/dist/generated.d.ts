@@ -2395,6 +2395,20 @@ export type ClipsAddEndingResult = {
     /** Where the ending starts, in quarters of the clock. */
     from: number;
 };
+/** Parameters of clips.addCountIn. */
+export interface ClipsAddCountInParams {
+    /** The clock whose drum track counts in. Default: the first clock. */
+    clock?: ClockId;
+    /** 1 (the default) or 2 bars. */
+    bars?: 1 | 2;
+}
+/** Result of clips.addCountIn. */
+export type ClipsAddCountInResult = {
+    clock: ClockId;
+    /** The drum track that counts in. */
+    track: TrackId;
+    clip: Clip;
+};
 /** Parameters of clips.transpose. */
 export interface ClipsTransposeParams {
     /** The track's id. */
@@ -5745,6 +5759,10 @@ export interface Methods {
         params: ClipsAddEndingParams;
         result: ClipsAddEndingResult;
     };
+    "clips.addCountIn": {
+        params: ClipsAddCountInParams;
+        result: ClipsAddCountInResult;
+    };
     "clips.transpose": {
         params: ClipsTransposeParams;
         result: ClipsTransposeResult;
@@ -7279,6 +7297,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         addEnding: (params?: ClipsAddEndingParams) => Promise<ClipsAddEndingResult>;
+        /**
+         * Start the song with a count-in on the drum track.
+         * One or two bars of the clock's first meter are inserted at the very start, so every clip, marker, chord, key change and automation point of the project moves later by that much, and the first drum track on the clock (a trigger track, a MIDI track with the Drum Machine, or one with Drum, Kit, Perc or Beat in its name) gets a clip named `Count-in` there, written as a pattern: rim clicks on every beat, or over two bars on every other beat and then on every beat ("one, two, one two three four"). It is an ordinary pattern clip to edit or mute afterwards. Refused when the clock has no drum track. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        addCountIn: (params?: ClipsAddCountInParams) => Promise<ClipsAddCountInResult>;
         /**
          * Move the notes of a MIDI clip up or down.
          * Moves each note steps up (down when negative). A step is a semitone, or with inKey the next note of the key the track's clock is in where the clip starts (clocks.setKey); a note outside the key then counts from the key's nearest note, so a line moved in key stays in key. A note that would leave the 128 MIDI notes stays where it is. One undo step ("Transpose"); nothing is recorded when no note changes.

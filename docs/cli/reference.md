@@ -1162,6 +1162,23 @@ Example, a last kick and a held C chord after two bars:
 signalbox clips add-ending --clock a
 ```
 
+### signalbox clips add-count-in
+
+Start the song with a count-in on the drum track.
+
+```
+signalbox clips add-count-in [--clock <string>] [--bars <integer>]
+```
+
+- `--clock` (string): The clock whose drum track counts in. Default: the first clock.
+- `--bars` (1 | 2): 1 (the default) or 2 bars.
+
+Example, a bar of clicks before the song:
+
+```sh
+signalbox clips add-count-in --clock a
+```
+
 ### signalbox clips transpose
 
 Move the notes of a MIDI clip up or down.

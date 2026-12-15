@@ -939,6 +939,15 @@ public:
     // returned is "chord", "bass" or "hit". One undo step; nothing and an
     // error when the clock has neither key nor chords, or no MIDI clips.
     std::vector<ChordPartClip> addEnding(const std::string& clockId, int bars, std::string& error);
+    // A count-in: `bars` (1 or 2) bars of the clock's first meter are inserted
+    // at the start of the song (insertTime, so clips, markers, chords and
+    // automation everywhere move later) and the first drum track on the
+    // clock (as partsFromChords tells it) gets a pattern clip "Count-in" there:
+    // rim clicks on every beat, or over two bars on every other beat and then
+    // on every beat. Returns the drum track with its clip in `clip`; empty
+    // with `error` when there is no such clock, `bars` is not 1 or 2, or the
+    // clock has no drum track. One undo step, "Add a count-in".
+    std::string addCountIn(const std::string& clockId, int bars, std::string& clip, std::string& error);
     // The other way round: reads the chords a MIDI clip plays (as it is heard,
     // loops unrolled; see chordsFromNotes) and writes them along the track's
     // clock over the clip's stretch, in place of the chords that were there.
