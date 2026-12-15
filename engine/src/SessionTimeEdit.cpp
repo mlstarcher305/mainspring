@@ -989,7 +989,7 @@ int Session::fillSameSections(const std::string& markerId, std::string& error) {
     return static_cast<int>(targets.size());
 }
 
-int Session::transposeSection(const std::string& markerId, int semitones, std::string& error, bool withKey) {
+int Session::transposeSection(const std::string& markerId, int semitones, std::string& error, bool withKey, bool toEnd) {
     double a = 0.0, b = 0.0;
     if (!sectionRange(markerId, a, b)) {
         error = "No section starts at marker '" + markerId + "'";
@@ -1000,7 +1000,13 @@ int Session::transposeSection(const std::string& markerId, int semitones, std::s
         return -1;
     }
     auto wrap12 = [](int note) { return ((note % 12) + 12) % 12; };
-    EditScope editScope(*this, "Transpose section");
+    if (toEnd) {  // to the end of the last clip, and past every chord and key change
+        for (const auto& t : tracks_)
+            for (const auto& c : t.clips) b = std::max(b, secondsAt(t.clock, clipEndQuarter(t, c)));
+        b += 1.0;
+    }
+    const double kNoEnd = 1e15;
+    EditScope editScope(*this, toEnd ? "Key change to the end" : "Transpose section");
 
     // The chords over the section, with one at each edge so those outside stay as they were.
     std::vector<std::string> clockIds;
@@ -1010,7 +1016,7 @@ int Session::transposeSection(const std::string& markerId, int semitones, std::s
         if (!c || c->chords.empty()) continue;
         auto chords = c->chords;
         std::sort(chords.begin(), chords.end(), [](const ChordPoint& x, const ChordPoint& y) { return x.quarter < y.quarter; });
-        const double qa = quarterAt(id, a), qb = quarterAt(id, b);
+        const double qa = quarterAt(id, a), qb = toEnd ? kNoEnd : quarterAt(id, b);
         auto heldAt = [&](double q) -> const ChordPoint* {
             const ChordPoint* held = nullptr;
             for (const auto& p : chords)
@@ -1022,7 +1028,7 @@ int Session::transposeSection(const std::string& markerId, int semitones, std::s
         };
         std::vector<ChordPoint> edges;
         for (const double q : {qa, qb})
-            if (const ChordPoint* held = heldAt(q); held && !startsAt(q)) {
+            if (const ChordPoint* held = heldAt(q); held && !startsAt(q) && q < kNoEnd) {
                 ChordPoint edge = *held;
                 edge.quarter = q;
                 edges.push_back(edge);
@@ -1043,7 +1049,7 @@ int Session::transposeSection(const std::string& markerId, int semitones, std::s
     for (const auto& id : withKey ? clockIds : std::vector<std::string>{}) {
         const ClockModel* c = findClockModel(id);
         if (!c || (c->keyScale.empty() && c->keyChanges.empty())) continue;
-        const double qa = quarterAt(id, a), qb = quarterAt(id, b);
+        const double qa = quarterAt(id, a), qb = toEnd ? kNoEnd : quarterAt(id, b);
         const int baseRoot = c->keyRoot;
         const std::string baseScale = c->keyScale;
         const auto old = c->keyChanges;
@@ -1072,7 +1078,7 @@ int Session::transposeSection(const std::string& markerId, int semitones, std::s
                 if (!moved.scale.empty()) moved.root = wrap12(moved.root + semitones);
                 changes.push_back(moved);
             }
-        if (!atEnd.scale.empty()) changes.push_back({qb, atEnd.root, atEnd.scale});
+        if (!atEnd.scale.empty() && !toEnd) changes.push_back({qb, atEnd.root, atEnd.scale});
         for (const auto& x : old)
             if (x.quarter > qb + 1e-6) changes.push_back(x);
         if (!setKeyChanges(id, std::move(changes), error)) return -1;

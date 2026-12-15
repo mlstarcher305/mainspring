@@ -201,6 +201,9 @@ Right-click a marker:
   over the section too: a key change at its start and one back at its end, so the Scale effect, the in-key
   note tools and the piano roll's tint follow the new key there. Over the API this is
   `markers.transposeSection {id, semitones, key?}`; there the key stays unless `key` is true.
+  The last two items of the submenu, **From here to the end, up a semitone** and **up a whole tone**, are
+  the key change that stays: everything from the marker to the end of the song moves, with the key, and
+  nothing is put back afterwards. Over the API that is `toEnd: true`.
 
 The last marker's section ends where the last clip ends. Each is one step to undo, and they move exactly
 what the time edits above move.
@@ -276,8 +279,9 @@ part that spends a fifth or more of its notes outside the key, three or more pit
 them in the bass register (or with two or more crowding it), a part whose notes are all hit equally hard
 (sixteen notes or more with one velocity), a long song without markers, a section where
 nothing plays, sections that all have the same tracks (pointing at `markers.arrangeByName` when the
-sections have names such as Intro and Verse to go by), and drums that play straight into every section with
-no fill (`markers.fillBefore`). Each finding names the track, clock or marker
+sections have names such as Intro and Verse to go by), drums that play straight into every section with
+no fill (`markers.fillBefore`), and a song that just stops with its parts still playing (`clips.addEnding`,
+or `markers.fadeOutEnding` for a fade). Each finding names the track, clock or marker
 and the `method` that usually deals with it, and `text` lists them (or says "Nothing stands out."). They
 are things to look at, and some are meant: a blues leaves its key on purpose. It changes nothing.
 

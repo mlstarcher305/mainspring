@@ -332,6 +332,39 @@ void SessionApi::bindMarkers() {
             const auto sections = session_.songOutline(state.clocks.front().id);
             int bars = 0;
             for (const auto& s : sections) bars = std::max(bars, s.bar + s.bars - 1);
+            // A song that just stops: two or more tracks play right up to the last moment, and nothing
+            // (an Ending clip, a fade to silence, a tempo that slows) brings it to a close.
+            if (bars >= 8) {
+                double songEnd = 0.0;
+                for (const auto& t : state.tracks)
+                    for (const auto& c : t.clips)
+                        if (!c.muted) songEnd = std::max(songEnd, session_.secondsAt(t.clock, c.start + c.length));
+                int toTheEnd = 0;
+                bool closes = false;
+                for (const auto& t : state.tracks) {
+                    bool last = false;
+                    for (const auto& c : t.clips) {
+                        if (c.muted) continue;
+                        last = last || session_.secondsAt(t.clock, c.start + c.length) > songEnd - 1e-3;
+                        closes = closes || c.name == "Ending";
+                    }
+                    if (last) ++toTheEnd;
+                }
+                std::vector<std::string> strips;
+                for (const auto& bus : session_.buses()) strips.push_back(bus.id);
+                for (const auto& t : state.tracks) strips.push_back(t.id);
+                for (const auto& id : strips) {
+                    StripInfo info;
+                    if (!session_.stripInfo(id, info)) continue;
+                    for (const auto& lane : info.automation)
+                        if (lane.target == "gain")
+                            for (const auto& point : lane.points) closes = closes || point.value < 1e-4;
+                }
+                for (const auto& c : state.clocks) closes = closes || c.tempos.size() > 1;
+                if (toTheEnd >= 2 && !closes)
+                    add("abruptEnd", "The song stops with " + std::to_string(toTheEnd) + " tracks still playing: nothing brings it to a close.", json::object(),
+                        "clips.addEnding");
+            }
             if (session_.markers().empty()) {
                 if (bars >= 8)
                     add("noSections", "The song is " + std::to_string(bars) + " bars long and has no markers to name its sections.", json::object(),
@@ -417,7 +450,7 @@ void SessionApi::bindMarkers() {
         const std::string id = p["id"].get<std::string>();
         find(id);
         std::string error;
-        const int clips = session_.transposeSection(id, p["semitones"].get<int>(), error, p.value("key", false));
+        const int clips = session_.transposeSection(id, p["semitones"].get<int>(), error, p.value("key", false), p.value("toEnd", false));
         if (clips < 0) throw ApiError(errc::InvalidValue, error);
         return json{{"clips", clips}, {"marker", markerJson(find(id))}};
     });

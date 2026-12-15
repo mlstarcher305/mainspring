@@ -1057,7 +1057,10 @@ public:
     // has one: a key change at its start and one back at its end (the clock's
     // own key when the section starts the song), so what follows the key
     // (the Scale effect, in-key tools, the piano roll's tint) follows the move.
-    int transposeSection(const std::string& markerId, int semitones, std::string& error, bool withKey = false);
+    // With `toEnd` everything from the marker to the end of the song moves,
+    // not only its section: the lift into the last chorus that stays up. No
+    // chord or key is put back afterwards.
+    int transposeSection(const std::string& markerId, int semitones, std::string& error, bool withKey = false, bool toEnd = false);
     // Silences (or brings back) one track over a section: its clips are cut
     // at the section's edges and those inside are muted or unmuted. Returns
     // how many clips changed (0 when they were already so), or -1 with

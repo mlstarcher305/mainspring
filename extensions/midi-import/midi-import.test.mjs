@@ -108,3 +108,33 @@ test('export writes the song as it plays, with drums on channel 10', () =>
       await waitFor(() => logs.some((l) => /already up to date/.test(l.line)), 8000, 'the second run to leave the file alone');
     },
   ));
+
+test('export of one section writes only its bars, counted from the start of the file', () =>
+  withExtension(
+    'midi-import',
+    {
+      config: { export: 'chorus.mid', section: 'chorus' },
+      before: async (ms) => {
+        const { clocks } = await ms.clocks.list();
+        await ms.clocks.setTempo({ clock: clocks[0].id, bpm: 120 });
+        const lead = await ms.tracks.add({ kind: 'midi', name: 'Lead' });
+        // Three bars of 4/4: a note in each, the middle one running into the third bar.
+        await ms.clips.addMidi({
+          track: lead.id, start: 0, length: 12,
+          notes: [{ start: 0, length: 1, pitch: 60, velocity: 0.7 }, { start: 5, length: 4, pitch: 64, velocity: 0.7 }, { start: 9, length: 1, pitch: 67, velocity: 0.7 }],
+        });
+        await ms.markers.add({ seconds: 0, name: 'Verse' });
+        await ms.markers.add({ seconds: 2, name: 'Chorus' });
+        await ms.markers.add({ seconds: 4, name: 'Outro' });
+      },
+    },
+    async ({ dir, logs }) => {
+      const path = join(dir, 'chorus.mid');
+      await waitFor(() => existsSync(path) && logs.some((l) => /Wrote 1 tracks of chorus|already up to date/.test(l.line)), 8000, 'the section export');
+      const song = parseMidi(readFileSync(path));
+      assert.deepEqual(song.tempos, [{ at: 0, bpm: 120 }]);
+      // Only the chorus's note, a quarter into the file, cut where the chorus ends.
+      assert.deepEqual(song.tracks.map((t) => t.name), ['Lead']);
+      assert.deepEqual(song.tracks[0].notes.map((n) => [n.start, n.length, n.pitch]), [[1, 3, 64]]);
+    },
+  ));

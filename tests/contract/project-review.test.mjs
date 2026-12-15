@@ -157,3 +157,33 @@ test('drums that play straight into every section are noticed until a fill leads
     r = await ok(s, 'project.review', {});
     assert.ok(!kinds(r).includes('noFills'));
   }));
+
+test('a song that just stops is noticed until something closes it', () =>
+  withServer([], async (s) => {
+    const n = [{ start: 0, length: 1, pitch: 60 }];
+    const keys = await ok(s, 'tracks.add', { kind: 'midi', name: 'Keys', clock: 'a' });
+    await ok(s, 'clips.addMidi', { track: 'drums', start: 0, length: 16, notes: n });
+    await ok(s, 'clips.addMidi', { track: keys.id, start: 0, length: 16, notes: n });
+    let r = await ok(s, 'project.review', {});
+    assert.ok(!kinds(r).includes('abruptEnd'), 'four bars are a loop, not yet a song');
+
+    await ok(s, 'clips.addMidi', { track: 'drums', start: 16, length: 16, notes: n });
+    await ok(s, 'clips.addMidi', { track: keys.id, start: 16, length: 16, notes: n });
+    r = await ok(s, 'project.review', {});
+    const found = r.findings.find((f) => f.kind === 'abruptEnd');
+    assert.equal(found.method, 'clips.addEnding');
+    assert.ok(found.text.includes('2 tracks still playing'));
+
+    // A fade to silence closes it, and so does a held last chord.
+    await ok(s, 'markers.add', { seconds: 8, name: 'Outro' });
+    await ok(s, 'markers.fadeSection', { id: (await ok(s, 'markers.list', {})).markers[0].id });
+    r = await ok(s, 'project.review', {});
+    assert.ok(!kinds(r).includes('abruptEnd'));
+    await ok(s, 'project.undo', {});
+    r = await ok(s, 'project.review', {});
+    assert.ok(kinds(r).includes('abruptEnd'));
+    await ok(s, 'clocks.writeChords', { clock: 'a', text: 'C | F | G | C' });
+    await ok(s, 'clips.addEnding', { clock: 'a' });
+    r = await ok(s, 'project.review', {});
+    assert.ok(!kinds(r).includes('abruptEnd'));
+  }));
