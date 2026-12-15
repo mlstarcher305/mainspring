@@ -1655,11 +1655,23 @@ void PianoRoll::showTools() {
         m.addSubMenu("Keep only", keep);
     }
     {
+        // Ids 252..255: the same notes in an instrument's range.
+        juce::PopupMenu range;
+        range.addItem(252, "Bass (E1 to G2)");
+        range.addItem(253, "Low (C2 to B3)");
+        range.addItem(254, "Middle (C3 to B4)");
+        range.addItem(255, "High (C5 to B6)");
+        m.addSubMenu("Fit into a range", range);
+    }
+    {
         // Ids 77..79: the same chords in another shape.
         juce::PopupMenu turn;
         turn.addItem(77, "Up: the lowest note goes on top");
         turn.addItem(78, "Down: the highest note goes underneath");
         turn.addItem(79, "Smooth: keep each chord close to the one before");
+        turn.addSeparator();
+        turn.addItem(250, "Open: drop the second note from the top an octave");
+        turn.addItem(251, "Close: gather each chord into one octave");
         m.addSubMenu("Chord inversion", turn);
     }
     {
@@ -1837,10 +1849,20 @@ void PianoRoll::showTools() {
                                          kind == 0 ? ArpOrder::Up : kind == 1 ? ArpOrder::Down : ArpOrder::UpDown, which);
             return;
         }
-        if (r >= 77 && r <= 79) {
+        if ((r >= 77 && r <= 79) || r == 250 || r == 251) {
             self.session_.turnClipChords(self.trackId_, self.clipId_,
-                                         r == 77 ? ChordTurn::Up : r == 78 ? ChordTurn::Down : ChordTurn::Smooth,
+                                         r == 77    ? ChordTurn::Up
+                                         : r == 78  ? ChordTurn::Down
+                                         : r == 250 ? ChordTurn::Open
+                                         : r == 251 ? ChordTurn::Close
+                                                    : ChordTurn::Smooth,
                                          std::vector<int>(self.selected_.begin(), self.selected_.end()));
+            return;
+        }
+        if (r >= 252 && r <= 255) {
+            static constexpr int ranges[4][2] = {{28, 43}, {36, 59}, {48, 71}, {72, 95}};
+            self.session_.foldClipNotes(self.trackId_, self.clipId_, ranges[r - 252][0], ranges[r - 252][1],
+                                        std::vector<int>(self.selected_.begin(), self.selected_.end()));
             return;
         }
         if (r == 244 || r == 245) {

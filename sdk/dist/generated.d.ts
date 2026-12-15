@@ -2332,7 +2332,7 @@ export interface ClipsFromChordsParams {
     /** A track that holds MIDI clips. The chords are those of its clock. */
     track: TrackId;
     /** What to write. Default chords. */
-    part?: "chords" | "bass" | "arpeggio" | "stabs" | "offbeat" | "bassEighths" | "bassFifths" | "bassWalk" | "melody" | "line";
+    part?: "chords" | "bass" | "arpeggio" | "stabs" | "offbeat" | "bassEighths" | "bassFifths" | "bassWalk" | "melody" | "line" | "bassKick";
     /** Where the clip starts, in quarters of the track's clock. Default: the first chord. */
     from?: number;
     /** Where it ends. Default: the end of the bar the last chord starts in. */
@@ -2484,6 +2484,25 @@ export type ClipsThinResult = {
     removed: number;
     clip: Clip;
 };
+/** Parameters of clips.foldNotes. */
+export interface ClipsFoldNotesParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** The lowest pitch of the range, as a MIDI note number. */
+    low: number;
+    /** The highest pitch of the range, 11 or more above `low`. */
+    high: number;
+    /** Indices into the clip's notes to work on. Leave out for every note. */
+    notes?: number[];
+}
+/** Result of clips.foldNotes. */
+export type ClipsFoldNotesResult = {
+    /** How many notes moved. */
+    changed: number;
+    clip: Clip;
+};
 /** Parameters of clips.rotate. */
 export interface ClipsRotateParams {
     /** The track's id. */
@@ -2522,8 +2541,8 @@ export interface ClipsTurnChordsParams {
     track: TrackId;
     /** The clip's id. */
     clip: ClipId;
-    /** `up`, `down` or `smooth`. Default `up`. */
-    direction?: "up" | "down" | "smooth";
+    /** `up`, `down`, `smooth`, `open` or `close`. Default `up`. */
+    direction?: "up" | "down" | "smooth" | "open" | "close";
     /** Indices into the clip's notes to work on. Leave out for every note. */
     notes?: number[];
 }
@@ -5637,6 +5656,10 @@ export interface Methods {
         params: ClipsThinParams;
         result: ClipsThinResult;
     };
+    "clips.foldNotes": {
+        params: ClipsFoldNotesParams;
+        result: ClipsFoldNotesResult;
+    };
     "clips.rotate": {
         params: ClipsRotateParams;
         result: ClipsRotateResult;
@@ -7097,7 +7120,7 @@ export declare class GeneratedApi {
         legato: (params: ClipsLegatoParams) => Promise<ClipsLegatoResult>;
         /**
          * Write the chords along a track's clock into a new MIDI clip on the track.
-         * Turns the chord lane into something to hear and edit. `part` picks what is written: `chords` plays every tone of each chord in one register (F3 up to E4), so one chord leads to the next with little movement; `bass` plays the root, or the bass note of a slash chord, low; `arpeggio` plays the tones from middle C up, one after another in eighths. Five more give the part a rhythm, counted from where each chord starts: `stabs` plays the chord short on every quarter, `offbeat` on the eighth between quarters, `bassEighths` the bass note in eighths, `bassFifths` the bass note and the fifth above it turn about, in quarters, and `bassWalk` walks up the chord in quarters (root, third, fifth, then its seventh or sixth) and steps to a semitone from the next chord's bass note on the last quarter before it. `melody` sketches a tune above the chords in four-bar phrases: long notes on tones of the chord, short ones stepping between them through the clock's key (through the chord when there is no key), and each phrase ending on its chord's root; the same chords always give the same tune, so treat it as a first draft to edit. `line` writes one long note a chord, the slow inner line a string or pad voice plays: the chord's third or its seventh (the sixth or the fifth when it has no seventh), whichever is nearest the note before, so it moves by a step or holds a shared tone (Dm7 G7 Cmaj7 gives F, F, E). A chord that lasts longer than a bar is played again at each bar, and a stretch with no chord stays empty. The clip is named after the part and takes one undo step. The notes are ordinary notes: change them, or run the other note tools on them.
+         * Turns the chord lane into something to hear and edit. `part` picks what is written: `chords` plays every tone of each chord in one register (F3 up to E4), so one chord leads to the next with little movement; `bass` plays the root, or the bass note of a slash chord, low; `arpeggio` plays the tones from middle C up, one after another in eighths. Five more give the part a rhythm, counted from where each chord starts: `stabs` plays the chord short on every quarter, `offbeat` on the eighth between quarters, `bassEighths` the bass note in eighths, `bassFifths` the bass note and the fifth above it turn about, in quarters, and `bassWalk` walks up the chord in quarters (root, third, fifth, then its seventh or sixth) and steps to a semitone from the next chord's bass note on the last quarter before it. `melody` sketches a tune above the chords in four-bar phrases: long notes on tones of the chord, short ones stepping between them through the clock's key (through the chord when there is no key), and each phrase ending on its chord's root; the same chords always give the same tune, so treat it as a first draft to edit. `bassKick` locks the bass to the kick drum: a bass note of the chord in force on every kick (note 36 or 35) that the drum tracks on the same clock play in the stretch, each held until the next kick or for a quarter; it is refused when no kick plays there. `line` writes one long note a chord, the slow inner line a string or pad voice plays: the chord's third or its seventh (the sixth or the fifth when it has no seventh), whichever is nearest the note before, so it moves by a step or holds a shared tone (Dm7 G7 Cmaj7 gives F, F, E). A chord that lasts longer than a bar is played again at each bar, and a stretch with no chord stays empty. The clip is named after the part and takes one undo step. The notes are ordinary notes: change them, or run the other note tools on them.
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         fromChords: (params: ClipsFromChordsParams) => Promise<ClipsFromChordsResult>;
@@ -7150,6 +7173,12 @@ export declare class GeneratedApi {
          */
         thin: (params: ClipsThinParams) => Promise<ClipsThinResult>;
         /**
+         * Bring a MIDI clip's notes into a range of pitches by octaves.
+         * Each note (or each of `notes`) below `low` goes up by octaves until it is in the range, and each above `high` comes down; notes inside it stay. The note names do not change, so a part written for one instrument fits another: a bass line folded into 28 to 43 (E1 to G2), a tune folded into a kalimba's two octaves. The range has to span 11 semitones or more so every note name has a place. One undo step. Middle C is 60.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        foldNotes: (params: ClipsFoldNotesParams) => Promise<ClipsFoldNotesResult>;
+        /**
          * Rotate a MIDI clip's notes: all start later or earlier, and those pushed off one end come round to the other.
          * Every note (or each of `notes`) starts `by` quarters later, or earlier when `by` is negative, and a note pushed past the end of the clip's content (its loop, when it loops) comes round to the front. The pattern keeps its length and its notes while its downbeat moves: a hat pattern turned by a sixteenth, a riff that starts on its second beat. A note that would pass the end is cut there. One undo step.
          * Errors: NotFound, InvalidValue, ShowLocked.
@@ -7163,7 +7192,7 @@ export declare class GeneratedApi {
         fitToChords: (params: ClipsFitToChordsParams) => Promise<ClipsFitToChordsResult>;
         /**
          * Chord inversion: turn the chords of a MIDI clip into their next shape up or down.
-         * In each chord (notes that start within an eighth of a quarter of one another, two or more of them), `up` lifts the lowest note by octaves until it sits on top, and `down` drops the highest note under the rest: the same chord in another shape, a little higher or lower. Call it again for the next inversion. `smooth` leads one chord into the next: each note of a chord goes to the octave nearest the middle of the chord before it (the first chord stays), so the chords sit close together. Single notes stay, and so does a note that would leave the MIDI range. One undo step.
+         * In each chord (notes that start within an eighth of a quarter of one another, two or more of them), `up` lifts the lowest note by octaves until it sits on top, and `down` drops the highest note under the rest: the same chord in another shape, a little higher or lower. Call it again for the next inversion. `smooth` leads one chord into the next: each note of a chord goes to the octave nearest the middle of the chord before it (the first chord stays), so the chords sit close together. `open` spreads each chord of three or more pitches by dropping the second note from the top an octave (a drop 2 voicing), and `close` gathers each chord into the octave above its lowest note; neither moves a note onto a pitch the chord already holds. Single notes stay, and so does a note that would leave the MIDI range. One undo step.
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         turnChords: (params: ClipsTurnChordsParams) => Promise<ClipsTurnChordsResult>;

@@ -154,6 +154,14 @@ test('chord inversion turns each chord to its next shape and leaves single notes
     const down = await ok(s, 'clips.turnChords', { track: track.id, clip: clip.id, direction: 'down' });
     assert.deepEqual(down.clip.notes.map((x) => x.pitch), [60, 64, 55, 62]);
     await ok(s, 'project.undo', {});
+    // Open drops the second note from the top an octave; close gathers the chord again.
+    const open = await ok(s, 'clips.turnChords', { track: track.id, clip: clip.id, direction: 'open' });
+    assert.equal(open.changed, 1);
+    assert.deepEqual(open.clip.notes.map((x) => x.pitch), [60, 52, 67, 62]);
+    const close = await ok(s, 'clips.turnChords', { track: track.id, clip: clip.id, direction: 'close' });
+    assert.deepEqual(close.clip.notes.map((x) => x.pitch), [60, 52, 55, 62]);
+    await ok(s, 'project.undo', {});
+    await ok(s, 'project.undo', {});
     // Smooth: a chord a fourth up comes to sit beside the first.
     const prog = await ok(s, 'clips.addMidi', { track: track.id, start: 8, length: 8, notes: [n(0, 60), n(0, 64), n(0, 67), n(4, 65), n(4, 69), n(4, 72)] });
     const smooth = await ok(s, 'clips.turnChords', { track: track.id, clip: prog.id, direction: 'smooth' });
@@ -300,4 +308,25 @@ test('rotate turns a pattern round its clip and one undo turns it back', () =>
     assert.equal(earlier.clip.notes[0].start, 3);
     assert.equal((await ok(s, 'clips.rotate', { ...args, by: 4 })).moved, 0, 'a full turn changes nothing');
     assert.equal((await s.rpc('clips.rotate', args)).error?.code, -32602);
+  }));
+
+test('notes fold into a range by octaves, in one undo step', () =>
+  withServer([], async (s) => {
+    const track = await ok(s, 'tracks.add', { kind: 'midi', name: 'Bass' });
+    const n = (start, pitch) => ({ start, length: 1, pitch, velocity: 0.8 });
+    const clip = await ok(s, 'clips.addMidi', { track: track.id, start: 0, length: 4, notes: [n(0, 36), n(1, 48), n(2, 26), n(3, 55)] });
+    const before = (await ok(s, 'project.history', {})).undo.length;
+
+    const narrow = await s.rpc('clips.foldNotes', { track: track.id, clip: clip.id, low: 40, high: 45 });
+    assert.equal(narrow.error?.code, 1004);
+    const folded = await ok(s, 'clips.foldNotes', { track: track.id, clip: clip.id, low: 28, high: 43 });
+    assert.equal(folded.changed, 3);
+    assert.deepEqual(folded.clip.notes.map((x) => x.pitch), [36, 36, 38, 43]);
+    assert.equal((await ok(s, 'project.history', {})).undo.length, before + 1);
+    // Already inside: nothing moves and no undo step is taken.
+    assert.equal((await ok(s, 'clips.foldNotes', { track: track.id, clip: clip.id, low: 28, high: 43 })).changed, 0);
+    assert.equal((await ok(s, 'project.history', {})).undo.length, before + 1);
+    // Only the named note.
+    const one = await ok(s, 'clips.foldNotes', { track: track.id, clip: clip.id, low: 60, high: 71, notes: [3] });
+    assert.deepEqual(one.clip.notes.map((x) => x.pitch), [36, 36, 38, 67]);
   }));

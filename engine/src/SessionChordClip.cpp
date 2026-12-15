@@ -46,7 +46,30 @@ std::string Session::clipFromChords(const std::string& trackId, ChordPart part, 
             scale = &k.scale;
         }
     const ScaleDef* key = scale->empty() ? nullptr : findScale(*scale);
-    std::vector<ClipNote> notes = notesFromChords(chords, from, to, part, bar, keyRoot, key ? key->mask : 0, variation);
+    std::vector<ClipNote> notes;
+    if (part == ChordPart::BassKick) {
+        // Where the kick drum hits: drum tracks on this clock, their clips as heard.
+        std::vector<double> hits;
+        for (const auto& t : tracks_) {
+            if (t.clock != clock->id || t.id == trackId || transposesWithSong(t.id)) continue;
+            for (const auto& c : t.clips) {
+                if (c.type != Clip::Type::Midi || c.muted) continue;
+                std::vector<ClipNote> played;
+                std::vector<ClipControl> controls;
+                heardContent(c, played, controls);
+                for (const auto& n : played)
+                    if ((n.pitch == 35 || n.pitch == 36) && c.start + n.start >= from - 1e-9 && c.start + n.start < to - 1e-9)
+                        hits.push_back(c.start + n.start);
+            }
+        }
+        if (hits.empty()) {
+            error = "no kick drum plays in that stretch: add a beat on a drum track first";
+            return {};
+        }
+        notes = bassOnHits(chords, from, to, std::move(hits));
+    } else {
+        notes = notesFromChords(chords, from, to, part, bar, keyRoot, key ? key->mask : 0, variation);
+    }
     if (notes.empty()) {
         error = "no chord sounds in that stretch";
         return {};
@@ -58,7 +81,7 @@ std::string Session::clipFromChords(const std::string& trackId, ChordPart part, 
         return {};
     }
     const bool bass = part == ChordPart::Bass || part == ChordPart::BassEighths || part == ChordPart::BassFifths ||
-                      part == ChordPart::BassWalk;
+                      part == ChordPart::BassWalk || part == ChordPart::BassKick;
     renameClip(trackId, id, bass ? "Bass line" : part == ChordPart::Arpeggio ? "Arpeggio" : part == ChordPart::Melody ? "Melody" : part == ChordPart::Line ? "Line" : "Chords");
     return id;
 }

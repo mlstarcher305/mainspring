@@ -416,6 +416,20 @@ int rotateNotes(std::vector<ClipNote>& notes, const std::vector<int>& which, dou
     return moved;
 }
 
+int foldNotes(std::vector<ClipNote>& notes, const std::vector<int>& which, int low, int high) {
+    if (low < 0 || high > 127 || high - low < 11) return -1;
+    int moved = 0;
+    for (const size_t i : chosenNotes(notes, which)) {
+        int pitch = notes[i].pitch;
+        while (pitch < low) pitch += 12;
+        while (pitch > high) pitch -= 12;
+        if (pitch == notes[i].pitch) continue;
+        notes[i].pitch = pitch;
+        ++moved;
+    }
+    return moved;
+}
+
 int thinNotes(std::vector<ClipNote>& notes, const std::vector<int>& which, NoteThin keep, double offset) {
     auto chosen = chosenNotes(notes, which);
     std::vector<bool> gone(notes.size(), false);
@@ -765,6 +779,30 @@ std::vector<ClipNote> notesFromChords(const std::vector<ChordPoint>& chords, dou
     return out;
 }
 
+std::vector<ClipNote> bassOnHits(const std::vector<ChordPoint>& chords, double from, double to, std::vector<double> hits) {
+    std::vector<ClipNote> out;
+    std::sort(hits.begin(), hits.end());
+    hits.erase(std::unique(hits.begin(), hits.end(), [](double a, double b) { return std::abs(a - b) < 0.01; }), hits.end());
+    for (size_t i = 0; i < hits.size(); ++i) {
+        const double at = hits[i];
+        if (at < from - 1e-9 || at >= to - 1e-9) continue;
+        const ChordPoint* chord = nullptr;
+        for (const auto& c : chords)
+            if (c.quarter <= at + 1e-9) chord = &c;
+        const ChordDef* def = chord ? findChord(chord->type) : nullptr;
+        if (!def || def->mask == 0) continue;
+        const int pitchClass = chord->bass >= 0 ? chord->bass : chord->root;
+        const double next = std::min(i + 1 < hits.size() ? hits[i + 1] : to, to);
+        ClipNote n;
+        n.start = std::max(0.0, at - from);
+        n.length = std::max(0.125, std::min(1.0, next - at) * 0.9);
+        n.pitch = 28 + (((pitchClass - 28) % 12) + 12) % 12;
+        n.velocity = 0.85f;
+        out.push_back(n);
+    }
+    return out;
+}
+
 int turnChords(std::vector<ClipNote>& notes, const std::vector<int>& which, ChordTurn turn) {
     auto chosen = chosenNotes(notes, which);
     std::stable_sort(chosen.begin(), chosen.end(), [&](size_t a, size_t b) { return notes[a].start < notes[b].start; });
@@ -803,6 +841,39 @@ int turnChords(std::vector<ClipNote>& notes, const std::vector<int>& which, Chor
             for (size_t k = first; k <= last; ++k) sum += notes[chosen[k]].pitch;
             centre = sum / static_cast<double>(last - first + 1);
             haveCentre = true;
+            continue;
+        }
+        if (turn == ChordTurn::Open || turn == ChordTurn::Close) {
+            auto taken = [&](size_t but, int pitch) {
+                for (size_t k = first; k <= last; ++k)
+                    if (chosen[k] != but && notes[chosen[k]].pitch == pitch) return true;
+                return false;
+            };
+            if (turn == ChordTurn::Open) {
+                // The second pitch from the top, counting each pitch once.
+                std::vector<size_t> byPitch;
+                for (size_t k = first; k <= last; ++k) byPitch.push_back(chosen[k]);
+                std::sort(byPitch.begin(), byPitch.end(), [&](size_t a, size_t b) { return notes[a].pitch > notes[b].pitch; });
+                byPitch.erase(std::unique(byPitch.begin(), byPitch.end(), [&](size_t a, size_t b) { return notes[a].pitch == notes[b].pitch; }),
+                              byPitch.end());
+                if (byPitch.size() < 3) continue;
+                const size_t second = byPitch[1];
+                const int pitch = notes[second].pitch - 12;
+                if (pitch < 0 || taken(second, pitch)) continue;
+                notes[second].pitch = pitch;
+                ++moved;
+            } else {
+                const int floor = notes[low].pitch;
+                for (size_t k = first; k <= last; ++k) {
+                    const size_t at = chosen[k];
+                    if (at == low || notes[at].pitch == floor) continue;
+                    const int step = (notes[at].pitch - floor) % 12;
+                    const int pitch = floor + (step == 0 ? 12 : step);
+                    if (pitch == notes[at].pitch || pitch > 127 || taken(at, pitch)) continue;
+                    notes[at].pitch = pitch;
+                    ++moved;
+                }
+            }
             continue;
         }
         if (turn == ChordTurn::Up) {

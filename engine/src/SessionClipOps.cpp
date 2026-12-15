@@ -49,6 +49,28 @@ std::string safeName(std::string s) {
     return s.empty() ? "clip" : s;
 }
 
+// Renders an offline Session (one track, at index 0) from `fromSeconds` for
+// `frames` frames and returns the track before its fader. Synchronous: only
+// used when nothing in the track needs to load (no slots).
+bool renderNow(Session& off, double fromSeconds, int64_t frames, FreezeTap& tap) {
+    for (int i = 0; i < 4; ++i) off.idle();
+    off.engine().mixer().setTap(&tap);
+    off.locateSeconds(fromSeconds);
+    off.play();
+    std::vector<float> l(kRenderBlock), r(kRenderBlock);
+    float* out[2] = {l.data(), r.data()};
+    auto have = [&] { return static_cast<int64_t>(tap.left.size()) - std::max(0, tap.latency); };
+    while (have() < frames) {
+        OfflineRenderScope offline;
+        off.process(nullptr, 0, out, 2, kRenderBlock);
+        if (tap.left.empty()) break;  // the track never reached the mixer
+    }
+    off.engine().mixer().setTap(nullptr);
+    return !tap.left.empty();
+}
+
+}  // namespace
+
 // The notes and controllers of a MIDI clip as they are heard, in quarters
 // from the clip start: the window from `offset`, loops unrolled, and notes
 // cut at the clip end and at each loop end (as ClipSet::midiEvents plays them).
@@ -89,28 +111,6 @@ void heardContent(const Clip& c, std::vector<ClipNote>& notes, std::vector<ClipC
         }
     }
 }
-
-// Renders an offline Session (one track, at index 0) from `fromSeconds` for
-// `frames` frames and returns the track before its fader. Synchronous: only
-// used when nothing in the track needs to load (no slots).
-bool renderNow(Session& off, double fromSeconds, int64_t frames, FreezeTap& tap) {
-    for (int i = 0; i < 4; ++i) off.idle();
-    off.engine().mixer().setTap(&tap);
-    off.locateSeconds(fromSeconds);
-    off.play();
-    std::vector<float> l(kRenderBlock), r(kRenderBlock);
-    float* out[2] = {l.data(), r.data()};
-    auto have = [&] { return static_cast<int64_t>(tap.left.size()) - std::max(0, tap.latency); };
-    while (have() < frames) {
-        OfflineRenderScope offline;
-        off.process(nullptr, 0, out, 2, kRenderBlock);
-        if (tap.left.empty()) break;  // the track never reached the mixer
-    }
-    off.engine().mixer().setTap(nullptr);
-    return !tap.left.empty();
-}
-
-}  // namespace
 
 // ------------------------------------------------------------------ split
 

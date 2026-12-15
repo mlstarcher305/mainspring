@@ -117,6 +117,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clips.joinNotes">clips.joinNotes</a>
 <a href="#clips.keepLine">clips.keepLine</a>
 <a href="#clips.thin">clips.thin</a>
+<a href="#clips.foldNotes">clips.foldNotes</a>
 <a href="#clips.rotate">clips.rotate</a>
 <a href="#clips.fitToChords">clips.fitToChords</a>
 <a href="#clips.turnChords">clips.turnChords</a>
@@ -4501,11 +4502,11 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div></div>
 </section>
 <section class="m" id="clips.fromChords"><h3>clips.fromChords</h3><p class="sum">Write the chords along a track's clock into a new MIDI clip on the track.</p>
-<p class="desc">Turns the chord lane into something to hear and edit. `part` picks what is written: `chords` plays every tone of each chord in one register (F3 up to E4), so one chord leads to the next with little movement; `bass` plays the root, or the bass note of a slash chord, low; `arpeggio` plays the tones from middle C up, one after another in eighths. Five more give the part a rhythm, counted from where each chord starts: `stabs` plays the chord short on every quarter, `offbeat` on the eighth between quarters, `bassEighths` the bass note in eighths, `bassFifths` the bass note and the fifth above it turn about, in quarters, and `bassWalk` walks up the chord in quarters (root, third, fifth, then its seventh or sixth) and steps to a semitone from the next chord's bass note on the last quarter before it. `melody` sketches a tune above the chords in four-bar phrases: long notes on tones of the chord, short ones stepping between them through the clock's key (through the chord when there is no key), and each phrase ending on its chord's root; the same chords always give the same tune, so treat it as a first draft to edit. `line` writes one long note a chord, the slow inner line a string or pad voice plays: the chord's third or its seventh (the sixth or the fifth when it has no seventh), whichever is nearest the note before, so it moves by a step or holds a shared tone (Dm7 G7 Cmaj7 gives F, F, E). A chord that lasts longer than a bar is played again at each bar, and a stretch with no chord stays empty. The clip is named after the part and takes one undo step. The notes are ordinary notes: change them, or run the other note tools on them.</p>
+<p class="desc">Turns the chord lane into something to hear and edit. `part` picks what is written: `chords` plays every tone of each chord in one register (F3 up to E4), so one chord leads to the next with little movement; `bass` plays the root, or the bass note of a slash chord, low; `arpeggio` plays the tones from middle C up, one after another in eighths. Five more give the part a rhythm, counted from where each chord starts: `stabs` plays the chord short on every quarter, `offbeat` on the eighth between quarters, `bassEighths` the bass note in eighths, `bassFifths` the bass note and the fifth above it turn about, in quarters, and `bassWalk` walks up the chord in quarters (root, third, fifth, then its seventh or sixth) and steps to a semitone from the next chord's bass note on the last quarter before it. `melody` sketches a tune above the chords in four-bar phrases: long notes on tones of the chord, short ones stepping between them through the clock's key (through the chord when there is no key), and each phrase ending on its chord's root; the same chords always give the same tune, so treat it as a first draft to edit. `bassKick` locks the bass to the kick drum: a bass note of the chord in force on every kick (note 36 or 35) that the drum tracks on the same clock play in the stretch, each held until the next kick or for a quarter; it is refused when no kick plays there. `line` writes one long note a chord, the slow inner line a string or pad voice plays: the chord's third or its seventh (the sixth or the fifth when it has no seventh), whichever is nearest the note before, so it moves by a step or holds a shared tone (Dm7 G7 Cmaj7 gives F, F, E). A chord that lasts longer than a bar is played again at each bar, and a stretch with no chord stays empty. The clip is named after the part and takes one undo step. The notes are ordinary notes: change them, or run the other note tools on them.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>A track that holds MIDI clips. The chords are those of its clock. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
-<tr><td><code>part</code></td><td><code>&quot;chords&quot; | &quot;bass&quot; | &quot;arpeggio&quot; | &quot;stabs&quot; | &quot;offbeat&quot; | &quot;bassEighths&quot; | &quot;bassFifths&quot; | &quot;bassWalk&quot; | &quot;melody&quot; | &quot;line&quot;</code></td><td>What to write. Default chords. <span style="color:var(--muted)">(one of &quot;chords&quot;, &quot;bass&quot;, &quot;arpeggio&quot;, &quot;stabs&quot;, &quot;offbeat&quot;, &quot;bassEighths&quot;, &quot;bassFifths&quot;, &quot;bassWalk&quot;, &quot;melody&quot;, &quot;line&quot;)</span></td></tr>
+<tr><td><code>part</code></td><td><code>&quot;chords&quot; | &quot;bass&quot; | &quot;arpeggio&quot; | &quot;stabs&quot; | &quot;offbeat&quot; | &quot;bassEighths&quot; | &quot;bassFifths&quot; | &quot;bassWalk&quot; | &quot;melody&quot; | &quot;line&quot; | &quot;bassKick&quot;</code></td><td>What to write. Default chords. <span style="color:var(--muted)">(one of &quot;chords&quot;, &quot;bass&quot;, &quot;arpeggio&quot;, &quot;stabs&quot;, &quot;offbeat&quot;, &quot;bassEighths&quot;, &quot;bassFifths&quot;, &quot;bassWalk&quot;, &quot;melody&quot;, &quot;line&quot;, &quot;bassKick&quot;)</span></td></tr>
 <tr><td><code>from</code></td><td><code>number</code></td><td>Where the clip starts, in quarters of the track's clock. Default: the first chord. <span style="color:var(--muted)">(≥ 0, ≤ 1000000)</span></td></tr>
 <tr><td><code>to</code></td><td><code>number</code></td><td>Where it ends. Default: the end of the bar the last chord starts in. <span style="color:var(--muted)">(≥ 0, ≤ 1000000)</span></td></tr>
 <tr><td><code>variation</code></td><td><code>number</code></td><td>For the `melody` part: which of eight tunes to write over the same chords. 0 is the first; the others start from another note, order the bars' rhythms differently or turn the phrases the other way. For the `arpeggio` part: the shape, 0 up (the default), 1 down, 2 up and down, 3 broken (low, top, middle, top), 4 up in sixteenths, 5 up over two octaves; 6 and 7 are 0 and 1 again. Other parts ignore it. <span style="color:var(--muted)">(≥ 0, ≤ 7)</span></td></tr>
@@ -5198,6 +5199,82 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
 </section>
+<section class="m" id="clips.foldNotes"><h3>clips.foldNotes</h3><p class="sum">Bring a MIDI clip's notes into a range of pitches by octaves.</p>
+<p class="desc">Each note (or each of `notes`) below `low` goes up by octaves until it is in the range, and each above `high` comes down; notes inside it stay. The note names do not change, so a part written for one instrument fits another: a bass line folded into 28 to 43 (E1 to G2), a tune folded into a kalimba's two octaves. The range has to span 11 semitones or more so every note name has a place. One undo step. Middle C is 60.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>low</code> <span class="req">required</span></td><td><code>number</code></td><td>The lowest pitch of the range, as a MIDI note number. <span style="color:var(--muted)">(≥ 0, ≤ 116)</span></td></tr>
+<tr><td><code>high</code> <span class="req">required</span></td><td><code>number</code></td><td>The highest pitch of the range, 11 or more above `low`. <span style="color:var(--muted)">(≥ 11, ≤ 127)</span></td></tr>
+<tr><td><code>notes</code></td><td><code>number[]</code></td><td>Indices into the clip's notes to work on. Leave out for every note. <span style="color:var(--muted)">(each ≥ 0)</span></td></tr>
+</table>
+<div>Result: <code>{ /** How many notes moved. */ changed: number; clip: Clip; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A line that wanders comes into the bass register <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.foldNotes({ track: &quot;drums&quot;, clip: &quot;c1&quot;, low: 28, high: 43 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.foldNotes&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;clip&quot;: &quot;c1&quot;,
+    &quot;low&quot;: 28,
+    &quot;high&quot;: 43
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;changed&quot;: 3,
+  &quot;clip&quot;: {
+    &quot;id&quot;: &quot;c1&quot;,
+    &quot;type&quot;: &quot;midi&quot;,
+    &quot;name&quot;: &quot;drums&quot;,
+    &quot;start&quot;: 0,
+    &quot;length&quot;: 4,
+    &quot;notes&quot;: [
+      {
+        &quot;start&quot;: 0,
+        &quot;length&quot;: 1,
+        &quot;pitch&quot;: 36,
+        &quot;velocity&quot;: 0.8
+      },
+      {
+        &quot;start&quot;: 1,
+        &quot;length&quot;: 1,
+        &quot;pitch&quot;: 36,
+        &quot;velocity&quot;: 0.8
+      },
+      {
+        &quot;start&quot;: 2,
+        &quot;length&quot;: 1,
+        &quot;pitch&quot;: 38,
+        &quot;velocity&quot;: 0.8
+      },
+      {
+        &quot;start&quot;: 3,
+        &quot;length&quot;: 1,
+        &quot;pitch&quot;: 43,
+        &quot;velocity&quot;: 0.8
+      }
+    ]
+  }
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown clip is not found</div>
+<pre>await ms.clips.foldNotes({ track: &quot;drums&quot;, clip: &quot;nope&quot;, low: 28, high: 43 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.foldNotes&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;clip&quot;: &quot;nope&quot;,
+    &quot;low&quot;: 28,
+    &quot;high&quot;: 43
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
 <section class="m" id="clips.rotate"><h3>clips.rotate</h3><p class="sum">Rotate a MIDI clip's notes: all start later or earlier, and those pushed off one end come round to the other.</p>
 <p class="desc">Every note (or each of `notes`) starts `by` quarters later, or earlier when `by` is negative, and a note pushed past the end of the clip's content (its loop, when it loops) comes round to the front. The pattern keeps its length and its notes while its downbeat moves: a hat pattern turned by a sixteenth, a riff that starts on its second beat. A note that would pass the end is cut there. One undo step.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
@@ -5330,12 +5407,12 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
 </section>
 <section class="m" id="clips.turnChords"><h3>clips.turnChords</h3><p class="sum">Chord inversion: turn the chords of a MIDI clip into their next shape up or down.</p>
-<p class="desc">In each chord (notes that start within an eighth of a quarter of one another, two or more of them), `up` lifts the lowest note by octaves until it sits on top, and `down` drops the highest note under the rest: the same chord in another shape, a little higher or lower. Call it again for the next inversion. `smooth` leads one chord into the next: each note of a chord goes to the octave nearest the middle of the chord before it (the first chord stays), so the chords sit close together. Single notes stay, and so does a note that would leave the MIDI range. One undo step.</p>
+<p class="desc">In each chord (notes that start within an eighth of a quarter of one another, two or more of them), `up` lifts the lowest note by octaves until it sits on top, and `down` drops the highest note under the rest: the same chord in another shape, a little higher or lower. Call it again for the next inversion. `smooth` leads one chord into the next: each note of a chord goes to the octave nearest the middle of the chord before it (the first chord stays), so the chords sit close together. `open` spreads each chord of three or more pitches by dropping the second note from the top an octave (a drop 2 voicing), and `close` gathers each chord into the octave above its lowest note; neither moves a note onto a pitch the chord already holds. Single notes stay, and so does a note that would leave the MIDI range. One undo step.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
-<tr><td><code>direction</code></td><td><code>&quot;up&quot; | &quot;down&quot; | &quot;smooth&quot;</code></td><td>`up`, `down` or `smooth`. Default `up`. <span style="color:var(--muted)">(one of &quot;up&quot;, &quot;down&quot;, &quot;smooth&quot;)</span></td></tr>
+<tr><td><code>direction</code></td><td><code>&quot;up&quot; | &quot;down&quot; | &quot;smooth&quot; | &quot;open&quot; | &quot;close&quot;</code></td><td>`up`, `down`, `smooth`, `open` or `close`. Default `up`. <span style="color:var(--muted)">(one of &quot;up&quot;, &quot;down&quot;, &quot;smooth&quot;, &quot;open&quot;, &quot;close&quot;)</span></td></tr>
 <tr><td><code>notes</code></td><td><code>number[]</code></td><td>Indices into the clip's notes to work on. Leave out for every note. <span style="color:var(--muted)">(each ≥ 0)</span></td></tr>
 </table>
 <div>Result: <code>{ /** How many notes moved: one for each chord with `up` and `down`. */ changed: number; clip: Clip; }</code></div>

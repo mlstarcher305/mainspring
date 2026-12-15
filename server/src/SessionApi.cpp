@@ -1098,6 +1098,7 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
             : part == "bassWalk"    ? ChordPart::BassWalk
             : part == "melody"      ? ChordPart::Melody
             : part == "line"        ? ChordPart::Line
+            : part == "bassKick"    ? ChordPart::BassKick
                                     : ChordPart::Chords,
             p.value("from", -1.0), p.value("to", -1.0), error, p.value("variation", 0));
         if (id.empty()) throw ApiError(errc::InvalidValue, error);
@@ -1267,7 +1268,11 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
         if (clipById(t, c).value("type", "") != "midi") throw ApiError(errc::InvalidValue, "Clip '" + c + "' is not a MIDI clip");
         const std::string direction = p.value("direction", std::string("up"));
-        const ChordTurn turn = direction == "down" ? ChordTurn::Down : direction == "smooth" ? ChordTurn::Smooth : ChordTurn::Up;
+        const ChordTurn turn = direction == "down"     ? ChordTurn::Down
+                               : direction == "smooth" ? ChordTurn::Smooth
+                               : direction == "open"   ? ChordTurn::Open
+                               : direction == "close"  ? ChordTurn::Close
+                                                       : ChordTurn::Up;
         std::vector<int> which;
         if (!whichNotes(p, which)) return json{{"changed", 0}, {"clip", clipById(t, c)}};
         return json{{"changed", std::max(0, session_.turnClipChords(t, c, turn, which))}, {"clip", clipById(t, c)}};
@@ -1302,6 +1307,15 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         std::vector<int> which;
         if (!whichNotes(p, which)) return json{{"moved", 0}, {"clip", clipById(t, c)}};
         return json{{"moved", std::max(0, session_.rotateClipNotes(t, c, p["by"].get<double>(), which))}, {"clip", clipById(t, c)}};
+    });
+    api_.on("clips.foldNotes", [this, whichNotes](const json& p, CallContext&) {
+        const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
+        if (clipById(t, c).value("type", "") != "midi") throw ApiError(errc::InvalidValue, "Clip '" + c + "' is not a MIDI clip");
+        const int low = p["low"].get<int>(), high = p["high"].get<int>();
+        if (high - low < 11) throw ApiError(errc::InvalidValue, "The range has to span 11 semitones or more, so every note name has a place");
+        std::vector<int> which;
+        if (!whichNotes(p, which)) return json{{"changed", 0}, {"clip", clipById(t, c)}};
+        return json{{"changed", std::max(0, session_.foldClipNotes(t, c, low, high, which))}, {"clip", clipById(t, c)}};
     });
     api_.on("clips.thin", [this, whichNotes](const json& p, CallContext&) {
         const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();

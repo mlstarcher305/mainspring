@@ -5406,3 +5406,59 @@ TEST_CASE("a section softer or louder: its notes scale, the rest of the song sta
     CHECK(s.history().undo.size() == steps);
     CHECK(s.state().tracks[0].clips.size() == 1);
 }
+
+TEST_CASE("a bass line on the kick drum: the chord's bass note wherever the kick hits") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string bass = s.addTrack(TrackKind::Midi, "Bass");
+    const std::string kit = s.addTrack("trigger", "Kit");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == bass) clock = t.clock;
+    auto note = [](double start, double length, int pitch) {
+        ClipNote n;
+        n.start = start;
+        n.length = length;
+        n.pitch = pitch;
+        return n;
+    };
+    std::string error;
+    REQUIRE(s.setChords(clock, {{0.0, 0, "maj", -1}, {2.0, 5, "maj", 9}}, error));  // C, then F over A
+    // No kick yet: refused, and no undo step.
+    const size_t steps = s.history().undo.size();
+    CHECK(s.clipFromChords(bass, ChordPart::BassKick, 0.0, 4.0, error).empty());
+    CHECK(error.find("kick") != std::string::npos);
+    CHECK(s.history().undo.size() == steps);
+    // Kick on 1, the and of 2, 3 and the last sixteenth; snare on 2 and 4.
+    s.addMidiClip(kit, 0.0, 4.0, {note(0, 0.25, 36), note(1, 0.25, 38), note(1.5, 0.25, 36), note(2, 0.25, 36), note(3, 0.25, 38), note(3.75, 0.25, 36)});
+    const size_t before = s.history().undo.size();
+    const std::string id = s.clipFromChords(bass, ChordPart::BassKick, 0.0, 4.0, error);
+    REQUIRE_MESSAGE(!id.empty(), error);
+    CHECK(s.history().undo.size() == before + 1);
+    for (const auto& t : s.state().tracks) {
+        if (t.id != bass) continue;
+        REQUIRE(t.clips.size() == 1);
+        const auto& c = t.clips[0];
+        CHECK(c.name == "Bass line");
+        REQUIRE(c.notes.size() == 4);
+        CHECK(c.notes[0].start == doctest::Approx(0.0));
+        CHECK(c.notes[0].pitch == 36);  // C
+        CHECK(c.notes[0].length == doctest::Approx(0.9));
+        CHECK(c.notes[1].start == doctest::Approx(1.5));
+        CHECK(c.notes[1].pitch == 36);
+        CHECK(c.notes[1].length == doctest::Approx(0.45));
+        CHECK(c.notes[2].start == doctest::Approx(2.0));
+        CHECK(c.notes[2].pitch == 33);  // A, the slash chord's bass note
+        CHECK(c.notes[3].start == doctest::Approx(3.75));
+        CHECK(c.notes[3].length == doctest::Approx(0.225));
+    }
+    // The pure helper: hits given twice count once, and hits outside the stretch are left out.
+    const std::vector<ChordPoint> chords = {{0.0, 7, "7", -1}};
+    const auto line = bassOnHits(chords, 4.0, 8.0, {4.0, 4.005, 6.0, 9.0, 2.0});
+    REQUIRE(line.size() == 2);
+    CHECK(line[0].start == doctest::Approx(0.0));
+    CHECK(line[1].start == doctest::Approx(2.0));
+    CHECK(line[0].pitch == 31);  // G
+}

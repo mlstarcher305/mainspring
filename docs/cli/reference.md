@@ -1096,7 +1096,7 @@ signalbox clips from-chords <track> [--part <string>] [--from <number>] [--to <n
 ```
 
 - `<track>` (string): A track that holds MIDI clips. The chords are those of its clock.
-- `--part` ("chords" | "bass" | "arpeggio" | "stabs" | "offbeat" | "bassEighths" | "bassFifths" | "bassWalk" | "melody" | "line"): What to write. Default chords.
+- `--part` ("chords" | "bass" | "arpeggio" | "stabs" | "offbeat" | "bassEighths" | "bassFifths" | "bassWalk" | "melody" | "line" | "bassKick"): What to write. Default chords.
 - `--from` (number): Where the clip starts, in quarters of the track's clock. Default: the first chord.
 - `--to` (number): Where it ends. Default: the end of the bar the last chord starts in.
 - `--variation` (integer): For the `melody` part: which of eight tunes to write over the same chords. 0 is the first; the others start from another note, order the bars' rhythms differently or turn the phrases the other way. For the `arpeggio` part: the shape, 0 up (the default), 1 down, 2 up and down, 3 broken (low, top, middle, top), 4 up in sixteenths, 5 up over two octaves; 6 and 7 are 0 and 1 again. Other parts ignore it.
@@ -1257,6 +1257,26 @@ Example, eighths become quarters:
 signalbox clips thin drums c1
 ```
 
+### signalbox clips fold-notes
+
+Bring a MIDI clip's notes into a range of pitches by octaves.
+
+```
+signalbox clips fold-notes <track> <clip> <low> <high> [--notes <json>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `<low>` (integer): The lowest pitch of the range, as a MIDI note number.
+- `<high>` (integer): The highest pitch of the range, 11 or more above `low`.
+- `--notes` (json): Indices into the clip's notes to work on. Leave out for every note.
+
+Example, a line that wanders comes into the bass register:
+
+```sh
+signalbox clips fold-notes drums c1 28 43
+```
+
 ### signalbox clips rotate
 
 Rotate a MIDI clip's notes: all start later or earlier, and those pushed off one end come round to the other.
@@ -1304,7 +1324,7 @@ signalbox clips turn-chords <track> <clip> [--direction <string>] [--notes <json
 
 - `<track>` (string): The track's id.
 - `<clip>` (string): The clip's id.
-- `--direction` ("up" | "down" | "smooth"): `up`, `down` or `smooth`. Default `up`.
+- `--direction` ("up" | "down" | "smooth" | "open" | "close"): `up`, `down`, `smooth`, `open` or `close`. Default `up`.
 - `--notes` (json): Indices into the clip's notes to work on. Leave out for every note.
 
 Example, c major to its first inversion; the single note stays:

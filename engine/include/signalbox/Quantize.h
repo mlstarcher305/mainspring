@@ -138,6 +138,14 @@ enum class NoteThin { EveryOther, OnBeats };
 int thinNotes(std::vector<ClipNote>& notes, const std::vector<int>& which = {}, NoteThin keep = NoteThin::EveryOther,
               double offset = 0.0);
 
+// Brings notes into a range of pitches: each chosen note below `low` goes up
+// by octaves until it is in the range, each above `high` comes down. The
+// note names stay, so a part written for one instrument fits another (a bass,
+// a kalimba). The range has to span an octave less a semitone at least (high
+// - low >= 11) so every note name has a place. Returns how many notes moved,
+// or -1 for a range too narrow or outside 0..127.
+int foldNotes(std::vector<ClipNote>& notes, const std::vector<int>& which, int low, int high);
+
 // Mirror. Time: the notes play backwards within the stretch they cover (from
 // the first start to the last end), each keeping its length, and a note's own
 // expression runs backwards with it. Pitch: the line turns upside down around
@@ -194,9 +202,19 @@ int changeNoteVelocities(std::vector<ClipNote>& notes, const std::vector<int>& w
 // line moves by a step or stays where a tone is shared (Dm7 G7 Cmaj7 gives
 // F, F, E). It starts on the third nearest the F above middle C and stays
 // between the A below middle C and the G an octave and a half above it.
-enum class ChordPart { Chords, Bass, Arpeggio, Stabs, Offbeat, BassEighths, BassFifths, BassWalk, Melody, Line };
+// BassKick is a bass line locked to the kick drum; it needs the kick's hits,
+// so Session::clipFromChords gathers them and calls bassOnHits below
+// (notesFromChords itself writes nothing for it).
+enum class ChordPart { Chords, Bass, Arpeggio, Stabs, Offbeat, BassEighths, BassFifths, BassWalk, Melody, Line, BassKick };
 std::vector<ClipNote> notesFromChords(const std::vector<ChordPoint>& chords, double from, double to, ChordPart part,
                                       double bar = 4.0, int keyRoot = 0, uint16_t keyMask = 0, int variation = 0);
+
+// A bass note on every hit: at each of `hits` (quarters of the clock, any
+// order; those within a hundredth of a quarter count once) inside [from, to)
+// the bass note of the chord in force there, low as for the Bass part, held
+// until the next hit or for a quarter, whichever is shorter. Hits before the
+// first chord write nothing. Note starts are relative to `from`.
+std::vector<ClipNote> bassOnHits(const std::vector<ChordPoint>& chords, double from, double to, std::vector<double> hits);
 
 // Chord inversion: in each chord (notes that start within an eighth of a
 // quarter of one another, two or more of them), Up lifts the lowest note by
@@ -205,8 +223,13 @@ std::vector<ClipNote> notesFromChords(const std::vector<ChordPoint>& chords, dou
 // range stays. Smooth leads one chord into the next: each note of a chord
 // goes to the octave nearest the middle of the chord before it (the first
 // chord stays), so the chords sit close together and the hands hardly move.
+// Open spreads a chord of three or more pitches: the second note from the top
+// drops an octave (a "drop 2" voicing), which lets a close chord breathe;
+// Close gathers every note into the octave above the chord's lowest note (a
+// note that doubles the lowest sits an octave above it). Neither moves a note
+// onto a pitch the chord already holds.
 // Returns how many notes moved.
-enum class ChordTurn { Up, Down, Smooth };
+enum class ChordTurn { Up, Down, Smooth, Open, Close };
 int turnChords(std::vector<ClipNote>& notes, const std::vector<int>& which = {}, ChordTurn turn = ChordTurn::Up);
 
 // Arpeggiate: each chord (as for chord inversion: chosen notes that start

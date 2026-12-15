@@ -2152,6 +2152,11 @@ int Session::rotateClipNotes(const std::string& trackId, const std::string& clip
     return editClipNotes(trackId, clipId, "Rotate", [&](std::vector<ClipNote>& notes) { return rotateNotes(notes, which, by, span); });
 }
 
+int Session::foldClipNotes(const std::string& trackId, const std::string& clipId, int low, int high, const std::vector<int>& which) {
+    if (low < 0 || high > 127 || high - low < 11) return -1;
+    return editClipNotes(trackId, clipId, "Fit into a range", [&](std::vector<ClipNote>& notes) { return foldNotes(notes, which, low, high); });
+}
+
 int Session::thinClipNotes(const std::string& trackId, const std::string& clipId, NoteThin keep, const std::vector<int>& which) {
     const TrackModel* m = findModel(trackId);
     double offset = 0.0;
