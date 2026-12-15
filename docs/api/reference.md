@@ -16117,6 +16117,76 @@ await ms.markers.buildInto({ id: "m9" });
 // error 1001
 ```
 
+### markers.scaleVelocities
+
+Make a whole section play softer or louder. Dynamics by section: a verse that sits under its chorus, a last chorus that lifts. Every note in the section (from the marker to the next one, or to the end of the last clip) has its velocity multiplied by `factor`, kept between 0.02 and 1: 0.8 is a little softer, 0.6 much softer, 1.25 louder. MIDI clips are cut at the section's edges and a linked piece is unlinked, so the same clip in another section stays as it was; clips written as a pattern and audio clips are left alone (for those, use `markers.fadeSection` or a gain lane). One undo step. `notes` is how many notes changed: 0 when no notes play there, and then no undo step is taken. For a swell over a bar or two, see `markers.buildInto`.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `MarkerId` | yes | The marker the section starts at. (1 to 64 characters) |
+| `factor` | `number` | yes | What each velocity is multiplied by: under 1 softer, over 1 louder. (≥ 0.25, ≤ 2) |
+
+Result: `{ notes: number; marker: Marker; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, The verse plays softer (after clips.addMidi, markers.add, markers.add):
+
+```ts
+await ms.markers.scaleVelocities({ id: "m1", factor: 0.8 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.scaleVelocities",
+  "params": {
+    "id": "m1",
+    "factor": 0.8
+  }
+}
+```
+
+```json
+{
+  "marker": {
+    "colour": null,
+    "end": null,
+    "id": "m1",
+    "name": "Verse",
+    "seconds": 2
+  },
+  "notes": 8
+}
+```
+
+Example, An unknown marker is not found:
+
+```ts
+await ms.markers.scaleVelocities({ id: "m9", factor: 0.8 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.scaleVelocities",
+  "params": {
+    "id": "m9",
+    "factor": 0.8
+  }
+}
+```
+
+```json
+// error 1001
+```
+
 ### markers.sketchSong
 
 Turn one section into the sketch of a whole song. Start from a loop with every part playing, marked as a section. Five copies follow it and the six sections are named Intro, Verse, Chorus, Breakdown, Chorus and Outro, with parts sitting out: no drums and no bass in the intro, no lead in the verse, no drums and no lead in the breakdown, no drums in the outro. A part sits out by having its clips in that section muted, the way `markers.muteTrack` does it, so `markers.muteTrack` brings it back or sends another out. Drums are trigger tracks and tracks with a Drum Machine; the bass is the MIDI track with the lowest notes and the lead the one with the highest, when enough other parts remain. A section is never left silent. That is the form `song`. `long` gives eight sections (Intro, Verse, Chorus, Verse, Chorus, Bridge, Chorus, Outro; the bridge plays without drums or lead) and `dance` seven (Intro, Build, Drop, Break, Build, Drop, Outro), where the bass waits for each drop, the lead joins in the builds and the break has no drums. What came after the section moves later. Refused when fewer than two tracks have clips in the section. One undo step.

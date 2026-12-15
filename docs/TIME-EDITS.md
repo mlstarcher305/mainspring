@@ -127,6 +127,12 @@ Right-click a marker:
   the same clip elsewhere keeps its dynamics; clips written as a pattern and audio clips stay as they
   are. Picking it again deepens the build. Over the API this is `markers.buildInto` with the marker's
   `id` and `bars` (1 to 4, default 1); it returns how many `notes` changed.
+- **Play this section** has **Softer**, **Much softer** and **Louder**: every note in the section gets its
+  velocity scaled (to 80, 60 or 125 percent), so a verse can sit under its chorus or a last chorus can
+  lift. Clips are cut and unlinked as for a build, and clips written as a pattern and audio clips stay as
+  they are (**Fade this section** and gain lanes are for those). Over the API this is
+  `markers.scaleVelocities` with the marker's `id` and a `factor` from 0.25 to 2; it returns how many
+  `notes` changed.
 - **Make this section** has **Twice as long** and **Half as long**. Twice as long repeats everything in
   the section straight after it and leaves the marker where it is, so the verse simply goes round again.
   Half as long takes the second half out; the cut sits on the bar line nearest the middle (by the first

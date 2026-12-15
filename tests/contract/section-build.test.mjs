@@ -58,3 +58,31 @@ test('nothing to build with changes nothing', () =>
     assert.equal((await ok(s, 'markers.buildInto', { id: chorus.id })).notes, 0);
     assert.equal((await ok(s, 'project.history', {})).undo.length, before);
   }));
+
+test('a section plays softer or louder, and its neighbours stay', () =>
+  withServer([], async (s) => {
+    const notes = Array.from({ length: 16 }, (_, k) => ({ start: k, length: 1, pitch: 60, velocity: 0.8 }));
+    await ok(s, 'clips.addMidi', { track: 'drums', start: 0, length: 16, notes });
+    const verse = await ok(s, 'markers.add', { seconds: 0, name: 'Verse' });
+    const chorus = await ok(s, 'markers.add', { seconds: 4, name: 'Chorus' });  // quarter 8 at 120 BPM
+
+    assert.equal((await s.rpc('markers.scaleVelocities', { id: 'm9', factor: 0.8 })).error.code, 1001);
+    assert.notEqual((await s.rpc('markers.scaleVelocities', { id: verse.id, factor: 3 })).error, undefined);
+    assert.equal((await s.rpc('markers.scaleVelocities', { id: verse.id, factor: 1 })).error.code, 1004);
+
+    const soft = await ok(s, 'markers.scaleVelocities', { id: verse.id, factor: 0.5 });
+    assert.equal(soft.notes, 8);
+    assert.equal(soft.marker.name, 'Verse');
+    let now = await heard(s, 'drums');
+    assert.equal(now.size, 16);
+    for (const [at, velocity] of now) assert.ok(Math.abs(velocity - (at < 8 ? 0.4 : 0.8)) < 1e-6, `quarter ${at}`);
+    assert.equal((await ok(s, 'project.history', {})).undo.at(-1), 'Softer section');
+
+    // Louder stops at full velocity.
+    assert.equal((await ok(s, 'markers.scaleVelocities', { id: chorus.id, factor: 2 })).notes, 8);
+    now = await heard(s, 'drums');
+    for (const [at, velocity] of now) assert.ok(Math.abs(velocity - (at < 8 ? 0.4 : 1)) < 1e-6, `quarter ${at}`);
+    await ok(s, 'project.undo', {});
+    await ok(s, 'project.undo', {});
+    for (const velocity of (await heard(s, 'drums')).values()) assert.ok(Math.abs(velocity - 0.8) < 1e-6);
+  }));

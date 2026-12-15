@@ -1043,6 +1043,13 @@ public:
     // they are. Returns the notes changed, 0 when none play there (no undo
     // step), or -1 with `error`.
     int buildIntoSection(const std::string& markerId, int bars, std::string& error);
+    // A whole section softer or louder: every note in it (from the marker to
+    // the next, or to the end of the last clip) has its velocity multiplied by
+    // `factor` (0.25..2, not 1), kept between 0.02 and 1. Clips are cut at the
+    // section's edges and unlinked as for a build; pattern clips stay. Returns
+    // the notes changed, 0 when none play there (no undo step), or -1 with
+    // `error`.
+    int sectionDynamics(const std::string& markerId, double factor, std::string& error);
     // Turns one section, a loop with every part playing, into the sketch of
     // a song: five copies follow it and the six sections are named Intro,
     // Verse, Chorus, Breakdown, Chorus and Outro, with parts sitting out
@@ -1652,6 +1659,10 @@ public:
     Processor* stripSlotProcessor(const std::string& strip, int slot) const;
 
 private:
+    // The notes of non-pattern MIDI clips between two times get their velocity
+    // multiplied by a gain that runs from `gainFrom` to `gainTo` across the
+    // stretch. Shared by buildIntoSection and sectionDynamics.
+    int shapeSectionVelocities(double from, double at, double gainFrom, double gainTo, const char* label);
     // Runs `edit` on a copy of a MIDI clip's notes and keeps the result as one undo step when it
     // changed something. Returns what `edit` returned, or -1 when there is no such MIDI clip.
     int editClipNotes(const std::string& trackId, const std::string& clipId, const char* undoName,

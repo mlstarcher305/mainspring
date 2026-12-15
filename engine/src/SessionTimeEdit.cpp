@@ -424,6 +424,23 @@ int Session::buildIntoSection(const std::string& markerId, int bars, std::string
         error = "There is no room for a build before this marker";
         return -1;
     }
+    return shapeSectionVelocities(from, at, 0.55, 1.10, "Build into a section");
+}
+
+int Session::sectionDynamics(const std::string& markerId, double factor, std::string& error) {
+    double from = 0.0, to = 0.0;
+    if (!sectionRange(markerId, from, to) || to - from < 1e-6) {
+        error = "No section starts at marker '" + markerId + "': it is unknown or nothing comes after it";
+        return -1;
+    }
+    if (!(factor >= 0.25 && factor <= 2.0) || std::abs(factor - 1.0) < 1e-6) {
+        error = "The factor is 0.25 to 2, and not 1";
+        return -1;
+    }
+    return shapeSectionVelocities(from, to, factor, factor, factor < 1.0 ? "Softer section" : "Louder section");
+}
+
+int Session::shapeSectionVelocities(double from, double at, double gainFrom, double gainTo, const char* label) {
     std::vector<std::string> ids;
     for (const auto& t : tracks_) ids.push_back(t.id);
     auto notesClip = [&](const ClipRef& r) -> const Clip* {
@@ -437,7 +454,7 @@ int Session::buildIntoSection(const std::string& markerId, int bars, std::string
     for (const auto& r : clipsBetween(ids, from, at))
         if (notesClip(r)) touched.push_back(r);
     if (touched.empty()) return 0;  // nothing there: no undo step
-    EditScope editScope(*this, "Build into a section");
+    EditScope editScope(*this, label);
     splitClipsAt(touched, {from, at});
     int changed = 0;
     for (const auto& r : clipsBetween(ids, from, at)) {
@@ -448,13 +465,13 @@ int Session::buildIntoSection(const std::string& markerId, int bars, std::string
         const double start = c->start, offset = c->offset, end = clipEndQuarter(*m, *c);
         if (start < qa - 1e-4 || end > qb + 1e-4 || !(qb > qa)) continue;
         if (!c->link.empty()) unlinkClips({r});
-        const int n = editClipNotes(r.track, r.clip, "Build into a section", [&](std::vector<ClipNote>& notes) {
+        const int n = editClipNotes(r.track, r.clip, label, [&](std::vector<ClipNote>& notes) {
             int count = 0;
             for (auto& note : notes) {
                 // A cut clip keeps every note: only those its window shows are heard.
                 if (note.start < offset - 1e-6 || note.start >= offset + (end - start) - 1e-6) continue;
                 const double place = std::clamp((start + note.start - offset - qa) / (qb - qa), 0.0, 1.0);
-                const float now = std::clamp(static_cast<float>(note.velocity * (0.55 + 0.55 * place)), 0.02f, 1.0f);
+                const float now = std::clamp(static_cast<float>(note.velocity * (gainFrom + (gainTo - gainFrom) * place)), 0.02f, 1.0f);
                 if (std::abs(now - note.velocity) > 1e-6f) {
                     note.velocity = now;
                     ++count;

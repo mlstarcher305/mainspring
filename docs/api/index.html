@@ -308,6 +308,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#markers.insertSection">markers.insertSection</a>
 <a href="#markers.breakBefore">markers.breakBefore</a>
 <a href="#markers.buildInto">markers.buildInto</a>
+<a href="#markers.scaleVelocities">markers.scaleVelocities</a>
 <a href="#markers.sketchSong">markers.sketchSong</a>
 <h2>kinds</h2>
 <a href="#kinds.list">kinds.list</a>
@@ -14114,6 +14115,49 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;method&quot;: &quot;markers.buildInto&quot;,
   &quot;params&quot;: {
     &quot;id&quot;: &quot;m9&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="markers.scaleVelocities"><h3>markers.scaleVelocities</h3><p class="sum">Make a whole section play softer or louder.</p>
+<p class="desc">Dynamics by section: a verse that sits under its chorus, a last chorus that lifts. Every note in the section (from the marker to the next one, or to the end of the last clip) has its velocity multiplied by `factor`, kept between 0.02 and 1: 0.8 is a little softer, 0.6 much softer, 1.25 louder. MIDI clips are cut at the section's edges and a linked piece is unlinked, so the same clip in another section stays as it was; clips written as a pattern and audio clips are left alone (for those, use `markers.fadeSection` or a gain lane). One undo step. `notes` is how many notes changed: 0 when no notes play there, and then no undo step is taken. For a swell over a bar or two, see `markers.buildInto`.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>id</code> <span class="req">required</span></td><td><code>MarkerId</code></td><td>The marker the section starts at. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>factor</code> <span class="req">required</span></td><td><code>number</code></td><td>What each velocity is multiplied by: under 1 softer, over 1 louder. <span style="color:var(--muted)">(≥ 0.25, ≤ 2)</span></td></tr>
+</table>
+<div>Result: <code>{ notes: number; marker: Marker; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">The verse plays softer <span style="font-weight:400">(after clips.addMidi, markers.add, markers.add)</span></div>
+<pre>await ms.markers.scaleVelocities({ id: &quot;m1&quot;, factor: 0.8 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.scaleVelocities&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;m1&quot;,
+    &quot;factor&quot;: 0.8
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;marker&quot;: {
+    &quot;colour&quot;: null,
+    &quot;end&quot;: null,
+    &quot;id&quot;: &quot;m1&quot;,
+    &quot;name&quot;: &quot;Verse&quot;,
+    &quot;seconds&quot;: 2
+  },
+  &quot;notes&quot;: 8
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown marker is not found</div>
+<pre>await ms.markers.scaleVelocities({ id: &quot;m9&quot;, factor: 0.8 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.scaleVelocities&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;m9&quot;,
+    &quot;factor&quot;: 0.8
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
 </section>

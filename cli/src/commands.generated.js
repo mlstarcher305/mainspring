@@ -8404,6 +8404,40 @@ export const commands = [
   },
   {
     "namespace": "markers",
+    "verb": "scale-velocities",
+    "method": "markers.scaleVelocities",
+    "summary": "Make a whole section play softer or louder.",
+    "description": "Dynamics by section: a verse that sits under its chorus, a last chorus that lifts. Every note in the section (from the marker to the next one, or to the end of the last clip) has its velocity multiplied by `factor`, kept between 0.02 and 1: 0.8 is a little softer, 0.6 much softer, 1.25 louder. MIDI clips are cut at the section's edges and a linked piece is unlinked, so the same clip in another section stays as it was; clips written as a pattern and audio clips are left alone (for those, use `markers.fadeSection` or a gain lane). One undo step. `notes` is how many notes changed: 0 when no notes play there, and then no undo step is taken. For a swell over a bar or two, see `markers.buildInto`.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The marker the section starts at."
+      },
+      {
+        "name": "factor",
+        "flag": "factor",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "What each velocity is multiplied by: under 1 softer, over 1 louder."
+      }
+    ],
+    "example": {
+      "name": "The verse plays softer",
+      "argv": [
+        "markers",
+        "scale-velocities",
+        "m1",
+        "0.8"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
     "verb": "sketch-song",
     "method": "markers.sketchSong",
     "summary": "Turn one section into the sketch of a whole song.",

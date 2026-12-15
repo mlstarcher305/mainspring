@@ -1413,6 +1413,25 @@ private:
                                });
             menu.addSubMenu("A build into this section", builds, open && marker.seconds > 1e-3);
         }
+        {
+            // A whole section softer or louder, so a verse can sit under its chorus.
+            juce::PopupMenu levels;
+            const struct {
+                const char* label;
+                double factor;
+            } kinds[] = {{"Softer", 0.8}, {"Much softer", 0.6}, {"Louder", 1.25}};
+            for (const auto& kind : kinds)
+                levels.addItem(kind.label, [safe, marker, factor = kind.factor] {
+                    if (!safe) return;
+                    std::string error;
+                    const int notes = safe->owner_.host_.session().sectionDynamics(marker.id, factor, error);
+                    if (notes < 0) safe->owner_.host_.log(juce::String(error));
+                    else if (notes == 0) safe->owner_.host_.log("No notes play in this section");
+                    else safe->owner_.host_.log(juce::String(notes) + (factor < 1.0 ? " notes play softer" : " notes play louder"));
+                    safe->owner_.repaint();
+                });
+            menu.addSubMenu("Play this section", levels, open && section);
+        }
         }
         menu.addItem("Export this section...", open && section, false, [safe, marker, sectionFrom, sectionTo] {
             if (safe) safe->owner_.host_.exportStretch(sectionFrom, sectionTo, juce::String(marker.name));

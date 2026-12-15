@@ -5354,3 +5354,55 @@ TEST_CASE("a slow line from the chords: thirds and sevenths, each the nearest to
     CHECK(part[0].start == doctest::Approx(0.0));
     CHECK(part[1].start == doctest::Approx(2.0));
 }
+
+TEST_CASE("a section softer or louder: its notes scale, the rest of the song stays") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const auto keys = s.addTrack(TrackKind::Midi, "Keys");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == keys) clock = t.clock;
+    const double bar = s.clockMap(clock)->barQuarter(1);
+    std::vector<ClipNote> notes;
+    for (int i = 0; i < 16; ++i) {
+        ClipNote n;
+        n.start = i * bar / 4.0;
+        n.length = bar / 4.0;
+        n.velocity = 0.8f;
+        notes.push_back(n);
+    }
+    s.addMidiClip(keys, 0.0, bar * 4.0, notes);
+    const auto verse = s.addMarker(0.0, "Verse");
+    const auto chorus = s.addMarker(s.secondsAt(clock, bar * 2.0), "Chorus");
+    std::string error;
+    const size_t steps = s.history().undo.size();
+    CHECK(s.sectionDynamics("nope", 0.8, error) == -1);
+    CHECK(s.sectionDynamics(verse, 1.0, error) == -1);
+    CHECK(s.sectionDynamics(verse, 0.1, error) == -1);
+    CHECK(s.sectionDynamics(verse, 2.5, error) == -1);
+    CHECK(s.history().undo.size() == steps);
+
+    auto heard = [&] {
+        std::vector<float> out(16, -1.0f);
+        for (const auto& t : s.state().tracks)
+            for (const auto& c : t.clips)
+                for (const auto& n : c.notes)
+                    if (n.start >= c.offset - 1e-6 && n.start < c.offset + c.length - 1e-6)
+                        out[static_cast<size_t>(std::lround((c.start + n.start - c.offset) / (bar / 4.0)))] = n.velocity;
+        return out;
+    };
+    CHECK(s.sectionDynamics(verse, 0.5, error) == 8);
+    CHECK(s.history().undo.size() == steps + 1);
+    auto now = heard();
+    for (int i = 0; i < 16; ++i) CHECK(now[static_cast<size_t>(i)] == doctest::Approx(i < 8 ? 0.4f : 0.8f));
+    // Louder stops at full velocity.
+    CHECK(s.sectionDynamics(chorus, 2.0, error) == 8);
+    now = heard();
+    for (int i = 8; i < 16; ++i) CHECK(now[static_cast<size_t>(i)] == doctest::Approx(1.0f));
+    s.undo();
+    s.undo();
+    CHECK(s.history().undo.size() == steps);
+    CHECK(s.state().tracks[0].clips.size() == 1);
+}

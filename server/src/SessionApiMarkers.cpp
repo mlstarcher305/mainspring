@@ -278,6 +278,14 @@ void SessionApi::bindMarkers() {
         if (notes < 0) throw ApiError(errc::InvalidValue, error);
         return json{{"notes", notes}, {"marker", markerJson(find(id))}};
     });
+    api_.on("markers.scaleVelocities", [this, find](const json& p, CallContext&) {
+        const std::string id = p["id"].get<std::string>();
+        find(id);
+        std::string error;
+        const int notes = session_.sectionDynamics(id, p["factor"].get<double>(), error);
+        if (notes < 0) throw ApiError(errc::InvalidValue, error);
+        return json{{"notes", notes}, {"marker", markerJson(find(id))}};
+    });
     api_.on("markers.resizeSection", [this, find](const json& p, CallContext&) {
         const std::string id = p["id"].get<std::string>();
         find(id);

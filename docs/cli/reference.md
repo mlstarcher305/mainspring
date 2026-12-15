@@ -3726,6 +3726,23 @@ Example, the bar before the chorus grows louder:
 signalbox markers build-into m2
 ```
 
+### signalbox markers scale-velocities
+
+Make a whole section play softer or louder.
+
+```
+signalbox markers scale-velocities <id> <factor>
+```
+
+- `<id>` (string): The marker the section starts at.
+- `<factor>` (number): What each velocity is multiplied by: under 1 softer, over 1 louder.
+
+Example, the verse plays softer:
+
+```sh
+signalbox markers scale-velocities m1 0.8
+```
+
 ### signalbox markers sketch-song
 
 Turn one section into the sketch of a whole song.

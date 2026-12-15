@@ -27618,6 +27618,236 @@
       ]
     },
     {
+      "name": "markers.scaleVelocities",
+      "summary": "Make a whole section play softer or louder.",
+      "description": "Dynamics by section: a verse that sits under its chorus, a last chorus that lifts. Every note in the section (from the marker to the next one, or to the end of the last clip) has its velocity multiplied by `factor`, kept between 0.02 and 1: 0.8 is a little softer, 0.6 much softer, 1.25 louder. MIDI clips are cut at the section's edges and a linked piece is unlinked, so the same clip in another section stays as it was; clips written as a pattern and audio clips are left alone (for those, use `markers.fadeSection` or a gain lane). One undo step. `notes` is how many notes changed: 0 when no notes play there, and then no undo step is taken. For a swell over a bar or two, see `markers.buildInto`.",
+      "params": [
+        {
+          "name": "id",
+          "description": "The marker the section starts at.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/MarkerId"
+          }
+        },
+        {
+          "name": "factor",
+          "description": "What each velocity is multiplied by: under 1 softer, over 1 louder.",
+          "required": true,
+          "schema": {
+            "type": "number",
+            "minimum": 0.25,
+            "maximum": 2
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "notes",
+            "marker"
+          ],
+          "properties": {
+            "notes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "marker": {
+              "$ref": "#/components/schemas/Marker"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "The verse plays softer",
+          "params": [
+            {
+              "name": "id",
+              "value": "m1"
+            },
+            {
+              "name": "factor",
+              "value": 0.8
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 16,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 0.5,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 0.5,
+                    "length": 0.5,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 1,
+                    "length": 0.5,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 1.5,
+                    "length": 0.5,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 2,
+                    "length": 0.5,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 2.5,
+                    "length": 0.5,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 3,
+                    "length": 0.5,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 3.5,
+                    "length": 0.5,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 4,
+                    "length": 0.5,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 4.5,
+                    "length": 0.5,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 5,
+                    "length": 0.5,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 5.5,
+                    "length": 0.5,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 6,
+                    "length": 0.5,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 6.5,
+                    "length": 0.5,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 7,
+                    "length": 0.5,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 7.5,
+                    "length": 0.5,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            },
+            {
+              "method": "markers.add",
+              "params": {
+                "seconds": 2,
+                "name": "Verse"
+              }
+            },
+            {
+              "method": "markers.add",
+              "params": {
+                "seconds": 4,
+                "name": "Chorus"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "marker": {
+                "colour": null,
+                "end": null,
+                "id": "m1",
+                "name": "Verse",
+                "seconds": 2
+              },
+              "notes": 8
+            }
+          },
+          "x-check": [
+            "/notes",
+            "/marker/name"
+          ]
+        },
+        {
+          "name": "An unknown marker is not found",
+          "params": [
+            {
+              "name": "id",
+              "value": "m9"
+            },
+            {
+              "name": "factor",
+              "value": 0.8
+            }
+          ],
+          "x-error": 1001
+        }
+      ]
+    },
+    {
       "name": "markers.sketchSong",
       "summary": "Turn one section into the sketch of a whole song.",
       "description": "Start from a loop with every part playing, marked as a section. Five copies follow it and the six sections are named Intro, Verse, Chorus, Breakdown, Chorus and Outro, with parts sitting out: no drums and no bass in the intro, no lead in the verse, no drums and no lead in the breakdown, no drums in the outro. A part sits out by having its clips in that section muted, the way `markers.muteTrack` does it, so `markers.muteTrack` brings it back or sends another out. Drums are trigger tracks and tracks with a Drum Machine; the bass is the MIDI track with the lowest notes and the lead the one with the highest, when enough other parts remain. A section is never left silent. That is the form `song`. `long` gives eight sections (Intro, Verse, Chorus, Verse, Chorus, Bridge, Chorus, Outro; the bridge plays without drums or lead) and `dance` seven (Intro, Build, Drop, Break, Build, Drop, Outro), where the bass waits for each drop, the lead joins in the builds and the break has no drums. What came after the section moves later. Refused when fewer than two tracks have clips in the section. One undo step.",
