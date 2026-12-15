@@ -1,6 +1,6 @@
 // The script of docs/guides/sketch-a-song.md, call for call: a template, a chord chart, a part on every
 // track, a whole song from the one section, a break, an ending and a first stereo picture; then the
-// guide's second route, from a whole chart, and its finishing touches.
+// guide's second route, from a whole chart, its longer form and its finishing touches.
 // SPDX-License-Identifier: MIT
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -138,4 +138,34 @@ test('the guide\'s finishing touches: fills, crashes, levels by section name and
     const after = (await ok(s, 'project.review', {})).findings.map((f) => f.kind);
     // What is left is the audio track nobody has recorded on yet.
     assert.deepEqual(after, ['emptyTracks']);
+  }));
+
+test('the guide\'s longer form: a bridge before the last chorus and that chorus again a tone up', () =>
+  withServer([], async (s) => {
+    const chart = ['Intro:', 'G | C', 'Verse:', 'G | Em | C | D', 'Chorus:', 'C | D | G | Em',
+                   'Verse:', 'G | Em | C | D', 'Chorus:', 'C | D | G | Em', 'Outro:', 'C | G'].join('\n');
+    await ok(s, 'project.new', { template: 'band' });
+    const clock = 'A';
+    await ok(s, 'clocks.setKey', { clock, root: 7, scale: 'major' });
+    await ok(s, 'clocks.writeChart', { clock, text: chart });
+    await ok(s, 'clips.partsFromChords', { clock });
+
+    const bridge = await ok(s, 'markers.addBridge', { bars: 8 });
+    assert.equal(bridge.chords, 'vi | vi | IV | IV | ii | ii | V | V');
+    assert.equal(bridge.clips.length, 5, 'a part on every MIDI track');
+    const lifted = await ok(s, 'markers.repeatLifted', { semitones: 2 });
+    assert.ok(lifted.clips >= 5);
+    await ok(s, 'markers.arrangeByName', {});
+
+    const outline = await ok(s, 'markers.outline', { clock });
+    assert.deepEqual(outline.sections.map((x) => [x.name, x.bar, x.chords]), [
+      ['Intro', 1, 'G | C'], ['Verse', 3, 'G | Em | C | D'], ['Chorus', 7, 'C | D | G | Em'],
+      ['Verse', 11, 'G | Em | C | D'], ['Bridge', 15, 'Em | Em | C | C | Am | Am | D | D'],
+      ['Chorus', 23, 'C | D | G | Em'], ['Chorus', 27, 'D | E | A | F#m'], ['Outro', 31, 'D | A'],
+    ]);
+    const named = Object.fromEntries((await ok(s, 'tracks.list', {})).tracks.map((t) => [t.id, t.name]));
+    // The drums rest through the bridge and come back for the chorus after it.
+    assert.deepEqual(outline.sections[4].tracks.map((id) => named[id]), ['Bass', 'Guitar', 'Piano']);
+    assert.deepEqual(outline.sections[5].tracks.map((id) => named[id]), ['Drums', 'Bass', 'Guitar', 'Piano', 'Organ']);
+    assert.deepEqual((await ok(s, 'clocks.get', { clock })).keyChanges.map((k) => [k.at, k.name]), [[104, 'A Major']]);
   }));

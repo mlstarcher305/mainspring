@@ -139,6 +139,22 @@ In the app the same three steps are **Paste a chord chart here**, **Write a part
 (both on a chord's menu) and **Let parts sit out by section name** (right-click the timeline). With a key
 set, the chart can be written by the chords' places in the key instead: `I | IV` for the intro above.
 
+## A bridge and a lifted last chorus
+
+A song of verses and choruses often wants one new idea before the end and a last chorus that stands
+above the others. Two calls add both to the chart above, and they go between `partsFromChords` and
+`arrangeByName` so the bridge gets its rests along with the rest of the song:
+
+```js
+await sb.markers.addBridge({ bars: 8 });           // before the last chorus: vi | IV | ii | V of the key, a part on every track
+await sb.markers.repeatLifted({ semitones: 2 });  // the last chorus once more, a whole tone up, the key changing with it
+```
+
+The bridge starts away from the home chord and ends on the fifth, so it leads back into the chorus; the
+drums and the highest part rest through it once `arrangeByName` has run. Everything after the lifted
+chorus moves up with it, so the outro above ends in A Major. In the app these are **Add a bridge before
+the last chorus** and **Repeat the last chorus** (right-click the timeline).
+
 ## Finishing touches
 
 An arrangement made this way still plays like a machine: every note at one strength, the drums running
