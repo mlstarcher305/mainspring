@@ -5046,3 +5046,64 @@ TEST_CASE("slow down into the end: a tempo ramp over the last bars") {
     s.undo();
     CHECK(s.clockMap(clock)->tempos().size() == 1);
 }
+
+TEST_CASE("a build into a section: the bar before a marker grows louder") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const auto keys = s.addTrack(TrackKind::Midi, "Keys");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == keys) clock = t.clock;
+    const double bar = s.clockMap(clock)->barQuarter(1);
+    std::vector<ClipNote> notes;
+    for (int i = 0; i < 16; ++i) {
+        ClipNote n;
+        n.start = i * bar / 4.0;
+        n.length = bar / 4.0;
+        n.velocity = 0.8f;
+        notes.push_back(n);
+    }
+    s.addMidiClip(keys, 0.0, bar * 4.0, notes);
+    const auto chorus = s.addMarker(s.secondsAt(clock, bar * 2.0), "Chorus");
+    const auto start = s.addMarker(0.0, "Intro");
+    std::string error;
+
+    const size_t steps = s.history().undo.size();
+    CHECK(s.buildIntoSection("nope", 1, error) == -1);
+    CHECK(s.buildIntoSection(chorus, 0, error) == -1);
+    CHECK(s.buildIntoSection(chorus, 5, error) == -1);
+    CHECK(s.buildIntoSection(start, 1, error) == -1);   // no room before the start
+    CHECK(s.buildIntoSection(chorus, 3, error) == -1);  // only two bars lie before it
+    CHECK(s.history().undo.size() == steps);
+
+    CHECK(s.buildIntoSection(chorus, 1, error) == 4);
+    CHECK(s.history().undo.size() == steps + 1);
+    // What is heard from the second bar on: quieter at its start, louder at its end, untouched elsewhere.
+    std::vector<float> heard(16, -1.0f);
+    for (const auto& t : s.state().tracks)
+        for (const auto& c : t.clips)
+            for (const auto& n : c.notes)
+                if (n.start >= c.offset - 1e-6 && n.start < c.offset + c.length - 1e-6)
+                    heard[static_cast<size_t>(std::lround((c.start + n.start - c.offset) / (bar / 4.0)))] = n.velocity;
+    for (int i = 0; i < 16; ++i) {
+        if (i < 4 || i >= 8) CHECK(heard[static_cast<size_t>(i)] == doctest::Approx(0.8f));
+    }
+    CHECK(heard[4] == doctest::Approx(0.8 * 0.55));
+    CHECK(heard[5] < heard[6]);
+    CHECK(heard[7] == doctest::Approx(0.8 * (0.55 + 0.55 * 0.75)));
+
+    s.undo();
+    CHECK(s.history().undo.size() == steps);
+    CHECK(s.state().tracks[0].clips.size() == 1);
+
+    // Nothing but a pattern clip there: nothing changes and no undo step is taken.
+    const auto kit = s.addTrack("trigger", "Kit");
+    (void)kit;
+    const size_t after = s.history().undo.size();
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks))
+        if (t.id == keys) s.removeTrack(t.id);
+    CHECK(s.buildIntoSection(chorus, 1, error) == 0);
+    CHECK(s.history().undo.size() == after + 1);  // only the track's removal
+}

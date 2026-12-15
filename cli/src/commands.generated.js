@@ -8187,6 +8187,39 @@ export const commands = [
   },
   {
     "namespace": "markers",
+    "verb": "build-into",
+    "method": "markers.buildInto",
+    "summary": "Make the bars before a marker grow louder, so its section arrives on a build.",
+    "description": "The opposite of a break: the music swells into the section. The notes in the last `bars` bars (1 to 4, default 1) of the first clock before the marker get louder as the marker comes closer, from 55 percent of their velocity at the start of the stretch to 110 percent just before the marker. MIDI clips there are cut at the stretch's edges and a linked piece is unlinked, so the same clip elsewhere stays as it was; clips written as a pattern and audio clips are left alone. One undo step. `notes` is how many notes changed: 0 when no notes play there, and then no undo step is taken. Calling it again deepens the build.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The marker the build leads into."
+      },
+      {
+        "name": "bars",
+        "flag": "bars",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "How many bars the build takes. Default 1."
+      }
+    ],
+    "example": {
+      "name": "The bar before the chorus grows louder",
+      "argv": [
+        "markers",
+        "build-into",
+        "m2"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
     "verb": "sketch-song",
     "method": "markers.sketchSong",
     "summary": "Turn one section into the sketch of a whole song.",

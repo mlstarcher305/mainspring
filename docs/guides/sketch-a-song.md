@@ -106,7 +106,7 @@ node sketch.mjs
 - The section tools take a marker's `id`: `markers.muteTrack`,
   `markers.resizeSection`, `markers.transposeSection`, `markers.moveSection`,
   `markers.duplicateSection`, `markers.insertSection`, `markers.fadeSection`,
-  `markers.breakBefore`.
+  `markers.breakBefore`, `markers.buildInto`.
 - Chord tools: `clocks.keyChords` lists the chords of the key,
   `clocks.colourChords`, `clocks.paceChords`, `clocks.repeatChords` and
   `clocks.stepBass` change the chart. Write the parts after the chart is

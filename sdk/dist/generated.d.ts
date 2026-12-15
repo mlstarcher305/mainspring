@@ -4123,6 +4123,18 @@ export type MarkersBreakBeforeResult = {
     removed: number;
     marker: Marker;
 };
+/** Parameters of markers.buildInto. */
+export interface MarkersBuildIntoParams {
+    /** The marker the build leads into. */
+    id: MarkerId;
+    /** How many bars the build takes. Default 1. */
+    bars?: number;
+}
+/** Result of markers.buildInto. */
+export type MarkersBuildIntoResult = {
+    notes: number;
+    marker: Marker;
+};
 /** Parameters of markers.sketchSong. */
 export interface MarkersSketchSongParams {
     /** The marker the section starts at. */
@@ -6065,6 +6077,10 @@ export interface Methods {
         params: MarkersBreakBeforeParams;
         result: MarkersBreakBeforeResult;
     };
+    "markers.buildInto": {
+        params: MarkersBuildIntoParams;
+        result: MarkersBuildIntoResult;
+    };
     "markers.sketchSong": {
         params: MarkersSketchSongParams;
         result: MarkersSketchSongResult;
@@ -7976,6 +7992,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         breakBefore: (params: MarkersBreakBeforeParams) => Promise<MarkersBreakBeforeResult>;
+        /**
+         * Make the bars before a marker grow louder, so its section arrives on a build.
+         * The opposite of a break: the music swells into the section. The notes in the last `bars` bars (1 to 4, default 1) of the first clock before the marker get louder as the marker comes closer, from 55 percent of their velocity at the start of the stretch to 110 percent just before the marker. MIDI clips there are cut at the stretch's edges and a linked piece is unlinked, so the same clip elsewhere stays as it was; clips written as a pattern and audio clips are left alone. One undo step. `notes` is how many notes changed: 0 when no notes play there, and then no undo step is taken. Calling it again deepens the build.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        buildInto: (params: MarkersBuildIntoParams) => Promise<MarkersBuildIntoResult>;
         /**
          * Turn one section into the sketch of a whole song.
          * Start from a loop with every part playing, marked as a section. Five copies follow it and the six sections are named Intro, Verse, Chorus, Breakdown, Chorus and Outro, with parts sitting out: no drums and no bass in the intro, no lead in the verse, no drums and no lead in the breakdown, no drums in the outro. A part sits out by having its clips in that section muted, the way `markers.muteTrack` does it, so `markers.muteTrack` brings it back or sends another out. Drums are trigger tracks and tracks with a Drum Machine; the bass is the MIDI track with the lowest notes and the lead the one with the highest, when enough other parts remain. A section is never left silent. That is the form `song`. `long` gives eight sections (Intro, Verse, Chorus, Verse, Chorus, Bridge, Chorus, Outro; the bridge plays without drums or lead) and `dance` seven (Intro, Build, Drop, Break, Build, Drop, Outro), where the bass waits for each drop, the lead joins in the builds and the break has no drums. What came after the section moves later. Refused when fewer than two tracks have clips in the section. One undo step.

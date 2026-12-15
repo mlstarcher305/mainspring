@@ -3610,6 +3610,23 @@ Example, a bar of silence before the chorus:
 signalbox markers break-before m2
 ```
 
+### signalbox markers build-into
+
+Make the bars before a marker grow louder, so its section arrives on a build.
+
+```
+signalbox markers build-into <id> [--bars <integer>]
+```
+
+- `<id>` (string): The marker the build leads into.
+- `--bars` (integer): How many bars the build takes. Default 1.
+
+Example, the bar before the chorus grows louder:
+
+```sh
+signalbox markers build-into m2
+```
+
 ### signalbox markers sketch-song
 
 Turn one section into the sketch of a whole song.

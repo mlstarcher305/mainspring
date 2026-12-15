@@ -1017,6 +1017,13 @@ public:
     // stays. Returns how many clips or pieces went, -1 with `error` when the
     // marker is unknown or at the start, 0 when nothing played there.
     int breakBeforeSection(const std::string& markerId, bool wholeBar, int who, std::string& error);
+    // A build into a section: the notes in the `bars` (1..4) bars of the first
+    // clock before the marker grow louder, from 55 percent of their velocity at
+    // the start to 110 percent just before the marker. MIDI clips there are cut
+    // at the stretch's edges and unlinked; clips written as a pattern stay as
+    // they are. Returns the notes changed, 0 when none play there (no undo
+    // step), or -1 with `error`.
+    int buildIntoSection(const std::string& markerId, int bars, std::string& error);
     // Turns one section, a loop with every part playing, into the sketch of
     // a song: five copies follow it and the six sections are named Intro,
     // Verse, Chorus, Breakdown, Chorus and Outro, with parts sitting out

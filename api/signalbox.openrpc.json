@@ -26531,6 +26531,229 @@
       ]
     },
     {
+      "name": "markers.buildInto",
+      "summary": "Make the bars before a marker grow louder, so its section arrives on a build.",
+      "description": "The opposite of a break: the music swells into the section. The notes in the last `bars` bars (1 to 4, default 1) of the first clock before the marker get louder as the marker comes closer, from 55 percent of their velocity at the start of the stretch to 110 percent just before the marker. MIDI clips there are cut at the stretch's edges and a linked piece is unlinked, so the same clip elsewhere stays as it was; clips written as a pattern and audio clips are left alone. One undo step. `notes` is how many notes changed: 0 when no notes play there, and then no undo step is taken. Calling it again deepens the build.",
+      "params": [
+        {
+          "name": "id",
+          "description": "The marker the build leads into.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/MarkerId"
+          }
+        },
+        {
+          "name": "bars",
+          "description": "How many bars the build takes. Default 1.",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4,
+            "default": 1
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "notes",
+            "marker"
+          ],
+          "properties": {
+            "notes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "marker": {
+              "$ref": "#/components/schemas/Marker"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "The bar before the chorus grows louder",
+          "params": [
+            {
+              "name": "id",
+              "value": "m2"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 16,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 0.5,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 0.5,
+                    "length": 0.5,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 1,
+                    "length": 0.5,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 1.5,
+                    "length": 0.5,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 2,
+                    "length": 0.5,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 2.5,
+                    "length": 0.5,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 3,
+                    "length": 0.5,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 3.5,
+                    "length": 0.5,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 4,
+                    "length": 0.5,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 4.5,
+                    "length": 0.5,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 5,
+                    "length": 0.5,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 5.5,
+                    "length": 0.5,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 6,
+                    "length": 0.5,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 6.5,
+                    "length": 0.5,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 7,
+                    "length": 0.5,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 7.5,
+                    "length": 0.5,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            },
+            {
+              "method": "markers.add",
+              "params": {
+                "seconds": 2,
+                "name": "Verse"
+              }
+            },
+            {
+              "method": "markers.add",
+              "params": {
+                "seconds": 4,
+                "name": "Chorus"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "marker": {
+                "colour": null,
+                "end": null,
+                "id": "m2",
+                "name": "Chorus",
+                "seconds": 4
+              },
+              "notes": 8
+            }
+          },
+          "x-check": [
+            "/notes",
+            "/marker/name"
+          ]
+        },
+        {
+          "name": "An unknown marker is not found",
+          "params": [
+            {
+              "name": "id",
+              "value": "m9"
+            }
+          ],
+          "x-error": 1001
+        }
+      ]
+    },
+    {
       "name": "markers.sketchSong",
       "summary": "Turn one section into the sketch of a whole song.",
       "description": "Start from a loop with every part playing, marked as a section. Five copies follow it and the six sections are named Intro, Verse, Chorus, Breakdown, Chorus and Outro, with parts sitting out: no drums and no bass in the intro, no lead in the verse, no drums and no lead in the breakdown, no drums in the outro. A part sits out by having its clips in that section muted, the way `markers.muteTrack` does it, so `markers.muteTrack` brings it back or sends another out. Drums are trigger tracks and tracks with a Drum Machine; the bass is the MIDI track with the lowest notes and the lead the one with the highest, when enough other parts remain. A section is never left silent. That is the form `song`. `long` gives eight sections (Intro, Verse, Chorus, Verse, Chorus, Bridge, Chorus, Outro; the bridge plays without drums or lead) and `dance` seven (Intro, Build, Drop, Break, Build, Drop, Outro), where the bass waits for each drop, the lead joins in the builds and the break has no drums. What came after the section moves later. Refused when fewer than two tracks have clips in the section. One undo step.",

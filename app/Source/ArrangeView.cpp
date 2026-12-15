@@ -1362,6 +1362,22 @@ private:
                 });
             menu.addSubMenu("A break before this section", breaks, open && marker.seconds > 1e-3);
         }
+        {
+            // And the third: the bars before it grow louder.
+            juce::PopupMenu builds;
+            for (const int bars : {1, 2, 4})
+                builds.addItem(bars == 1 ? juce::String("Over the bar before") : "Over the " + juce::String(bars) + " bars before",
+                               [safe, marker, bars] {
+                                   if (!safe) return;
+                                   std::string error;
+                                   const int notes = safe->owner_.host_.session().buildIntoSection(marker.id, bars, error);
+                                   if (notes < 0) safe->owner_.host_.log(juce::String(error));
+                                   else if (notes == 0) safe->owner_.host_.log("No notes play there to build with");
+                                   else safe->owner_.host_.log("Build: " + juce::String(notes) + " notes grow louder");
+                                   safe->owner_.repaint();
+                               });
+            menu.addSubMenu("A build into this section", builds, open && marker.seconds > 1e-3);
+        }
         }
         menu.addItem("Export this section...", open && section, false, [safe, marker, sectionFrom, sectionTo] {
             if (safe) safe->owner_.host_.exportStretch(sectionFrom, sectionTo, juce::String(marker.name));
