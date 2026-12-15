@@ -2229,6 +2229,30 @@ export const commands = [
   },
   {
     "namespace": "tracks",
+    "verb": "rough-levels",
+    "method": "tracks.roughLevels",
+    "summary": "Set a first balance of the tracks by what each part is.",
+    "description": "A sketch whose faders nobody has touched has every part equally loud. This sets each track's `gain`, as `tracks.update` does, by its `role`: drum tracks (a trigger track, a track with the Drum Machine, or one named Kick, Snare, Drums, Kit, Perc or Beat) at 0.8, the `bass` (a track named Bass or Sub, or a MIDI track whose notes lie low) and the `lead` (a track named Lead, Vox, Vocal, Voice, Melody or Solo) at 0.7, and every other track with clips, the `support`, at 0.5. Tracks named in `tracks` only, or every track; signal tracks and tracks without clips are passed over. One undo step. It returns the tracks whose gain changed; an empty list means they were already there. It goes by names and notes and does not listen: it is a place to start mixing from, not a mix. `tracks.spreadPans` is its companion for left and right. In the app it is Set rough levels by part on a track header's menu. Refused when fewer than two tracks have clips.",
+    "params": [
+      {
+        "name": "tracks",
+        "flag": "tracks",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "The tracks to balance. Default: every track."
+      }
+    ],
+    "example": {
+      "name": "The keys step back behind the drums",
+      "argv": [
+        "tracks",
+        "rough-levels"
+      ]
+    }
+  },
+  {
+    "namespace": "tracks",
     "verb": "set-input",
     "method": "tracks.setInput",
     "summary": "Choose a track's inputs.",

@@ -1008,6 +1008,22 @@ Example, two keyboards either side of the drums:
 signalbox tracks spread-pans --width 0.5
 ```
 
+### signalbox tracks rough-levels
+
+Set a first balance of the tracks by what each part is.
+
+```
+signalbox tracks rough-levels [--tracks <json>]
+```
+
+- `--tracks` (json): The tracks to balance. Default: every track.
+
+Example, the keys step back behind the drums:
+
+```sh
+signalbox tracks rough-levels
+```
+
 ### signalbox tracks set-input
 
 Choose a track's inputs.

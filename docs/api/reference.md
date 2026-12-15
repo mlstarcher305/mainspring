@@ -5012,6 +5012,68 @@ await ms.tracks.spreadPans();
 // error 1004
 ```
 
+### tracks.roughLevels
+
+Set a first balance of the tracks by what each part is. A sketch whose faders nobody has touched has every part equally loud. This sets each track's `gain`, as `tracks.update` does, by its `role`: drum tracks (a trigger track, a track with the Drum Machine, or one named Kick, Snare, Drums, Kit, Perc or Beat) at 0.8, the `bass` (a track named Bass or Sub, or a MIDI track whose notes lie low) and the `lead` (a track named Lead, Vox, Vocal, Voice, Melody or Solo) at 0.7, and every other track with clips, the `support`, at 0.5. Tracks named in `tracks` only, or every track; signal tracks and tracks without clips are passed over. One undo step. It returns the tracks whose gain changed; an empty list means they were already there. It goes by names and notes and does not listen: it is a place to start mixing from, not a mix. `tracks.spreadPans` is its companion for left and right. In the app it is Set rough levels by part on a track header's menu. Refused when fewer than two tracks have clips.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `tracks` | `TrackId[]` | no | The tracks to balance. Default: every track. (each 1 to 64 characters) |
+
+Result: `{ /** The tracks whose gain changed. */ tracks: Array<{ id: TrackId; role: "drums" | "bass" | "lead" | "support"; gain: number; }>; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: not available.
+
+Sends: `track.changed`
+
+Example, The keys step back behind the drums (after tracks.add, clips.addMidi, clips.addMidi):
+
+```ts
+await ms.tracks.roughLevels();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.roughLevels",
+  "params": {}
+}
+```
+
+```json
+{
+  "tracks": [
+    {
+      "gain": 0.5,
+      "id": "bells",
+      "role": "support"
+    }
+  ]
+}
+```
+
+Example, With clips on fewer than two tracks it is refused:
+
+```ts
+await ms.tracks.roughLevels();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.roughLevels",
+  "params": {}
+}
+```
+
+```json
+// error 1004
+```
+
 ### tracks.setInput
 
 Choose a track's inputs.

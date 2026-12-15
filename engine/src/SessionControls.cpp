@@ -1269,4 +1269,54 @@ std::vector<std::pair<std::string, float>> Session::spreadPans(const std::vector
     return changed;
 }
 
+std::vector<Session::RoughLevel> Session::roughLevels(const std::vector<std::string>& trackIds, std::string& error) {
+    std::vector<RoughLevel> changed;
+    for (const auto& id : trackIds)
+        if (!findModel(id)) {
+            error = "no track '" + id + "'";
+            return changed;
+        }
+    const auto named = [](const std::string& name, std::initializer_list<const char*> words) {
+        std::string lower;
+        for (char ch : name) lower += static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+        for (const char* w : words)
+            if (lower.find(w) != std::string::npos) return true;
+        return false;
+    };
+    // A part's place in a first balance: the drums and what carries the tune in front, the bass just under
+    // them, and everything that accompanies a step further back.
+    std::vector<RoughLevel> wanted;
+    int withClips = 0;
+    for (const auto& t : state().tracks) {
+        if (!trackIds.empty() && std::find(trackIds.begin(), trackIds.end(), t.id) == trackIds.end()) continue;
+        if (t.holdsSignal || t.clips.empty()) continue;
+        ++withClips;
+        RoughLevel level{t.id, "support", 0.5f};
+        const bool drums = t.kind == "trigger" || (t.kind == "midi" && !transposesWithSong(t.id)) || named(t.name, {"kick", "snare", "drum", "kit", "perc", "beat"});
+        bool bass = named(t.name, {"bass", "sub"});
+        if (!drums && !bass && t.kind == "midi") {
+            double sum = 0.0;
+            int count = 0;
+            for (const auto& c : t.clips)
+                for (const auto& n : c.notes) sum += n.pitch, ++count;
+            bass = count > 0 && sum / count < 48.0;
+        }
+        if (drums) level = {t.id, "drums", 0.8f};
+        else if (bass) level = {t.id, "bass", 0.7f};
+        else if (named(t.name, {"lead", "vox", "vocal", "voice", "melody", "solo"})) level = {t.id, "lead", 0.7f};
+        wanted.push_back(level);
+    }
+    if (withClips < 2) {
+        error = "two tracks or more with clips are needed to balance";
+        return changed;
+    }
+    for (const auto& w : wanted)
+        for (const auto& t : state().tracks)
+            if (t.id == w.id && std::abs(t.gain - w.gain) > 1e-4f) changed.push_back(w);
+    if (changed.empty()) return changed;
+    EditScope editScope(*this, "Rough levels");
+    for (const auto& w : changed) setGain(w.id, w.gain);
+    return changed;
+}
+
 }  // namespace signalbox

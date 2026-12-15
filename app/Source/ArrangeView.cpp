@@ -4404,6 +4404,14 @@ juce::PopupMenu ArrangeView::headerMenu(const std::string& trackId) {
             if (!error.empty()) safe->host_.log("Pan: " + juce::String(error));
             else safe->host_.log(moved.empty() ? juce::String("The tracks are already panned apart") : "Panned " + juce::String(static_cast<int>(moved.size())) + " tracks");
         });
+        // And a first balance: drums and the tune in front, the bass just under, the accompaniment further back.
+        m.addItem("Set rough levels by part", open, false, [safe] {
+            if (!safe) return;
+            std::string error;
+            const auto moved = safe->host_.session().roughLevels({}, error);
+            if (!error.empty()) safe->host_.log("Levels: " + juce::String(error));
+            else safe->host_.log(moved.empty() ? juce::String("The tracks already sit at these levels") : "Set the level of " + juce::String(static_cast<int>(moved.size())) + (moved.size() == 1 ? " track" : " tracks"));
+        });
         // The track's own colour: one of the theme's six, or its kind's.
         int colour = -1;
         for (const auto& t : state_.tracks)
