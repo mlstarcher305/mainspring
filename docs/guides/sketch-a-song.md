@@ -191,10 +191,12 @@ before every section skips a bar the drums were cut out of.
 
 An arrangement made this way still plays like a machine: every note at one strength, the drums running
 straight through each change, the last bar simply stopping, and a mix nobody has started. `project.review`
-says as much (it reports `flatDynamics`, `noFills`, `abruptEnd`, `evenFaders` and `allCentre`). Six more
-calls deal with all of it, carrying on from the script above:
+says as much (it reports `flatDynamics`, `noFills`, `abruptEnd`, `evenFaders` and `allCentre`, and
+`sameVerses` when a verse repeats the first one note for note). Seven more calls deal with all of it,
+carrying on from the script above:
 
 ```js
+await sb.markers.varyByName({});      // simpler drums and turned chords in the verses, a ride and a stop for the choruses
 await sb.markers.fillBefore({});      // a drum fill in the bar before each section, the fills taking turns
 await sb.markers.crash({});           // a crash cymbal where the drums start a section
 await sb.markers.dynamicsByName({});  // verses under the choruses, the intro and outro lower still
@@ -206,7 +208,7 @@ console.log((await sb.project.review({})).text);
 
 Write the fills and crashes after the parts sit out, so the crashes land only where the drums really
 come in.
-In the app these are **Add a drum fill before this section** > **A fill before every section** and
+In the app these are **Set the verses and the last chorus apart** (right-click the timeline), **Add a drum fill before this section** > **A fill before every section** and
 **A crash cymbal on** > **Every section's first beat** (right-click a marker), **Play the sections softer
 or louder by their names** and **End the song on a held chord** (right-click the timeline), then **Pan the
 tracks apart** and **Set rough levels by part** (right-click a track header). For a key

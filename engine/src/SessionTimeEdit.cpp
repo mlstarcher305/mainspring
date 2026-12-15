@@ -573,7 +573,7 @@ std::vector<std::string> Session::sketchSong(const std::string& markerId, std::s
 
 bool Session::sectionNameSitsOut(const std::string& name) { return sitOutRule(name) != nullptr; }
 
-int Session::varySectionsByName(std::vector<SectionVariation>& out, std::string& error) {
+int Session::varySectionsByName(std::vector<SectionVariation>& out, std::string& error, bool apply) {
     out.clear();
     auto sorted = markers_;
     std::stable_sort(sorted.begin(), sorted.end(), [](const MarkerInfo& x, const MarkerInfo& y) { return x.seconds < y.seconds; });
@@ -639,6 +639,10 @@ int Session::varySectionsByName(std::vector<SectionVariation>& out, std::string&
         if (doubleSectionOctave(m.id, {}, ignored, false) > 0) plan.push_back({m.id, m.name, "doubled"});
     }
     if (plan.empty()) return 0;
+    if (!apply) {
+        out = plan;
+        return static_cast<int>(plan.size());
+    }
     EditScope editScope(*this, "Set sections apart");
     for (const auto& p : plan) {
         int n = 0;

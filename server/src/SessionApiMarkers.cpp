@@ -377,6 +377,17 @@ void SessionApi::bindMarkers() {
                     add("abruptStart", "The song starts with all " + std::to_string(most) + " parts at once: nothing leads into it.", json::object(),
                         "markers.addIntro");
             }
+            // A verse that comes round again exactly as it was the first time.
+            {
+                std::vector<Session::SectionVariation> would;
+                std::string ignored;
+                if (session_.varySectionsByName(would, ignored, false) > 0)
+                    for (const auto& w : would)
+                        if (w.change == "turnedChords") {
+                            add("sameVerses", w.name + " plays note for note what the first verse plays.", json{{"marker", w.marker}}, "markers.varyByName");
+                            break;
+                        }
+            }
             if (session_.markers().empty()) {
                 if (bars >= 8)
                     add("noSections", "The song is " + std::to_string(bars) + " bars long and has no markers to name its sections.", json::object(),

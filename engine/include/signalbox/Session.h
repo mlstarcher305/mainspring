@@ -1338,7 +1338,8 @@ public:
     struct SectionVariation {
         std::string marker, name, change;
     };
-    int varySectionsByName(std::vector<SectionVariation>& out, std::string& error);
+    // With `apply` false nothing changes: `out` gets the changes that would be made.
+    int varySectionsByName(std::vector<SectionVariation>& out, std::string& error, bool apply = true);
     // Sets how hard each section plays by its name: the choruses (and any section whose name has no rule) are
     // the measure, and an Intro, Verse, Pre-chorus, Build, Bridge, Breakdown or Outro has its note velocities
     // scaled so that it sits a set step below them. Only plain notes move; clips written as a pattern stay.

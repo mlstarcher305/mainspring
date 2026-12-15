@@ -257,3 +257,20 @@ test('a song that starts with every part at once is noticed until it has an intr
     r = await ok(s, 'project.review', {});
     assert.ok(!kinds(r).includes('abruptStart'));
   }));
+
+test('a verse that repeats the first note for note is noticed until the sections are set apart', () =>
+  withServer([], async (s) => {
+    await ok(s, 'project.new', { template: 'band' });
+    const clock = 'A';
+    await ok(s, 'clocks.writeChart', { clock, text: 'Verse:\nC | Am | F | G\nChorus:\nF | G | C | G\nVerse 2:\nC | Am | F | G\nChorus:\nF | G | C | G' });
+    await ok(s, 'clips.partsFromChords', { clock });
+    let r = await ok(s, 'project.review', {});
+    const found = r.findings.find((f) => f.kind === 'sameVerses');
+    assert.equal(found.method, 'markers.varyByName');
+    assert.equal(found.marker, (await ok(s, 'markers.list', {})).markers[2].id);
+    assert.ok(found.text.startsWith('Verse 2 plays note for note'));
+
+    await ok(s, 'markers.varyByName', {});
+    r = await ok(s, 'project.review', {});
+    assert.ok(!kinds(r).includes('sameVerses'));
+  }));
