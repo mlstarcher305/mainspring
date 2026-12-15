@@ -61,3 +61,36 @@ test('names pick the instruments, in one undo step, and a chosen instrument is l
     await ok(s, 'project.undo', {});
     assert.notEqual((await ok(s, 'tracks.get', { track: bass })).slots[0].kind, 'faust');
   }));
+
+test('a chart with band brings the players an empty project lacks, inside the same undo step', () =>
+  withServer([], async (s) => {
+    const faust = (await ok(s, 'session.hello', {})).capabilities.includes('faust');
+    const chart = 'C Major, 100 BPM, 4/4\nVerse:\nC | Am | F | G\nChorus:\nF | G | C | C';
+    const before = (await ok(s, 'tracks.list', {})).tracks.map((t) => t.id);
+    const steps = (await ok(s, 'project.history', {})).undo.length;
+    // Clock a has one track, named drums: the other four players are added.
+    const made = await ok(s, 'project.fromChart', { text: chart, clock: 'a', band: true });
+    assert.equal(made.added.length, 4);
+    const tracks = (await ok(s, 'tracks.list', {})).tracks;
+    const names = made.added.map((id) => tracks.find((t) => t.id === id).name);
+    assert.deepEqual(names, ['Bass', 'Piano', 'Strings', 'Lead']);
+    // Every player got a part, the drums among them.
+    assert.deepEqual(made.parts.map((x) => x.track).sort(), ['drums', ...made.added].sort());
+    assert.equal(made.markers.length, 2);
+    if (faust) {
+      const bass = await ok(s, 'tracks.get', { track: made.added[0] });
+      assert.equal(bass.slots[0].kind, 'faust');
+    }
+    // One step, and undoing it takes the tracks away with the song.
+    const history = (await ok(s, 'project.history', {})).undo;
+    assert.equal(history.length, steps + 1);
+    assert.equal(history.at(-1), 'Song from a chart');
+    await ok(s, 'project.undo', {});
+    assert.deepEqual((await ok(s, 'tracks.list', {})).tracks.map((t) => t.id), before);
+
+    // Without band nothing is added; with three players already there, band adds nothing either.
+    assert.deepEqual((await ok(s, 'project.fromChart', { text: chart, clock: 'a' })).added, []);
+    await ok(s, 'project.new', { template: 'band' });
+    const full = await ok(s, 'project.fromChart', { text: chart, band: true });
+    assert.deepEqual(full.added, []);
+  }));

@@ -385,7 +385,13 @@ project whose tracks are still empty (a template just opened): the chart and its
 gives it. It is refused
 when a track on the clock already has a clip or the chart cannot be read. In the app it is **Sketch a song
 from the chord chart on the clipboard** on the timeline's right-click menu, offered while no track has a
-clip. The guide [Sketch a song](guides/sketch-a-song.md) walks through the same steps one by one.
+clip, and there it brings the players too. The guide [Sketch a song](guides/sketch-a-song.md) walks
+through the same steps one by one.
+
+With `band: true` the project needs no tracks of its own. When fewer than three tracks on the clock hold
+MIDI, tracks named Drums, Bass, Piano, Strings and Lead are added (those no track is named for already)
+and given instruments by their names (`tracks.instrumentsByName`), inside the same undo step; `added`
+lists them. A project that has its players, such as a template, is left as it is.
 
 ```sh
 signalbox call project.review '{}'

@@ -154,8 +154,18 @@ A chart that starts with a line such as `G Major, 96 BPM, 4/4` (which is how `cl
 on the clock in the same undo step, so the `clocks.setKey` call above is only needed for a chart without
 that line.
 
-In the app: copy the chart, open a template and pick **Sketch a song from the chord chart on the
-clipboard** (right-click the timeline; it is offered while no track has a clip).
+Without a template, `band: true` brings the players: on a project with fewer than three tracks that hold
+MIDI it adds Drums, Bass, Piano, Strings and Lead, each with an instrument that fits its name, before the
+chart is written.
+
+```js
+const song = await sb.project.fromChart({ text: chart, band: true });
+console.log(song.added);   // the tracks it made, e.g. ['t3', 't4', 't5', 't6', 't7']
+```
+
+In the app: copy the chart and pick **Sketch a song from the chord chart on the clipboard** (right-click
+the timeline; it is offered while no track has a clip). On a new project it adds the band; on a template
+it uses the tracks that are there.
 
 ## A bridge and a lifted last chorus
 

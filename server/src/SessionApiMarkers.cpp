@@ -5,6 +5,7 @@
 // The markers.* methods: named places on the timeline.
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <cmath>
 #include <utility>
 
@@ -538,25 +539,56 @@ void SessionApi::bindMarkers() {
     api_.on("project.finish", [finish](const json& p, CallContext&) { return finish(p.value("listen", false)); });
     // From a chord chart to a whole song on the tracks that are there, in one undo step: the chart and its
     // sections, a part on every track, the parts sitting out by section name, and the finishing touches.
-    api_.on("project.fromChart", [this, find, finish](const json& p, CallContext&) {
+    api_.on("project.fromChart", [this, find, finish](const json& p, CallContext& ctx) {
         const SessionState state = session_.state();
         if (state.clocks.empty()) throw ApiError(errc::InvalidValue, "The project has no clock");
         const std::string clockId = p.contains("clock") ? clock(state, p["clock"]).id : state.clocks.front().id;
         bool canPlay = false;
+        int players = 0;
         for (const auto& t : state.tracks) {
             if (t.clock != clockId) continue;
             if (!t.clips.empty())
                 throw ApiError(errc::InvalidValue, t.name + " already has clips: a song is sketched on empty tracks (clocks.writeChart writes a chart alone)",
                                json{{"track", t.id}});
             canPlay = canPlay || t.holdsType("midi");
+            if (t.holdsType("midi")) ++players;
         }
-        if (!canPlay) throw ApiError(errc::InvalidValue, "No track on clock " + clockId + " holds MIDI clips: add tracks, or start from a template", json{{"clock", clockId}});
+        // With `band`, a project with fewer than three such tracks gets the players it lacks.
+        const bool band = p.value("band", false) && players < 3;
+        if (!canPlay && !band) throw ApiError(errc::InvalidValue, "No track on clock " + clockId + " holds MIDI clips: add tracks, or start from a template", json{{"clock", clockId}});
         const std::string text = p["text"].get<std::string>();
         std::string error;
         std::vector<std::string> ids;
         double end = 0.0;
         if (!session_.writeChordChart(clockId, text, 0.0, ids, end, error, false, true)) throw ApiError(errc::InvalidValue, error, json{{"clock", clockId}});
         session_.beginEdit("Song from a chart");
+        json added = json::array();
+        if (band) {
+            // A track is there already when a word of its name says so ("Bass 2" is a bass).
+            const auto named = [&](const std::string& word) {
+                for (const auto& t : state.tracks) {
+                    if (t.clock != clockId || !t.holdsType("midi")) continue;
+                    std::string name = " ";
+                    for (unsigned char c : t.name) name += std::isalnum(c) ? static_cast<char>(std::tolower(c)) : ' ';
+                    if ((name + " ").find(" " + word + " ") != std::string::npos) return true;
+                }
+                return false;
+            };
+            for (const char* name : {"Drums", "Bass", "Piano", "Strings", "Lead"}) {
+                std::string word = name;
+                word[0] = static_cast<char>(std::tolower(static_cast<unsigned char>(word[0])));
+                if (named(word)) continue;
+                const std::string id = session_.addTrack(TrackKind::Midi, name, clockId);
+                if (!id.empty()) added.push_back(id);
+            }
+            // Their sounds, where this Signalbox can choose them (the method belongs to the host).
+            if (!added.empty()) {
+                try {
+                    api_.call("tracks.instrumentsByName", json{{"tracks", added}}, ctx);
+                } catch (const std::exception&) {
+                }
+            }
+        }
         const bool written = session_.writeChordChart(clockId, text, 0.0, ids, end, error, true, true);
         json parts = json::array();
         json done;
@@ -575,6 +607,7 @@ void SessionApi::bindMarkers() {
         done["markers"] = made;
         done["parts"] = parts;
         done["end"] = end;
+        done["added"] = added;
         return done;
     });
     api_.on("markers.update", [this, find](const json& p, CallContext&) {
