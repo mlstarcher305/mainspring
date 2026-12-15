@@ -134,6 +134,12 @@ describe("clocks.progressions", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clocks.progressions", { notAParam: 1 }, -32602)));
 });
 
+describe("clocks.chordNumerals", () => {
+  test("example: Four chords in C major", () => withServer([{"method":"clocks.setKey","params":{"clock":"a","root":0,"scale":"major"}},{"method":"clocks.writeChords","params":{"clock":"a","text":"C | G7 | Am | Bb"}}], (s) => expectResult(s, "clocks.chordNumerals", {"clock":"a"}, {"chords":[{"at":0,"inKey":true,"key":{"root":0,"scale":"major"},"name":"C","numeral":"I"},{"at":4,"inKey":true,"key":{"root":0,"scale":"major"},"name":"G7","numeral":"V7"},{"at":8,"inKey":true,"key":{"root":0,"scale":"major"},"name":"Am","numeral":"vi"},{"at":12,"inKey":false,"key":{"root":0,"scale":"major"},"name":"A#","numeral":"bVII"}],"clock":"a","text":"I V7 vi bVII"}, ["/text","/chords/1/numeral","/chords/3/inKey"])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clocks.chordNumerals", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clocks.chordNumerals", { notAParam: 1 }, -32602)));
+});
+
 describe("clocks.setTuning", () => {
   test("example: Put clock a in quarter tones around A 440", () => withServer([], (s) => expectResult(s, "clocks.setTuning", {"clock":"a","preset":"24equal","root":69}, {"id":"a","bpm":120,"meter":{"numerator":4,"denominator":4},"link":null,"quarter":0,"bar":1,"beat":1,"tuning":{"id":"24equal","name":"24 equal steps (quarter tones)","root":69,"cents":[50,100,150,200,250,300,350,400,450,500,550,600,650,700,750,800,850,900,950,1000,1050,1100,1150,1200],"a4":440}}, ["/tuning"])));
   test("emits clocks.changed", () => withServer([], (s) => expectEvent(s, "clocks.setTuning", {"clock":"a","preset":"24equal","root":69}, "clocks.changed")));
@@ -872,6 +878,21 @@ describe("project.transpose", () => {
   test("example: Nowhere is refused", () => withServer([], (s) => expectError(s, "project.transpose", {"semitones":0}, 1004)));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "project.transpose", {}, -32602)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "project.transpose", { notAParam: 1 }, -32602)));
+});
+
+describe("project.humanize", () => {
+  test("example: Every part a little looser", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4,"notes":[{"start":0,"length":1,"pitch":60,"velocity":0.8},{"start":1,"length":1,"pitch":60,"velocity":0.8},{"start":2,"length":1,"pitch":60,"velocity":0.8},{"start":3,"length":1,"pitch":60,"velocity":0.8}]}}], (s) => expectResult(s, "project.humanize", {}, {"clips":1,"notes":4}, ["/clips","/notes"])));
+  test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4,"notes":[{"start":0,"length":1,"pitch":60,"velocity":0.8},{"start":1,"length":1,"pitch":60,"velocity":0.8},{"start":2,"length":1,"pitch":60,"velocity":0.8},{"start":3,"length":1,"pitch":60,"velocity":0.8}]}}], (s) => expectEvent(s, "project.humanize", {}, "clips.changed")));
+  test("example: No change at all is refused", () => withServer([], (s) => expectError(s, "project.humanize", {"timing":0,"velocity":0}, 1004)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "project.humanize", { notAParam: 1 }, -32602)));
+});
+
+describe("project.swing", () => {
+  test("example: A light swing on every track", () => withServer([], (s) => expectResult(s, "project.swing", {"swing":0.25}, {"swing":0.25,"grid":0.5,"tracks":2}, [])));
+  test("emits track.changed", () => withServer([], (s) => expectEvent(s, "project.swing", {"swing":0.25}, "track.changed")));
+  test("example: An unknown track is refused", () => withServer([], (s) => expectError(s, "project.swing", {"swing":0.25,"grid":0.25,"tracks":["nope"]}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "project.swing", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "project.swing", { notAParam: 1 }, -32602)));
 });
 
 describe("project.get", () => {

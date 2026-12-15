@@ -1800,6 +1800,189 @@
       ]
     },
     {
+      "name": "clocks.chordNumerals",
+      "summary": "Read a clock's chords as Roman numerals in its key.",
+      "description": "What each chord on the chord lane is in the key at its place: G7 in C major is `V7`, A minor `vi`, Bb `bVII`. Numerals say how a progression works whatever key it is in, which is what an agent needs to compare it with another, continue it or explain it. The numeral counts the steps of the key's own scale when it has seven notes (in A minor, C is `III`) and of the major scale otherwise; small letters mean a minor third; `°` is diminished and `ø` half diminished. `inKey` says whether every tone of the chord is a note of the scale. A chord where the clock has no key has `numeral`, `inKey` and `key` null. `text` is the numerals in order, one space apart. Read-only.",
+      "params": [
+        {
+          "name": "clock",
+          "description": "The clock's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClockId"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "clock",
+            "chords",
+            "text"
+          ],
+          "properties": {
+            "clock": {
+              "$ref": "#/components/schemas/ClockId"
+            },
+            "chords": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "at",
+                  "name",
+                  "numeral",
+                  "inKey",
+                  "key"
+                ],
+                "properties": {
+                  "at": {
+                    "type": "number",
+                    "description": "The quarter of the clock the chord starts at."
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "numeral": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "inKey": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "key": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "required": [
+                          "root",
+                          "scale"
+                        ],
+                        "properties": {
+                          "root": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 11
+                          },
+                          "scale": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            "text": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": null,
+      "x-permission": "clocks",
+      "examples": [
+        {
+          "name": "Four chords in C major",
+          "params": [
+            {
+              "name": "clock",
+              "value": "a"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clocks.setKey",
+              "params": {
+                "clock": "a",
+                "root": 0,
+                "scale": "major"
+              }
+            },
+            {
+              "method": "clocks.writeChords",
+              "params": {
+                "clock": "a",
+                "text": "C | G7 | Am | Bb"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "chords": [
+                {
+                  "at": 0,
+                  "inKey": true,
+                  "key": {
+                    "root": 0,
+                    "scale": "major"
+                  },
+                  "name": "C",
+                  "numeral": "I"
+                },
+                {
+                  "at": 4,
+                  "inKey": true,
+                  "key": {
+                    "root": 0,
+                    "scale": "major"
+                  },
+                  "name": "G7",
+                  "numeral": "V7"
+                },
+                {
+                  "at": 8,
+                  "inKey": true,
+                  "key": {
+                    "root": 0,
+                    "scale": "major"
+                  },
+                  "name": "Am",
+                  "numeral": "vi"
+                },
+                {
+                  "at": 12,
+                  "inKey": false,
+                  "key": {
+                    "root": 0,
+                    "scale": "major"
+                  },
+                  "name": "A#",
+                  "numeral": "bVII"
+                }
+              ],
+              "clock": "a",
+              "text": "I V7 vi bVII"
+            }
+          },
+          "x-check": [
+            "/text",
+            "/chords/1/numeral",
+            "/chords/3/inKey"
+          ]
+        }
+      ]
+    },
+    {
       "name": "clocks.setTuning",
       "summary": "Set or clear the tuning of a clock.",
       "description": "A clock's tuning says where each key sounds when it is not the usual twelve equal steps to the octave. Every note the clock's tracks play (from clips, from their MIDI effects and from a keyboard played live) then sounds at the nearest key to its tuned pitch, on a MIDI channel of its own with a pitch bend for the rest, the way notes with expression do (MPE): the built-in synth, MPE instruments and MPE hardware play it as written. Clips and MIDI effects keep working with the notes as written; the tuning is applied last, just before the instrument. Give one of `preset` (an id from clocks.tunings), `cents` (the steps of one period above the root, rising, the last one the period: 1200 for an octave) or `scala` (the text of a Scala .scl file). With none of them the clock goes back to twelve equal steps. `a4` is concert pitch, with or without one of those: what the A above middle C sounds at in Hz (432, say), which moves every key by the same amount; left out, it is 440. A tuning with N steps repeats every N keys, so with 19 equal steps an octave is 19 keys. `keys` is a keyboard map for when the keys should not simply take the notes one after another: one entry for each key of a round starting at the root, each the note of the scale that key plays (0 is the root's own) or -1 for a key that stays silent; a seven-note scale on the white keys is [0, -1, 1, -1, 2, 3, -1, 4, -1, 5, -1, 6]. It is one undo step and is saved with the project.",
@@ -7793,7 +7976,7 @@
         },
         {
           "name": "variation",
-          "description": "For the `melody` part: which of eight tunes to write over the same chords. 0 is the first; the others start from another note, order the bars' rhythms differently or turn the phrases the other way. Other parts ignore it.",
+          "description": "For the `melody` part: which of eight tunes to write over the same chords. 0 is the first; the others start from another note, order the bars' rhythms differently or turn the phrases the other way. For the `arpeggio` part: the shape, 0 up (the default), 1 down, 2 up and down, 3 broken (low, top, middle, top), 4 up in sixteenths, 5 up over two octaves; 6 and 7 are 0 and 1 again. Other parts ignore it.",
           "required": false,
           "schema": {
             "type": "integer",
@@ -15980,6 +16163,282 @@
             {
               "name": "semitones",
               "value": 0
+            }
+          ],
+          "x-error": 1004
+        }
+      ]
+    },
+    {
+      "name": "project.humanize",
+      "summary": "Loosen the timing and velocities of every part, so a sketch sounds less like a machine.",
+      "description": "Parts written from the chords or drawn on the grid start exactly on time at the same few velocities. This moves the start of every note in every MIDI clip up to `timing` quarters early or late and its velocity up to `velocity` up or down, by chance, as `clips.humanize` does for one clip. Each clip gets its own chances, so parts written alike do not stay locked together; the same `seed` on the same song gives the same result. Linked clips share their notes, so one of each link is changed and the others follow; clips written as a pattern stay as written; audio clips do not change. Name `tracks` to loosen only some. One undo step; with no notes to change it returns zeros and takes none.",
+      "params": [
+        {
+          "name": "timing",
+          "description": "The furthest a start moves, in quarters, either way. 0.02 is about ten milliseconds at 120 bpm.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 0.25,
+            "default": 0.02
+          }
+        },
+        {
+          "name": "velocity",
+          "description": "The furthest a velocity moves, either way.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 0.5,
+            "default": 0.08
+          }
+        },
+        {
+          "name": "seed",
+          "description": "A number that fixes the chance: the same seed on the same notes gives the same result.",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295,
+            "default": 1
+          }
+        },
+        {
+          "name": "tracks",
+          "description": "Loosen the clips on these tracks only. Default: every track.",
+          "required": false,
+          "schema": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrackId"
+            },
+            "maxItems": 1024
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "clips",
+            "notes"
+          ],
+          "properties": {
+            "clips": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "How many clips changed."
+            },
+            "notes": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "How many notes changed."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "Every part a little looser",
+          "params": [],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 1,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 1,
+                    "length": 1,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 2,
+                    "length": 1,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 3,
+                    "length": 1,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "clips": 1,
+              "notes": 4
+            }
+          },
+          "x-check": [
+            "/clips",
+            "/notes"
+          ]
+        },
+        {
+          "name": "No change at all is refused",
+          "params": [
+            {
+              "name": "timing",
+              "value": 0
+            },
+            {
+              "name": "velocity",
+              "value": 0
+            }
+          ],
+          "x-error": 1004
+        }
+      ]
+    },
+    {
+      "name": "project.swing",
+      "summary": "Give every MIDI track the same swing, or make the whole song straight again.",
+      "description": "Swing only sounds right when the parts agree on it. This sets the swing of every MIDI and trigger track at once, as `tracks.update {swing, swingGrid}` does for one: every second step of `grid` quarters (0.5 eighths, 0.25 sixteenths) plays `swing` of a step late. 0 is straight, a third is triplet swing, 0.75 the most. Swing changes how the notes play, not the notes, so it can be changed or taken off again at any time. Name `tracks` to set only some (of any kind). One undo step; `tracks` in the result is how many changed, and when all were there already it is 0 and no undo step is taken.",
+      "params": [
+        {
+          "name": "swing",
+          "description": "How late every second step plays, as a share of a step. 0 is straight.",
+          "required": true,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 0.75
+          }
+        },
+        {
+          "name": "grid",
+          "description": "The step, in quarters: 0.5 for eighths, 0.25 for sixteenths.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "enum": [
+              0.5,
+              0.25
+            ],
+            "default": 0.5
+          }
+        },
+        {
+          "name": "tracks",
+          "description": "Set the swing on these tracks only. Default: every MIDI and trigger track.",
+          "required": false,
+          "schema": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrackId"
+            },
+            "maxItems": 1024
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "swing",
+            "grid",
+            "tracks"
+          ],
+          "properties": {
+            "swing": {
+              "type": "number"
+            },
+            "grid": {
+              "type": "number"
+            },
+            "tracks": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "How many tracks changed."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "track.changed"
+      ],
+      "x-permission": "tracks",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "A light swing on every track",
+          "params": [
+            {
+              "name": "swing",
+              "value": 0.25
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "swing": 0.25,
+              "grid": 0.5,
+              "tracks": 2
+            }
+          }
+        },
+        {
+          "name": "An unknown track is refused",
+          "params": [
+            {
+              "name": "swing",
+              "value": 0.25
+            },
+            {
+              "name": "grid",
+              "value": 0.25
+            },
+            {
+              "name": "tracks",
+              "value": [
+                "nope"
+              ]
             }
           ],
           "x-error": 1004

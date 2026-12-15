@@ -696,6 +696,31 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
             chords.push_back({{"step", static_cast<int>(ch.quarter)}, {"root", ch.root}, {"type", ch.type}, {"name", chordName(ch.root, ch.type)}});
         return json{{"clock", c.id}, {"key", {{"root", key.first}, {"scale", key.second}}}, {"chords", chords}};
     });
+    api_.on("clocks.chordNumerals", [this](const json& p, CallContext&) {
+        const ClockInfo c = clock(session_.state(), p["clock"]);
+        auto chords = c.chords;
+        std::sort(chords.begin(), chords.end(), [](const ChordPoint& x, const ChordPoint& y) { return x.quarter < y.quarter; });
+        json list = json::array();
+        std::string text;
+        for (const auto& ch : chords) {
+            const ChordDef* def = findChord(ch.type);
+            if (!def || def->mask == 0) continue;
+            const auto key = c.keyAt(ch.quarter);
+            const ScaleDef* scale = findScale(key.second);
+            json entry = {{"at", ch.quarter}, {"name", chordName(ch.root, ch.type, ch.bass)}, {"numeral", nullptr}, {"inKey", nullptr}, {"key", nullptr}};
+            if (scale) {
+                bool inKey = true;
+                const std::string numeral = chordNumeral(ch, key.first, scale->mask, &inKey);
+                entry["numeral"] = numeral;
+                entry["inKey"] = inKey;
+                entry["key"] = {{"root", key.first}, {"scale", key.second}};
+                if (!text.empty()) text += " ";
+                text += numeral;
+            }
+            list.push_back(std::move(entry));
+        }
+        return json{{"clock", c.id}, {"chords", list}, {"text", text}};
+    });
     api_.on("clocks.progressions", [this](const json& p, CallContext&) {
         const ClockInfo c = clock(session_.state(), p["clock"]);
         const auto key = c.keyAt(p.value("at", 0.0));
@@ -1391,6 +1416,27 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         const int clips = session_.transposeSong(p["semitones"].get<int>(), tracks, error);
         if (clips < 0) throw ApiError(errc::InvalidValue, error);
         return json{{"semitones", p["semitones"].get<int>()}, {"clips", clips}};
+    });
+    api_.on("project.humanize", [this](const json& p, CallContext&) {
+        std::vector<std::string> tracks;
+        if (p.contains("tracks"))
+            for (const auto& t : p["tracks"]) tracks.push_back(t.get<std::string>());
+        std::string error;
+        int notes = 0;
+        const int clips = session_.humanizeSong(p.value("timing", 0.02), p.value("velocity", 0.08f), p.value("seed", uint32_t{1}),
+                                                tracks, notes, error);
+        if (clips < 0) throw ApiError(errc::InvalidValue, error);
+        return json{{"clips", clips}, {"notes", notes}};
+    });
+    api_.on("project.swing", [this](const json& p, CallContext&) {
+        std::vector<std::string> tracks;
+        if (p.contains("tracks"))
+            for (const auto& t : p["tracks"]) tracks.push_back(t.get<std::string>());
+        std::string error;
+        const double swing = p["swing"].get<double>(), grid = p.value("grid", 0.5);
+        const int changed = session_.swingSong(swing, grid, tracks, error);
+        if (changed < 0) throw ApiError(errc::InvalidValue, error);
+        return json{{"swing", swing}, {"grid", grid}, {"tracks", changed}};
     });
     api_.on("project.get", [this](const json& p, CallContext&) {
         return projectJson(session_.state(), p.value("document", false));

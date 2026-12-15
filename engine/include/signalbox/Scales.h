@@ -196,6 +196,56 @@ inline std::vector<ChordPoint> chordsOfKey(int root, uint16_t scaleMask, bool se
     return out;
 }
 
+// A chord's place in a key, as a Roman numeral: G7 in C major is "V7", A minor
+// "vi", Bb "bVII". The numeral counts the steps of the key's own scale when it
+// has seven notes (so in A minor, C is "III"), and of the major scale
+// otherwise; a root between two steps is the step above it flattened, or
+// sharpened from the step below when nothing lies above. Small letters when
+// the chord has a minor third and no major one. Empty for "no chord" and
+// unknown types. `inKey`, when given, says whether every tone of the chord
+// (and a slash chord's bass note) is a note of the scale.
+inline std::string chordNumeral(const ChordPoint& chord, int keyRoot, uint16_t scaleMask, bool* inKey = nullptr) {
+    const ChordDef* def = findChord(chord.type);
+    if (!def || def->mask == 0) return {};
+    std::vector<int> steps;
+    for (int i = 0; i < 12; ++i)
+        if ((scaleMask >> i) & 1) steps.push_back(i);
+    if (steps.size() != 7) steps = {0, 2, 4, 5, 7, 9, 11};
+    const int above = (((chord.root - keyRoot) % 12) + 12) % 12;
+    static constexpr const char* kUpper[] = {"I", "II", "III", "IV", "V", "VI", "VII"};
+    static constexpr const char* kLower[] = {"i", "ii", "iii", "iv", "v", "vi", "vii"};
+    int degree = -1;
+    std::string accidental;
+    for (int d = 0; d < 7; ++d)
+        if (steps[static_cast<size_t>(d)] == above) degree = d;
+    for (int d = 0; d < 7 && degree < 0; ++d)
+        if (steps[static_cast<size_t>(d)] == above + 1) {
+            degree = d;
+            accidental = "b";
+        }
+    for (int d = 0; d < 7 && degree < 0; ++d)
+        if (steps[static_cast<size_t>(d)] == above - 1) {
+            degree = d;
+            accidental = "#";
+        }
+    if (degree < 0) return {};
+    const bool minor = (def->mask & (1u << 3)) && !(def->mask & (1u << 4));
+    std::string_view type = def->id, suffix = def->suffix;
+    if (type == "dim") suffix = "\xC2\xB0";             // the degree sign
+    else if (type == "dim7") suffix = "\xC2\xB0" "7";
+    else if (type == "m7b5") suffix = "\xC3\xB8" "7";   // o with a stroke: half diminished
+    else if (type == "aug") suffix = "+";
+    else if (minor && !suffix.empty() && suffix.front() == 'm') suffix.remove_prefix(1);
+    if (inKey) {
+        uint16_t tones = 0;
+        for (int n = 0; n < 12; ++n)
+            if (def->mask & (1u << n)) tones = static_cast<uint16_t>(tones | (1u << ((above + n) % 12)));
+        if (chord.bass >= 0) tones = static_cast<uint16_t>(tones | (1u << ((((chord.bass - keyRoot) % 12) + 12) % 12)));
+        *inKey = (tones & ~scaleMask) == 0;
+    }
+    return accidental + (minor ? kLower : kUpper)[degree] + std::string(suffix);
+}
+
 // The chords from `from` (a quarter) on, spread out or pulled together around
 // it: with factor 2 each lasts twice as long, with 0.5 half as long. Chords
 // before `from` stay. Returns how many moved.

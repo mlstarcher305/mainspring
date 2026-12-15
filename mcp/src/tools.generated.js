@@ -533,6 +533,31 @@ export const tools = [
     }
   },
   {
+    "name": "clocks_chordNumerals",
+    "method": "clocks.chordNumerals",
+    "description": "Read a clock's chords as Roman numerals in its key.\n\nWhat each chord on the chord lane is in the key at its place: G7 in C major is `V7`, A minor `vi`, Bb `bVII`. Numerals say how a progression works whatever key it is in, which is what an agent needs to compare it with another, continue it or explain it. The numeral counts the steps of the key's own scale when it has seven notes (in A minor, C is `III`) and of the major scale otherwise; small letters mean a minor third; `°` is diminished and `ø` half diminished. `inKey` says whether every tone of the chord is a note of the scale. A chord where the clock has no key has `numeral`, `inKey` and `key` null. `text` is the numerals in order, one space apart. Read-only.\n\nCan fail with: 1001 Not found.\n\nExample (Four chords in C major): {\"clock\":\"a\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "clock": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clock's id."
+        }
+      },
+      "required": [
+        "clock"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "clocks_setTuning",
     "method": "clocks.setTuning",
     "description": "Set or clear the tuning of a clock.\n\nA clock's tuning says where each key sounds when it is not the usual twelve equal steps to the octave. Every note the clock's tracks play (from clips, from their MIDI effects and from a keyboard played live) then sounds at the nearest key to its tuned pitch, on a MIDI channel of its own with a pitch bend for the rest, the way notes with expression do (MPE): the built-in synth, MPE instruments and MPE hardware play it as written. Clips and MIDI effects keep working with the notes as written; the tuning is applied last, just before the instrument. Give one of `preset` (an id from clocks.tunings), `cents` (the steps of one period above the root, rising, the last one the period: 1200 for an octave) or `scala` (the text of a Scala .scl file). With none of them the clock goes back to twelve equal steps. `a4` is concert pitch, with or without one of those: what the A above middle C sounds at in Hz (432, say), which moves every key by the same amount; left out, it is 440. A tuning with N steps repeats every N keys, so with 19 equal steps an octave is 19 keys. `keys` is a keyboard map for when the keys should not simply take the notes one after another: one entry for each key of a round starting at the root, each the note of the scale that key plays (0 is the root's own) or -1 for a key that stays silent; a seven-note scale on the white keys is [0, -1, 1, -1, 2, 3, -1, 4, -1, 5, -1, 6]. It is one undo step and is saved with the project.\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Put clock a in quarter tones around A 440): {\"clock\":\"a\",\"preset\":\"24equal\",\"root\":69}",
@@ -2505,7 +2530,7 @@ export const tools = [
           "minimum": 0,
           "maximum": 7,
           "default": 0,
-          "description": "For the `melody` part: which of eight tunes to write over the same chords. 0 is the first; the others start from another note, order the bars' rhythms differently or turn the phrases the other way. Other parts ignore it."
+          "description": "For the `melody` part: which of eight tunes to write over the same chords. 0 is the first; the others start from another note, order the bars' rhythms differently or turn the phrases the other way. For the `arpeggio` part: the shape, 0 up (the default), 1 down, 2 up and down, 3 broken (low, top, middle, top), 4 up in sixteenths, 5 up over two octaves; 6 and 7 are 0 and 1 again. Other parts ignore it."
         }
       },
       "required": [
@@ -4712,6 +4737,100 @@ export const tools = [
       },
       "required": [
         "semitones"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "project_humanize",
+    "method": "project.humanize",
+    "description": "Loosen the timing and velocities of every part, so a sketch sounds less like a machine.\n\nParts written from the chords or drawn on the grid start exactly on time at the same few velocities. This moves the start of every note in every MIDI clip up to `timing` quarters early or late and its velocity up to `velocity` up or down, by chance, as `clips.humanize` does for one clip. Each clip gets its own chances, so parts written alike do not stay locked together; the same `seed` on the same song gives the same result. Linked clips share their notes, so one of each link is changed and the others follow; clips written as a pattern stay as written; audio clips do not change. Name `tracks` to loosen only some. One undo step; with no notes to change it returns zeros and takes none.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1004 Invalid value; 1010 Show-safe mode is on.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "timing": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.25,
+          "default": 0.02,
+          "description": "The furthest a start moves, in quarters, either way. 0.02 is about ten milliseconds at 120 bpm."
+        },
+        "velocity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.5,
+          "default": 0.08,
+          "description": "The furthest a velocity moves, either way."
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295,
+          "default": 1,
+          "description": "A number that fixes the chance: the same seed on the same notes gives the same result."
+        },
+        "tracks": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A track's id, such as \"drums\"."
+          },
+          "maxItems": 1024,
+          "description": "Loosen the clips on these tracks only. Default: every track."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "project_swing",
+    "method": "project.swing",
+    "description": "Give every MIDI track the same swing, or make the whole song straight again.\n\nSwing only sounds right when the parts agree on it. This sets the swing of every MIDI and trigger track at once, as `tracks.update {swing, swingGrid}` does for one: every second step of `grid` quarters (0.5 eighths, 0.25 sixteenths) plays `swing` of a step late. 0 is straight, a third is triplet swing, 0.75 the most. Swing changes how the notes play, not the notes, so it can be changed or taken off again at any time. Name `tracks` to set only some (of any kind). One undo step; `tracks` in the result is how many changed, and when all were there already it is 0 and no undo step is taken.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (A light swing on every track): {\"swing\":0.25}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "swing": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.75,
+          "description": "How late every second step plays, as a share of a step. 0 is straight."
+        },
+        "grid": {
+          "type": "number",
+          "enum": [
+            0.5,
+            0.25
+          ],
+          "default": 0.5,
+          "description": "The step, in quarters: 0.5 for eighths, 0.25 for sixteenths."
+        },
+        "tracks": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A track's id, such as \"drums\"."
+          },
+          "maxItems": 1024,
+          "description": "Set the swing on these tracks only. Default: every MIDI and trigger track."
+        }
+      },
+      "required": [
+        "swing"
       ],
       "additionalProperties": false
     },

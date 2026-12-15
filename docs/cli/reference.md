@@ -308,6 +308,22 @@ Example, in A minor:
 signalbox clocks progressions a
 ```
 
+### signalbox clocks chord-numerals
+
+Read a clock's chords as Roman numerals in its key.
+
+```
+signalbox clocks chord-numerals <clock>
+```
+
+- `<clock>` (string): The clock's id.
+
+Example, four chords in C major:
+
+```sh
+signalbox clocks chord-numerals a
+```
+
 ### signalbox clocks set-tuning
 
 Set or clear the tuning of a clock.
@@ -1051,7 +1067,7 @@ signalbox clips from-chords <track> [--part <string>] [--from <number>] [--to <n
 - `--part` ("chords" | "bass" | "arpeggio" | "stabs" | "offbeat" | "bassEighths" | "bassFifths" | "bassWalk" | "melody"): What to write. Default chords.
 - `--from` (number): Where the clip starts, in quarters of the track's clock. Default: the first chord.
 - `--to` (number): Where it ends. Default: the end of the bar the last chord starts in.
-- `--variation` (integer): For the `melody` part: which of eight tunes to write over the same chords. 0 is the first; the others start from another note, order the bars' rhythms differently or turn the phrases the other way. Other parts ignore it.
+- `--variation` (integer): For the `melody` part: which of eight tunes to write over the same chords. 0 is the first; the others start from another note, order the bars' rhythms differently or turn the phrases the other way. For the `arpeggio` part: the shape, 0 up (the default), 1 down, 2 up and down, 3 broken (low, top, middle, top), 4 up in sixteenths, 5 up over two octaves; 6 and 7 are 0 and 1 again. Other parts ignore it.
 
 Example, a bass line under two bars of chords:
 
@@ -2018,6 +2034,43 @@ Example, up a whole tone:
 
 ```sh
 signalbox project transpose 2
+```
+
+### signalbox project humanize
+
+Loosen the timing and velocities of every part, so a sketch sounds less like a machine.
+
+```
+signalbox project humanize [--timing <number>] [--velocity <number>] [--seed <integer>] [--tracks <json>]
+```
+
+- `--timing` (number): The furthest a start moves, in quarters, either way. 0.02 is about ten milliseconds at 120 bpm.
+- `--velocity` (number): The furthest a velocity moves, either way.
+- `--seed` (integer): A number that fixes the chance: the same seed on the same notes gives the same result.
+- `--tracks` (json): Loosen the clips on these tracks only. Default: every track.
+
+Example, every part a little looser:
+
+```sh
+signalbox project humanize
+```
+
+### signalbox project swing
+
+Give every MIDI track the same swing, or make the whole song straight again.
+
+```
+signalbox project swing <swing> [--grid <number>] [--tracks <json>]
+```
+
+- `<swing>` (number): How late every second step plays, as a share of a step. 0 is straight.
+- `--grid` (0.5 | 0.25): The step, in quarters: 0.5 for eighths, 0.25 for sixteenths.
+- `--tracks` (json): Set the swing on these tracks only. Default: every MIDI and trigger track.
+
+Example, a light swing on every track:
+
+```sh
+signalbox project swing 0.25
 ```
 
 ### signalbox project get

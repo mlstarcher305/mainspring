@@ -5107,3 +5107,132 @@ TEST_CASE("a build into a section: the bar before a marker grows louder") {
     CHECK(s.buildIntoSection(chorus, 1, error) == 0);
     CHECK(s.history().undo.size() == after + 1);  // only the track's removal
 }
+
+TEST_CASE("arpeggio shapes from the chords: six orders for the same tones") {
+    using namespace signalbox;
+    const std::vector<ChordPoint> song = {{0.0, 0, "maj", -1}, {4.0, 7, "7", -1}};
+    auto pitches = [&](int variation, size_t count) {
+        std::vector<int> out;
+        for (const auto& n : notesFromChords(song, 0.0, 8.0, ChordPart::Arpeggio, 4.0, -1, 0, variation))
+            if (out.size() < count) out.push_back(n.pitch);
+        return out;
+    };
+    CHECK(pitches(0, 4) == std::vector<int>{60, 64, 67, 60});
+    CHECK(pitches(1, 4) == std::vector<int>{67, 64, 60, 67});
+    CHECK(pitches(2, 5) == std::vector<int>{60, 64, 67, 64, 60});
+    CHECK(pitches(3, 5) == std::vector<int>{60, 67, 64, 67, 60});
+    CHECK(pitches(5, 7) == std::vector<int>{60, 64, 67, 72, 76, 79, 60});
+    CHECK(pitches(6, 4) == pitches(0, 4));  // past the last shape it starts over
+    // Sixteenths: twice the notes, each half as long, and the second chord starts on its own lowest tone.
+    const auto fast = notesFromChords(song, 0.0, 8.0, ChordPart::Arpeggio, 4.0, -1, 0, 4);
+    REQUIRE(fast.size() == 32);
+    CHECK(fast[1].start == doctest::Approx(0.25));
+    CHECK(fast[1].length == doctest::Approx(0.25));
+    CHECK(fast[16].start == doctest::Approx(4.0));
+    // Four tones up and down: the ends are not repeated.
+    const auto seventh = notesFromChords(song, 4.0, 8.0, ChordPart::Arpeggio, 4.0, -1, 0, 2);
+    REQUIRE(seventh.size() == 8);
+    CHECK(seventh[4].pitch == seventh[2].pitch);
+    CHECK(seventh[5].pitch == seventh[1].pitch);
+    CHECK(seventh[6].pitch == seventh[0].pitch);
+}
+
+TEST_CASE("humanize the song: every part loosens, each clip by its own chances") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const auto keys = s.addTrack(TrackKind::Midi, "Keys");
+    const auto bass = s.addTrack(TrackKind::Midi, "Bass");
+    std::vector<ClipNote> notes;
+    for (int i = 0; i < 8; ++i) {
+        ClipNote n;
+        n.start = 1.0 + i;
+        n.length = 0.5;
+        n.velocity = 0.7f;
+        notes.push_back(n);
+    }
+    const auto a = s.addMidiClip(keys, 0.0, 16.0, notes);
+    const auto b = s.addMidiClip(bass, 0.0, 16.0, notes);
+    const auto copy = s.duplicateClip(keys, a, 16.0);
+    std::string error;
+    REQUIRE(s.linkClips({Session::ClipRef{keys, a}, Session::ClipRef{keys, copy}}, error));
+    int changed = 0;
+
+    const size_t steps = s.history().undo.size();
+    CHECK(s.humanizeSong(0.0, 0.0f, 1, {}, changed, error) == -1);
+    CHECK(s.humanizeSong(0.5, 0.1f, 1, {}, changed, error) == -1);
+    CHECK(s.humanizeSong(0.02, 0.1f, 1, {"nope"}, changed, error) == -1);
+    CHECK(s.history().undo.size() == steps);
+
+    auto notesOf = [&](const std::string& track, const std::string& clip) {
+        for (const auto& t : s.state().tracks)
+            if (t.id == track)
+                for (const auto& c : t.clips)
+                    if (c.id == clip) return c.notes;
+        return std::vector<ClipNote>{};
+    };
+    // The linked pair counts once; the two parts move differently.
+    CHECK(s.humanizeSong(0.02, 0.08f, 5, {}, changed, error) == 2);
+    CHECK(changed == 16);
+    CHECK(s.history().undo.size() == steps + 1);
+    const auto ka = notesOf(keys, a), kc = notesOf(keys, copy), kb = notesOf(bass, b);
+    REQUIRE(ka.size() == 8);
+    bool apart = false;
+    for (size_t i = 0; i < 8; ++i) {
+        CHECK(std::abs(ka[i].start - (1.0 + i)) <= 0.02 + 1e-9);
+        CHECK(std::abs(ka[i].velocity - 0.7f) <= 0.08f + 1e-6f);
+        CHECK(kc[i].start == doctest::Approx(ka[i].start));  // the link follows
+        apart = apart || std::abs(ka[i].start - kb[i].start) > 1e-9;
+    }
+    CHECK(apart);
+    s.undo();
+    CHECK(notesOf(keys, a)[0].start == doctest::Approx(1.0));
+
+    // Only the velocities, on one track.
+    CHECK(s.humanizeSong(0.0, 0.1f, 5, {bass}, changed, error) == 1);
+    CHECK(changed == 8);
+    CHECK(notesOf(bass, b)[3].start == doctest::Approx(4.0));
+    CHECK(notesOf(keys, a)[3].velocity == doctest::Approx(0.7f));
+}
+
+TEST_CASE("swing the song: one swing on every MIDI track in one step") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const auto keys = s.addTrack(TrackKind::Midi, "Keys");
+    const auto kit = s.addTrack("trigger", "Kit");
+    const auto voice = s.addTrack(TrackKind::Audio, "Voice");
+    std::string error;
+    auto swingOf = [&](const std::string& id) {
+        for (const auto& t : s.state().tracks)
+            if (t.id == id) return t.groove;
+        return Groove{};
+    };
+
+    const size_t steps = s.history().undo.size();
+    CHECK(s.swingSong(0.9, 0.5, {}, error) == -1);
+    CHECK(s.swingSong(0.3, 0.33, {}, error) == -1);
+    CHECK(s.swingSong(0.3, 0.5, {"nope"}, error) == -1);
+    CHECK(s.swingSong(0.0, 0.5, {}, error) == 0);  // straight already
+    CHECK(s.history().undo.size() == steps);
+
+    CHECK(s.swingSong(0.25, 0.5, {}, error) == 2);  // the audio track is left out
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(swingOf(keys).swing == doctest::Approx(0.25));
+    CHECK(swingOf(kit).grid == doctest::Approx(0.5));
+    CHECK(!swingOf(voice).active());
+    CHECK(s.swingSong(0.25, 0.5, {}, error) == 0);
+    CHECK(s.history().undo.size() == steps + 1);
+
+    // One track moves to sixteenths; then everything straight again.
+    CHECK(s.swingSong(0.2, 0.25, {kit}, error) == 1);
+    CHECK(swingOf(kit).grid == doctest::Approx(0.25));
+    CHECK(swingOf(keys).grid == doctest::Approx(0.5));
+    CHECK(s.swingSong(0.0, 0.25, {}, error) == 2);
+    CHECK(!swingOf(keys).active());
+    s.undo();
+    CHECK(swingOf(keys).swing == doctest::Approx(0.25));
+    CHECK(swingOf(kit).swing == doctest::Approx(0.2));
+}

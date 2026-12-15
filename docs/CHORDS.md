@@ -90,6 +90,11 @@ there are eight over any chords (another note to start from, the bars' rhythms i
 turning the other way), and the item goes round the other seven. It replaces the clips named Melody on the
 selected track, in one undo step. From the API, `variation` (0 to 7) on `clips.fromChords` picks the tune.
 
+**Arpeggio, another way** in the same submenu writes the arpeggio in one of five other shapes: **Falling**,
+**Up and down**, **Broken** (the lowest tone, the top one, the middle, the top again, as a piano's left hand
+often plays), **In sixteenths** and **Over two octaves**. From the API these are `variation` 1 to 5 with
+`part: 'arpeggio'`; 0 is the plain rising arpeggio.
+
 ### A part on every empty track
 
 `clips.partsFromChords {clock?, from?, to?, beat?}` does the round in one call and one undo step, and so does
@@ -218,6 +223,25 @@ way between the two: between `C` and `Am` it adds `E7`. It is greyed when there 
 two are under a quarter apart, or when the chord is already a dominant on that root. Both are edits of the
 chord list (`chordSwaps` and `leadIntoNext` in `Scales.h`); from the API, write the chords you want with
 `clocks.setChords`.
+
+### What a chord is in the key
+
+Rest the pointer on a chord in the chord lane and its tip says what the chord is in the key there: "G7 is
+V7 in C Major", "Am is vi in C Major", and for a chord that borrows notes, "D7 is II7 in C Major, with
+notes from outside the key". Roman numerals describe how a progression works whatever key it is in: the
+steps count the key's own scale (in A minor, C is III), small letters mean a minor third, `°` is diminished
+and `ø` half diminished, and a root between two steps is written flat (`bVII`).
+
+Scripts and agents read the whole lane that way, which is the short form to compare, continue or explain
+a progression:
+
+```js
+const { text, chords } = await sb.clocks.chordNumerals({ clock: 'A' });
+// text: "I V7 vi II7"; chords: [{at, name, numeral, inKey, key: {root, scale}}]
+```
+
+A chord where the clock has no key has `numeral`, `inKey` and `key` null. The function behind both is
+`chordNumeral` in `engine/include/signalbox/Scales.h`.
 
 ## Chords from a clip
 

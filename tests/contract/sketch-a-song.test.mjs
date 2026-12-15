@@ -45,6 +45,8 @@ test('the sketch-a-song guide runs from a template to a finished outline', () =>
     assert.ok(ending.clips.every((c) => c.clip.name === 'Ending'));
 
     // A first mix: the tracks apart.
+    const loose = await ok(s, 'project.humanize', { timing: 0.01, velocity: 0.05 });
+    assert.ok(loose.clips >= 3 && loose.notes >= loose.clips);
     const spread = await ok(s, 'tracks.spreadPans', {});
     assert.ok(spread.tracks.some((t) => t.pan < 0) && spread.tracks.some((t) => t.pan > 0));
 

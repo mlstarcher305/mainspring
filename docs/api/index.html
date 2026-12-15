@@ -60,6 +60,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clocks.setKey">clocks.setKey</a>
 <a href="#clocks.keyChords">clocks.keyChords</a>
 <a href="#clocks.progressions">clocks.progressions</a>
+<a href="#clocks.chordNumerals">clocks.chordNumerals</a>
 <a href="#clocks.setTuning">clocks.setTuning</a>
 <a href="#clocks.tunings">clocks.tunings</a>
 <a href="#clocks.setKeyChanges">clocks.setKeyChanges</a>
@@ -232,6 +233,8 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#project.deleteTime">project.deleteTime</a>
 <a href="#project.duplicateTime">project.duplicateTime</a>
 <a href="#project.transpose">project.transpose</a>
+<a href="#project.humanize">project.humanize</a>
+<a href="#project.swing">project.swing</a>
 <a href="#project.get">project.get</a>
 <a href="#project.new">project.new</a>
 <a href="#project.templates">project.templates</a>
@@ -1460,6 +1463,71 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;clock&quot;: &quot;a&quot;
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="clocks.chordNumerals"><h3>clocks.chordNumerals</h3><p class="sum">Read a clock's chords as Roman numerals in its key.</p>
+<p class="desc">What each chord on the chord lane is in the key at its place: G7 in C major is `V7`, A minor `vi`, Bb `bVII`. Numerals say how a progression works whatever key it is in, which is what an agent needs to compare it with another, continue it or explain it. The numeral counts the steps of the key's own scale when it has seven notes (in A minor, C is `III`) and of the major scale otherwise; small letters mean a minor third; `°` is diminished and `ø` half diminished. `inKey` says whether every tone of the chord is a note of the scale. A chord where the clock has no key has `numeral`, `inKey` and `key` null. `text` is the numerals in order, one space apart. Read-only.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>clock</code> <span class="req">required</span></td><td><code>ClockId</code></td><td>The clock's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ clock: ClockId; chords: Array&lt;{ /** The quarter of the clock the chord starts at. */ at: number; name: string; numeral: string | null; inKey: boolean | null; key: { root: number; scale: string; } | null; }&gt;; text: string; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Four chords in C major <span style="font-weight:400">(after clocks.setKey, clocks.writeChords)</span></div>
+<pre>await ms.clocks.chordNumerals({ clock: &quot;a&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clocks.chordNumerals&quot;,
+  &quot;params&quot;: {
+    &quot;clock&quot;: &quot;a&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;chords&quot;: [
+    {
+      &quot;at&quot;: 0,
+      &quot;inKey&quot;: true,
+      &quot;key&quot;: {
+        &quot;root&quot;: 0,
+        &quot;scale&quot;: &quot;major&quot;
+      },
+      &quot;name&quot;: &quot;C&quot;,
+      &quot;numeral&quot;: &quot;I&quot;
+    },
+    {
+      &quot;at&quot;: 4,
+      &quot;inKey&quot;: true,
+      &quot;key&quot;: {
+        &quot;root&quot;: 0,
+        &quot;scale&quot;: &quot;major&quot;
+      },
+      &quot;name&quot;: &quot;G7&quot;,
+      &quot;numeral&quot;: &quot;V7&quot;
+    },
+    {
+      &quot;at&quot;: 8,
+      &quot;inKey&quot;: true,
+      &quot;key&quot;: {
+        &quot;root&quot;: 0,
+        &quot;scale&quot;: &quot;major&quot;
+      },
+      &quot;name&quot;: &quot;Am&quot;,
+      &quot;numeral&quot;: &quot;vi&quot;
+    },
+    {
+      &quot;at&quot;: 12,
+      &quot;inKey&quot;: false,
+      &quot;key&quot;: {
+        &quot;root&quot;: 0,
+        &quot;scale&quot;: &quot;major&quot;
+      },
+      &quot;name&quot;: &quot;A#&quot;,
+      &quot;numeral&quot;: &quot;bVII&quot;
+    }
+  ],
+  &quot;clock&quot;: &quot;a&quot;,
+  &quot;text&quot;: &quot;I V7 vi bVII&quot;
+}</pre></div></div>
 </section>
 <section class="m" id="clocks.setTuning"><h3>clocks.setTuning</h3><p class="sum">Set or clear the tuning of a clock.</p>
 <p class="desc">A clock's tuning says where each key sounds when it is not the usual twelve equal steps to the octave. Every note the clock's tracks play (from clips, from their MIDI effects and from a keyboard played live) then sounds at the nearest key to its tuned pitch, on a MIDI channel of its own with a pitch bend for the rest, the way notes with expression do (MPE): the built-in synth, MPE instruments and MPE hardware play it as written. Clips and MIDI effects keep working with the notes as written; the tuning is applied last, just before the instrument. Give one of `preset` (an id from clocks.tunings), `cents` (the steps of one period above the root, rising, the last one the period: 1200 for an octave) or `scala` (the text of a Scala .scl file). With none of them the clock goes back to twelve equal steps. `a4` is concert pitch, with or without one of those: what the A above middle C sounds at in Hz (432, say), which moves every key by the same amount; left out, it is 440. A tuning with N steps repeats every N keys, so with 19 equal steps an octave is 19 keys. `keys` is a keyboard map for when the keys should not simply take the notes one after another: one entry for each key of a round starting at the root, each the note of the scale that key plays (0 is the root's own) or -1 for a key that stays silent; a seven-note scale on the white keys is [0, -1, 1, -1, 2, 3, -1, 4, -1, 5, -1, 6]. It is one undo step and is saved with the project.</p>
@@ -4338,7 +4406,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <tr><td><code>part</code></td><td><code>&quot;chords&quot; | &quot;bass&quot; | &quot;arpeggio&quot; | &quot;stabs&quot; | &quot;offbeat&quot; | &quot;bassEighths&quot; | &quot;bassFifths&quot; | &quot;bassWalk&quot; | &quot;melody&quot;</code></td><td>What to write. Default chords. <span style="color:var(--muted)">(one of &quot;chords&quot;, &quot;bass&quot;, &quot;arpeggio&quot;, &quot;stabs&quot;, &quot;offbeat&quot;, &quot;bassEighths&quot;, &quot;bassFifths&quot;, &quot;bassWalk&quot;, &quot;melody&quot;)</span></td></tr>
 <tr><td><code>from</code></td><td><code>number</code></td><td>Where the clip starts, in quarters of the track's clock. Default: the first chord. <span style="color:var(--muted)">(≥ 0, ≤ 1000000)</span></td></tr>
 <tr><td><code>to</code></td><td><code>number</code></td><td>Where it ends. Default: the end of the bar the last chord starts in. <span style="color:var(--muted)">(≥ 0, ≤ 1000000)</span></td></tr>
-<tr><td><code>variation</code></td><td><code>number</code></td><td>For the `melody` part: which of eight tunes to write over the same chords. 0 is the first; the others start from another note, order the bars' rhythms differently or turn the phrases the other way. Other parts ignore it. <span style="color:var(--muted)">(≥ 0, ≤ 7)</span></td></tr>
+<tr><td><code>variation</code></td><td><code>number</code></td><td>For the `melody` part: which of eight tunes to write over the same chords. 0 is the first; the others start from another note, order the bars' rhythms differently or turn the phrases the other way. For the `arpeggio` part: the shape, 0 up (the default), 1 down, 2 up and down, 3 broken (low, top, middle, top), 4 up in sixteenths, 5 up over two octaves; 6 and 7 are 0 and 1 again. Other parts ignore it. <span style="color:var(--muted)">(≥ 0, ≤ 7)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Clip">Clip</a></code></div>
 <div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
@@ -11565,6 +11633,83 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;method&quot;: &quot;project.transpose&quot;,
   &quot;params&quot;: {
     &quot;semitones&quot;: 0
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="project.humanize"><h3>project.humanize</h3><p class="sum">Loosen the timing and velocities of every part, so a sketch sounds less like a machine.</p>
+<p class="desc">Parts written from the chords or drawn on the grid start exactly on time at the same few velocities. This moves the start of every note in every MIDI clip up to `timing` quarters early or late and its velocity up to `velocity` up or down, by chance, as `clips.humanize` does for one clip. Each clip gets its own chances, so parts written alike do not stay locked together; the same `seed` on the same song gives the same result. Linked clips share their notes, so one of each link is changed and the others follow; clips written as a pattern stay as written; audio clips do not change. Name `tracks` to loosen only some. One undo step; with no notes to change it returns zeros and takes none.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>timing</code></td><td><code>number</code></td><td>The furthest a start moves, in quarters, either way. 0.02 is about ten milliseconds at 120 bpm. <span style="color:var(--muted)">(≥ 0, ≤ 0.25)</span></td></tr>
+<tr><td><code>velocity</code></td><td><code>number</code></td><td>The furthest a velocity moves, either way. <span style="color:var(--muted)">(≥ 0, ≤ 0.5)</span></td></tr>
+<tr><td><code>seed</code></td><td><code>number</code></td><td>A number that fixes the chance: the same seed on the same notes gives the same result. <span style="color:var(--muted)">(≥ 0, ≤ 4294967295)</span></td></tr>
+<tr><td><code>tracks</code></td><td><code>TrackId[]</code></td><td>Loosen the clips on these tracks only. Default: every track. <span style="color:var(--muted)">(each 1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ /** How many clips changed. */ clips: number; /** How many notes changed. */ notes: number; }</code></div>
+<div style="margin-top:6px">Errors: <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Every part a little looser <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.project.humanize();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;project.humanize&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;clips&quot;: 1,
+  &quot;notes&quot;: 4
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">No change at all is refused</div>
+<pre>await ms.project.humanize({ timing: 0, velocity: 0 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;project.humanize&quot;,
+  &quot;params&quot;: {
+    &quot;timing&quot;: 0,
+    &quot;velocity&quot;: 0
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="project.swing"><h3>project.swing</h3><p class="sum">Give every MIDI track the same swing, or make the whole song straight again.</p>
+<p class="desc">Swing only sounds right when the parts agree on it. This sets the swing of every MIDI and trigger track at once, as `tracks.update {swing, swingGrid}` does for one: every second step of `grid` quarters (0.5 eighths, 0.25 sixteenths) plays `swing` of a step late. 0 is straight, a third is triplet swing, 0.75 the most. Swing changes how the notes play, not the notes, so it can be changed or taken off again at any time. Name `tracks` to set only some (of any kind). One undo step; `tracks` in the result is how many changed, and when all were there already it is 0 and no undo step is taken.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends track.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>swing</code> <span class="req">required</span></td><td><code>number</code></td><td>How late every second step plays, as a share of a step. 0 is straight. <span style="color:var(--muted)">(≥ 0, ≤ 0.75)</span></td></tr>
+<tr><td><code>grid</code></td><td><code>0.5 | 0.25</code></td><td>The step, in quarters: 0.5 for eighths, 0.25 for sixteenths. <span style="color:var(--muted)">(one of 0.5, 0.25)</span></td></tr>
+<tr><td><code>tracks</code></td><td><code>TrackId[]</code></td><td>Set the swing on these tracks only. Default: every MIDI and trigger track. <span style="color:var(--muted)">(each 1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ swing: number; grid: number; /** How many tracks changed. */ tracks: number; }</code></div>
+<div style="margin-top:6px">Errors: <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A light swing on every track</div>
+<pre>await ms.project.swing({ swing: 0.25 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;project.swing&quot;,
+  &quot;params&quot;: {
+    &quot;swing&quot;: 0.25
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;swing&quot;: 0.25,
+  &quot;grid&quot;: 0.5,
+  &quot;tracks&quot;: 2
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown track is refused</div>
+<pre>await ms.project.swing({ swing: 0.25, grid: 0.25, tracks: [&quot;nope&quot;] });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;project.swing&quot;,
+  &quot;params&quot;: {
+    &quot;swing&quot;: 0.25,
+    &quot;grid&quot;: 0.25,
+    &quot;tracks&quot;: [
+      &quot;nope&quot;
+    ]
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
 </section>

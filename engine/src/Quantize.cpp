@@ -625,12 +625,29 @@ std::vector<ClipNote> notesFromChords(const std::vector<ChordPoint>& chords, dou
             std::sort(pitches.begin(), pitches.end());
         }
         if (part == ChordPart::Arpeggio) {
+            // The order the tones come in: up (0), down (1), up and down without repeating the ends (2),
+            // broken as low, high, middle, high (3), up in sixteenths (4), up over two octaves (5).
+            const int shape = ((variation % 6) + 6) % 6;
+            std::vector<int> order = pitches;
+            if (shape == 1) std::reverse(order.begin(), order.end());
+            if (shape == 2)
+                for (size_t k = pitches.size() - 1; k-- > 1;) order.push_back(pitches[k]);
+            if (shape == 3 && pitches.size() >= 3) {
+                order.clear();
+                for (size_t k = 0; k + 1 < pitches.size(); ++k) {
+                    order.push_back(pitches[k]);
+                    order.push_back(pitches.back());
+                }
+            }
+            if (shape == 5)
+                for (const int pitch : pitches) order.push_back(pitch + 12);
+            const double each = shape == 4 ? 0.25 : 0.5;
             int step = 0;
-            for (double at = start; at < end - 1e-9; at += 0.5, ++step) {
+            for (double at = start; at < end - 1e-9; at += each, ++step) {
                 ClipNote n;
                 n.start = at - from;
-                n.length = std::min(0.5, end - at);
-                n.pitch = pitches[static_cast<size_t>(step) % pitches.size()];
+                n.length = std::min(each, end - at);
+                n.pitch = order[static_cast<size_t>(step) % order.size()];
                 n.velocity = step % 2 == 0 ? 0.7f : 0.55f;
                 out.push_back(n);
             }

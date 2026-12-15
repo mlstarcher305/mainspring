@@ -21,6 +21,13 @@ The same menu has the tools that go the other way, off the grid on purpose, and 
 - **Humanize timing and velocity** and **Legato: each note lasts until the next.** From the API:
   `clips.humanize {track, clip, timing?, velocity?, seed?, notes?}` (the same `seed` gives the same result)
   and `clips.legato {track, clip, notes?}`.
+- **Edit > Humanize the Song** does the same for every MIDI clip of the project in one undo step, which
+  is the quick way to take the stiffness out of parts written from the chords: **A little**, **More**, or
+  **Only the velocities**. Each clip gets its own chances, so two parts written alike drift apart a
+  little, as two players would; linked clips change together and clips written as a pattern stay as
+  written. From the API: `project.humanize {timing?, velocity?, seed?, tracks?}` returns the `clips` and
+  `notes` changed (`timing` up to 0.25 quarter, `velocity` up to 0.5; the same `seed` on the same song
+  gives the same result). The engine function is `Session::humanizeSong`.
 - **Glide: slide each note into the next.** Each note bends into the pitch of the one after it over its last
   sixteenth. See [MPE.md](MPE.md); from the API it is `clips.glide`.
 
@@ -135,3 +142,20 @@ To tighten a recorded take without flattening it, use `strength` around 0.5 to 0
 part into the notes (for export to another program), pass `swing`; to keep the notes straight and swing
 only playback, set `swing` with `tracks.update`. The plain function behind all of this is `quantizeNotes` in
 `engine/include/signalbox/Quantize.h`.
+
+### One swing for the whole song
+
+Swing only works when the parts agree on it: drums in triplet swing over a straight bass sound like a
+mistake. **Edit > Swing the Song** sets the swing of every MIDI and trigger track in one undo step:
+**Straight**, three amounts on eighths (a light swing, triplet swing, a hard shuffle) and three on
+sixteenths (a touch, drum machine swing, triplet swing). It changes how the notes play and leaves the
+notes alone, so trying another feel, or going back to straight, costs nothing. From the API:
+
+```js
+await sb.project.swing({ swing: 1 / 3 });                           // triplet swing on eighths, every track
+await sb.project.swing({ swing: 0.2, grid: 0.25, tracks: ['t1'] }); // sixteenths, the drums only
+await sb.project.swing({ swing: 0 });                               // straight again
+```
+
+It returns `{swing, grid, tracks}`, where `tracks` is how many changed; when every track was there already
+nothing is recorded for undo. The engine function is `Session::swingSong`.

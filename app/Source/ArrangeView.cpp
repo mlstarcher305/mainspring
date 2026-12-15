@@ -498,6 +498,25 @@ public:
     }
     void mouseMagnify(const juce::MouseEvent& e, float scale) override { owner_.zoom(scale, e.position.x); }
 
+    // Over a chord in a key, the tip says what the chord is in that key ("G7 is V7 in C Major").
+    juce::String getTooltip() override {
+        const ClockInfo* clock = findClock(owner_.state_, owner_.referenceClock());
+        const int index = chordAt(static_cast<float>(getMouseXYRelative().x));
+        if (clock && index >= 0 && index < static_cast<int>(clock->chords.size())) {
+            const ChordPoint& c = clock->chords[static_cast<size_t>(index)];
+            const auto key = clock->keyAt(c.quarter);
+            if (const ScaleDef* scale = findScale(key.second)) {
+                bool inKey = true;
+                const std::string numeral = chordNumeral(c, key.first, scale->mask, &inKey);
+                if (!numeral.empty())
+                    return juce::String(chordName(c.root, c.type, c.bass)) + " is " + juce::String::fromUTF8(numeral.c_str()) + " in " +
+                           juce::String(kNoteNames[static_cast<size_t>(key.first)]) + " " + scale->name +
+                           (inKey ? "" : ", with notes from outside the key");
+            }
+        }
+        return juce::SettableTooltipClient::getTooltip();
+    }
+
 private:
     int chordAt(float x) const {
         const ClockInfo* clock = findClock(owner_.state_, owner_.referenceClock());
@@ -697,6 +716,12 @@ private:
             write.addItem(607, "Walking bass line", target != nullptr && !owner_.locked_);
             write.addItem(608, "Melody sketch", target != nullptr && !owner_.locked_);
             write.addItem(609, "Another melody sketch", target != nullptr && !owner_.locked_);
+            {
+                juce::PopupMenu shapes;
+                const char* names[] = {"Falling", "Up and down", "Broken", "In sixteenths", "Over two octaves"};
+                for (int k = 0; k < 5; ++k) shapes.addItem(612 + k, names[k]);
+                write.addSubMenu("Arpeggio, another way", shapes, target != nullptr && !owner_.locked_);
+            }
             m.addSeparator();
             m.addSubMenu(target ? "Write to a clip on " + juce::String(target->name) : juce::String("Write to a clip"), write, target != nullptr);
             m.addItem(610, "Write a part on every empty track", !owner_.locked_);
@@ -742,7 +767,7 @@ private:
                 else owner.host_.log("Wrote a part on " + juce::String(static_cast<int>(written.size())) + (written.size() == 1 ? " track" : " tracks"));
                 return;
             }
-            if (r >= 600 && r <= 609) {
+            if ((r >= 600 && r <= 609) || (r >= 612 && r <= 616)) {
                 auto& owner = safe->owner_;
                 // A time selection picks the stretch; without one, every chord.
                 double from = -1.0, to = -1.0;
@@ -754,10 +779,10 @@ private:
                 const ChordPart parts[] = {ChordPart::Chords, ChordPart::Bass,        ChordPart::Arpeggio,  ChordPart::Stabs,
                                            ChordPart::Offbeat, ChordPart::BassEighths, ChordPart::BassFifths, ChordPart::BassWalk,
                                            ChordPart::Melody};
-                const ChordPart part = parts[r == 609 ? 8 : r - 600];
+                const ChordPart part = parts[r >= 612 ? 2 : r == 609 ? 8 : r - 600];
                 Session& session = owner.host_.session();
                 // Another melody: the next of the eight tunes, in place of the sketch that is there.
-                int variation = 0;
+                int variation = r >= 612 ? r - 611 : 0;  // the arpeggio's other shapes
                 if (r == 609) {
                     variation = owner.melodyVariation_ = owner.melodyVariation_ % 7 + 1;
                     session.beginEdit("Another melody");

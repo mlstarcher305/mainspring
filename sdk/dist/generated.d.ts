@@ -1778,6 +1778,27 @@ export type ClocksProgressionsResult = {
         bars: number;
     }[];
 };
+/** Parameters of clocks.chordNumerals. */
+export interface ClocksChordNumeralsParams {
+    /** The clock's id. */
+    clock: ClockId;
+}
+/** Result of clocks.chordNumerals. */
+export type ClocksChordNumeralsResult = {
+    clock: ClockId;
+    chords: Array<{
+        /** The quarter of the clock the chord starts at. */
+        at: number;
+        name: string;
+        numeral: string | null;
+        inKey: boolean | null;
+        key: {
+            root: number;
+            scale: string;
+        } | null;
+    }>;
+    text: string;
+};
 /** Parameters of clocks.setTuning. */
 export interface ClocksSetTuningParams {
     /** The clock's id. */
@@ -2302,7 +2323,7 @@ export interface ClipsFromChordsParams {
     from?: number;
     /** Where it ends. Default: the end of the bar the last chord starts in. */
     to?: number;
-    /** For the `melody` part: which of eight tunes to write over the same chords. 0 is the first; the others start from another note, order the bars' rhythms differently or turn the phrases the other way. Other parts ignore it. */
+    /** For the `melody` part: which of eight tunes to write over the same chords. 0 is the first; the others start from another note, order the bars' rhythms differently or turn the phrases the other way. For the `arpeggio` part: the shape, 0 up (the default), 1 down, 2 up and down, 3 broken (low, top, middle, top), 4 up in sixteenths, 5 up over two octaves; 6 and 7 are 0 and 1 again. Other parts ignore it. */
     variation?: number;
 }
 /** Result of clips.fromChords. */
@@ -3055,6 +3076,40 @@ export type ProjectTransposeResult = {
     semitones: number;
     /** How many clips changed. */
     clips: number;
+};
+/** Parameters of project.humanize. */
+export interface ProjectHumanizeParams {
+    /** The furthest a start moves, in quarters, either way. 0.02 is about ten milliseconds at 120 bpm. */
+    timing?: number;
+    /** The furthest a velocity moves, either way. */
+    velocity?: number;
+    /** A number that fixes the chance: the same seed on the same notes gives the same result. */
+    seed?: number;
+    /** Loosen the clips on these tracks only. Default: every track. */
+    tracks?: TrackId[];
+}
+/** Result of project.humanize. */
+export type ProjectHumanizeResult = {
+    /** How many clips changed. */
+    clips: number;
+    /** How many notes changed. */
+    notes: number;
+};
+/** Parameters of project.swing. */
+export interface ProjectSwingParams {
+    /** How late every second step plays, as a share of a step. 0 is straight. */
+    swing: number;
+    /** The step, in quarters: 0.5 for eighths, 0.25 for sixteenths. */
+    grid?: 0.5 | 0.25;
+    /** Set the swing on these tracks only. Default: every MIDI and trigger track. */
+    tracks?: TrackId[];
+}
+/** Result of project.swing. */
+export type ProjectSwingResult = {
+    swing: number;
+    grid: number;
+    /** How many tracks changed. */
+    tracks: number;
 };
 /** Parameters of project.get. */
 export interface ProjectGetParams {
@@ -5321,6 +5376,10 @@ export interface Methods {
         params: ClocksProgressionsParams;
         result: ClocksProgressionsResult;
     };
+    "clocks.chordNumerals": {
+        params: ClocksChordNumeralsParams;
+        result: ClocksChordNumeralsResult;
+    };
     "clocks.setTuning": {
         params: ClocksSetTuningParams;
         result: ClocksSetTuningResult;
@@ -5700,6 +5759,14 @@ export interface Methods {
     "project.transpose": {
         params: ProjectTransposeParams;
         result: ProjectTransposeResult;
+    };
+    "project.humanize": {
+        params: ProjectHumanizeParams;
+        result: ProjectHumanizeResult;
+    };
+    "project.swing": {
+        params: ProjectSwingParams;
+        result: ProjectSwingResult;
     };
     "project.get": {
         params: ProjectGetParams;
@@ -6689,6 +6756,12 @@ export declare class GeneratedApi {
          */
         progressions: (params: ClocksProgressionsParams) => Promise<ClocksProgressionsResult>;
         /**
+         * Read a clock's chords as Roman numerals in its key.
+         * What each chord on the chord lane is in the key at its place: G7 in C major is `V7`, A minor `vi`, Bb `bVII`. Numerals say how a progression works whatever key it is in, which is what an agent needs to compare it with another, continue it or explain it. The numeral counts the steps of the key's own scale when it has seven notes (in A minor, C is `III`) and of the major scale otherwise; small letters mean a minor third; `°` is diminished and `ø` half diminished. `inKey` says whether every tone of the chord is a note of the scale. A chord where the clock has no key has `numeral`, `inKey` and `key` null. `text` is the numerals in order, one space apart. Read-only.
+         * Errors: NotFound.
+         */
+        chordNumerals: (params: ClocksChordNumeralsParams) => Promise<ClocksChordNumeralsResult>;
+        /**
          * Set or clear the tuning of a clock.
          * A clock's tuning says where each key sounds when it is not the usual twelve equal steps to the octave. Every note the clock's tracks play (from clips, from their MIDI effects and from a keyboard played live) then sounds at the nearest key to its tuned pitch, on a MIDI channel of its own with a pitch bend for the rest, the way notes with expression do (MPE): the built-in synth, MPE instruments and MPE hardware play it as written. Clips and MIDI effects keep working with the notes as written; the tuning is applied last, just before the instrument. Give one of `preset` (an id from clocks.tunings), `cents` (the steps of one period above the root, rising, the last one the period: 1200 for an octave) or `scala` (the text of a Scala .scl file). With none of them the clock goes back to twelve equal steps. `a4` is concert pitch, with or without one of those: what the A above middle C sounds at in Hz (432, say), which moves every key by the same amount; left out, it is 440. A tuning with N steps repeats every N keys, so with 19 equal steps an octave is 19 keys. `keys` is a keyboard map for when the keys should not simply take the notes one after another: one entry for each key of a round starting at the root, each the note of the scale that key plays (0 is the root's own) or -1 for a key that stays silent; a seven-note scale on the white keys is [0, -1, 1, -1, 2, 3, -1, 4, -1, 5, -1, 6]. It is one undo step and is saved with the project.
          * Errors: NotFound, InvalidValue, ShowLocked.
@@ -7658,6 +7731,18 @@ export declare class GeneratedApi {
          * Errors: InvalidValue, ShowLocked.
          */
         transpose: (params: ProjectTransposeParams) => Promise<ProjectTransposeResult>;
+        /**
+         * Loosen the timing and velocities of every part, so a sketch sounds less like a machine.
+         * Parts written from the chords or drawn on the grid start exactly on time at the same few velocities. This moves the start of every note in every MIDI clip up to `timing` quarters early or late and its velocity up to `velocity` up or down, by chance, as `clips.humanize` does for one clip. Each clip gets its own chances, so parts written alike do not stay locked together; the same `seed` on the same song gives the same result. Linked clips share their notes, so one of each link is changed and the others follow; clips written as a pattern stay as written; audio clips do not change. Name `tracks` to loosen only some. One undo step; with no notes to change it returns zeros and takes none.
+         * Errors: InvalidValue, ShowLocked.
+         */
+        humanize: (params?: ProjectHumanizeParams) => Promise<ProjectHumanizeResult>;
+        /**
+         * Give every MIDI track the same swing, or make the whole song straight again.
+         * Swing only sounds right when the parts agree on it. This sets the swing of every MIDI and trigger track at once, as `tracks.update {swing, swingGrid}` does for one: every second step of `grid` quarters (0.5 eighths, 0.25 sixteenths) plays `swing` of a step late. 0 is straight, a third is triplet swing, 0.75 the most. Swing changes how the notes play, not the notes, so it can be changed or taken off again at any time. Name `tracks` to set only some (of any kind). One undo step; `tracks` in the result is how many changed, and when all were there already it is 0 and no undo step is taken.
+         * Errors: InvalidValue, ShowLocked.
+         */
+        swing: (params: ProjectSwingParams) => Promise<ProjectSwingResult>;
         /**
          * Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.
          */

@@ -1248,6 +1248,86 @@ await ms.clocks.progressions({ clock: "a" });
 // error 1004
 ```
 
+### clocks.chordNumerals
+
+Read a clock's chords as Roman numerals in its key. What each chord on the chord lane is in the key at its place: G7 in C major is `V7`, A minor `vi`, Bb `bVII`. Numerals say how a progression works whatever key it is in, which is what an agent needs to compare it with another, continue it or explain it. The numeral counts the steps of the key's own scale when it has seven notes (in A minor, C is `III`) and of the major scale otherwise; small letters mean a minor third; `°` is diminished and `ø` half diminished. `inKey` says whether every tone of the chord is a note of the scale. A chord where the clock has no key has `numeral`, `inKey` and `key` null. `text` is the numerals in order, one space apart. Read-only.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `clock` | `ClockId` | yes | The clock's id. (1 to 64 characters) |
+
+Result: `{ clock: ClockId; chords: Array<{ /** The quarter of the clock the chord starts at. */ at: number; name: string; numeral: string | null; inKey: boolean | null; key: { root: number; scale: string; } | null; }>; text: string; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: not available.
+
+Example, Four chords in C major (after clocks.setKey, clocks.writeChords):
+
+```ts
+await ms.clocks.chordNumerals({ clock: "a" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.chordNumerals",
+  "params": {
+    "clock": "a"
+  }
+}
+```
+
+```json
+{
+  "chords": [
+    {
+      "at": 0,
+      "inKey": true,
+      "key": {
+        "root": 0,
+        "scale": "major"
+      },
+      "name": "C",
+      "numeral": "I"
+    },
+    {
+      "at": 4,
+      "inKey": true,
+      "key": {
+        "root": 0,
+        "scale": "major"
+      },
+      "name": "G7",
+      "numeral": "V7"
+    },
+    {
+      "at": 8,
+      "inKey": true,
+      "key": {
+        "root": 0,
+        "scale": "major"
+      },
+      "name": "Am",
+      "numeral": "vi"
+    },
+    {
+      "at": 12,
+      "inKey": false,
+      "key": {
+        "root": 0,
+        "scale": "major"
+      },
+      "name": "A#",
+      "numeral": "bVII"
+    }
+  ],
+  "clock": "a",
+  "text": "I V7 vi bVII"
+}
+```
+
 ### clocks.setTuning
 
 Set or clear the tuning of a clock. A clock's tuning says where each key sounds when it is not the usual twelve equal steps to the octave. Every note the clock's tracks play (from clips, from their MIDI effects and from a keyboard played live) then sounds at the nearest key to its tuned pitch, on a MIDI channel of its own with a pitch bend for the rest, the way notes with expression do (MPE): the built-in synth, MPE instruments and MPE hardware play it as written. Clips and MIDI effects keep working with the notes as written; the tuning is applied last, just before the instrument. Give one of `preset` (an id from clocks.tunings), `cents` (the steps of one period above the root, rising, the last one the period: 1200 for an octave) or `scala` (the text of a Scala .scl file). With none of them the clock goes back to twelve equal steps. `a4` is concert pitch, with or without one of those: what the A above middle C sounds at in Hz (432, say), which moves every key by the same amount; left out, it is 440. A tuning with N steps repeats every N keys, so with 19 equal steps an octave is 19 keys. `keys` is a keyboard map for when the keys should not simply take the notes one after another: one entry for each key of a round starting at the root, each the note of the scale that key plays (0 is the root's own) or -1 for a key that stays silent; a seven-note scale on the white keys is [0, -1, 1, -1, 2, 3, -1, 4, -1, 5, -1, 6]. It is one undo step and is saved with the project.
@@ -4845,7 +4925,7 @@ Write the chords along a track's clock into a new MIDI clip on the track. Turns 
 | `part` | `"chords" \| "bass" \| "arpeggio" \| "stabs" \| "offbeat" \| "bassEighths" \| "bassFifths" \| "bassWalk" \| "melody"` | no | What to write. Default chords. (one of "chords", "bass", "arpeggio", "stabs", "offbeat", "bassEighths", "bassFifths", "bassWalk", "melody") |
 | `from` | `number` | no | Where the clip starts, in quarters of the track's clock. Default: the first chord. (≥ 0, ≤ 1000000) |
 | `to` | `number` | no | Where it ends. Default: the end of the bar the last chord starts in. (≥ 0, ≤ 1000000) |
-| `variation` | `number` | no | For the `melody` part: which of eight tunes to write over the same chords. 0 is the first; the others start from another note, order the bars' rhythms differently or turn the phrases the other way. Other parts ignore it. (≥ 0, ≤ 7) |
+| `variation` | `number` | no | For the `melody` part: which of eight tunes to write over the same chords. 0 is the first; the others start from another note, order the bars' rhythms differently or turn the phrases the other way. For the `arpeggio` part: the shape, 0 up (the default), 1 down, 2 up and down, 3 broken (low, top, middle, top), 4 up in sixteenths, 5 up over two octaves; 6 and 7 are 0 and 1 again. Other parts ignore it. (≥ 0, ≤ 7) |
 
 Result: `Clip`
 
@@ -9298,6 +9378,137 @@ await ms.project.transpose({ semitones: 0 });
   "method": "project.transpose",
   "params": {
     "semitones": 0
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+### project.humanize
+
+Loosen the timing and velocities of every part, so a sketch sounds less like a machine. Parts written from the chords or drawn on the grid start exactly on time at the same few velocities. This moves the start of every note in every MIDI clip up to `timing` quarters early or late and its velocity up to `velocity` up or down, by chance, as `clips.humanize` does for one clip. Each clip gets its own chances, so parts written alike do not stay locked together; the same `seed` on the same song gives the same result. Linked clips share their notes, so one of each link is changed and the others follow; clips written as a pattern stay as written; audio clips do not change. Name `tracks` to loosen only some. One undo step; with no notes to change it returns zeros and takes none.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `timing` | `number` | no | The furthest a start moves, in quarters, either way. 0.02 is about ten milliseconds at 120 bpm. (≥ 0, ≤ 0.25) |
+| `velocity` | `number` | no | The furthest a velocity moves, either way. (≥ 0, ≤ 0.5) |
+| `seed` | `number` | no | A number that fixes the chance: the same seed on the same notes gives the same result. (≥ 0, ≤ 4294967295) |
+| `tracks` | `TrackId[]` | no | Loosen the clips on these tracks only. Default: every track. (each 1 to 64 characters) |
+
+Result: `{ /** How many clips changed. */ clips: number; /** How many notes changed. */ notes: number; }`
+
+Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Every part a little looser (after clips.addMidi):
+
+```ts
+await ms.project.humanize();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.humanize",
+  "params": {}
+}
+```
+
+```json
+{
+  "clips": 1,
+  "notes": 4
+}
+```
+
+Example, No change at all is refused:
+
+```ts
+await ms.project.humanize({ timing: 0, velocity: 0 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.humanize",
+  "params": {
+    "timing": 0,
+    "velocity": 0
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+### project.swing
+
+Give every MIDI track the same swing, or make the whole song straight again. Swing only sounds right when the parts agree on it. This sets the swing of every MIDI and trigger track at once, as `tracks.update {swing, swingGrid}` does for one: every second step of `grid` quarters (0.5 eighths, 0.25 sixteenths) plays `swing` of a step late. 0 is straight, a third is triplet swing, 0.75 the most. Swing changes how the notes play, not the notes, so it can be changed or taken off again at any time. Name `tracks` to set only some (of any kind). One undo step; `tracks` in the result is how many changed, and when all were there already it is 0 and no undo step is taken.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `swing` | `number` | yes | How late every second step plays, as a share of a step. 0 is straight. (≥ 0, ≤ 0.75) |
+| `grid` | `0.5 \| 0.25` | no | The step, in quarters: 0.5 for eighths, 0.25 for sixteenths. (one of 0.5, 0.25) |
+| `tracks` | `TrackId[]` | no | Set the swing on these tracks only. Default: every MIDI and trigger track. (each 1 to 64 characters) |
+
+Result: `{ swing: number; grid: number; /** How many tracks changed. */ tracks: number; }`
+
+Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `track.changed`
+
+Example, A light swing on every track:
+
+```ts
+await ms.project.swing({ swing: 0.25 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.swing",
+  "params": {
+    "swing": 0.25
+  }
+}
+```
+
+```json
+{
+  "swing": 0.25,
+  "grid": 0.5,
+  "tracks": 2
+}
+```
+
+Example, An unknown track is refused:
+
+```ts
+await ms.project.swing({ swing: 0.25, grid: 0.25, tracks: ["nope"] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.swing",
+  "params": {
+    "swing": 0.25,
+    "grid": 0.25,
+    "tracks": [
+      "nope"
+    ]
   }
 }
 ```

@@ -3780,6 +3780,45 @@ juce::PopupMenu MainComponent::menuNamed(const juce::String& name) {
                     if (session_->transposeSong(steps, {}, error) < 0) log("Transpose: " + juce::String(error));
                 });
             m.addSubMenu("Transpose the Song", key);
+            juce::PopupMenu loose;
+            const struct {
+                const char* label;
+                double timing;
+                float velocity;
+            } amounts[] = {{"A little", 0.01, 0.05f}, {"More", 0.025, 0.1f}, {"Only the velocities", 0.0, 0.08f}};
+            for (const auto& amount : amounts)
+                loose.addItem(amount.label, !showShown_, false, [this, amount] {
+                    std::string error;
+                    int notes = 0;
+                    const auto seed = static_cast<uint32_t>(juce::Random::getSystemRandom().nextInt());
+                    const int clips = session_->humanizeSong(amount.timing, amount.velocity, seed, {}, notes, error);
+                    if (clips < 0) log("Humanize: " + juce::String(error));
+                    else if (clips == 0) log("Humanize: no notes to loosen");
+                    else log("Humanize: " + juce::String(notes) + " notes in " + juce::String(clips) + " clips");
+                });
+            m.addSubMenu("Humanize the Song", loose);
+            juce::PopupMenu swings;
+            const struct {
+                const char* label;
+                double swing, grid;
+            } feels[] = {{"Straight", 0.0, 0.5},
+                         {"Eighths, a light swing", 0.17, 0.5},
+                         {"Eighths, triplet swing", 1.0 / 3.0, 0.5},
+                         {"Eighths, a hard shuffle", 0.5, 0.5},
+                         {"Sixteenths, a touch", 0.1, 0.25},
+                         {"Sixteenths, drum machine swing", 0.2, 0.25},
+                         {"Sixteenths, triplet swing", 1.0 / 3.0, 0.25}};
+            for (const auto& feel : feels) {
+                if (feel.swing > 0.0 && (feel.swing == 0.17 || feel.swing == 0.1)) swings.addSeparator();
+                swings.addItem(feel.label, !showShown_, false, [this, feel] {
+                    std::string error;
+                    const int tracks = session_->swingSong(feel.swing, feel.grid, {}, error);
+                    if (tracks < 0) log("Swing: " + juce::String(error));
+                    else if (tracks == 0) log("Swing: every track plays that way already");
+                    else log("Swing: " + juce::String(tracks) + (tracks == 1 ? " track changed" : " tracks changed"));
+                });
+            }
+            m.addSubMenu("Swing the Song", swings);
         }
         m.addSeparator();
         m.addCommandItem(c, cmdBounceNew);

@@ -1054,6 +1054,21 @@ public:
     // leave the 128 MIDI notes stays. Returns how many clips changed, -1 with
     // `error` when refused. One undo step.
     int transposeSong(int semitones, const std::vector<std::string>& trackIds, std::string& error);
+    // Loosens the whole song: the notes of every MIDI clip on `trackIds` (with
+    // none named, every track) start up to `timing` quarters (0..0.25) early
+    // or late and play up to `velocity` (0..0.5) louder or softer, by chance
+    // fixed by `seed`. Linked clips share their notes, so one of each link is
+    // changed; clips written as a pattern stay as written. `notes` gets the
+    // number of notes changed. Returns how many clips changed (0 and no undo
+    // step when none), -1 with `error` when refused. One undo step.
+    int humanizeSong(double timing, float velocity, uint32_t seed, const std::vector<std::string>& trackIds, int& notes,
+                     std::string& error);
+    // One swing for the whole song: every MIDI and trigger track (or only
+    // `trackIds`) gets `swing` (0 straight .. 0.75) on `grid` (0.5 eighths or
+    // 0.25 sixteenths), as setSwing does for one. Returns how many tracks
+    // changed (0 and no undo step when all were there already), -1 with
+    // `error` when refused. One undo step.
+    int swingSong(double swing, double grid, const std::vector<std::string>& trackIds, std::string& error);
     // A MIDI track whose notes are pitches: not a trigger track, and no drum
     // rack in its slots.
     bool transposesWithSong(const std::string& trackId) const;

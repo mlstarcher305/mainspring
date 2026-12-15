@@ -83,7 +83,8 @@ for (const m of markers.filter((m) => m.name === 'Chorus')) {
 await sb.clocks.slowEnding({ clock, bars: 2 });
 await sb.clips.addEnding({ clock, bars: 2 });
 
-// A first stereo picture, then listen.
+// Loosen the playing a little, give the parts a first stereo picture, then listen.
+await sb.project.humanize({ timing: 0.01, velocity: 0.05 });
 await sb.tracks.spreadPans({});
 await sb.transport.play({});
 sb.close();
@@ -107,7 +108,8 @@ node sketch.mjs
   `markers.resizeSection`, `markers.transposeSection`, `markers.moveSection`,
   `markers.duplicateSection`, `markers.insertSection`, `markers.fadeSection`,
   `markers.breakBefore`, `markers.buildInto`.
-- Chord tools: `clocks.keyChords` lists the chords of the key,
+- Chord tools: `clocks.keyChords` lists the chords of the key, `clocks.chordNumerals` reads the chart as
+  Roman numerals,
   `clocks.colourChords`, `clocks.paceChords`, `clocks.repeatChords` and
   `clocks.stepBass` change the chart. Write the parts after the chart is
   settled; clips do not follow later chord changes (use `clips.fitToChords`

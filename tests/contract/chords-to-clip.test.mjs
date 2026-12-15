@@ -40,6 +40,17 @@ test('chords written by name become block chords, a bass line and an arpeggio', 
     assert.deepEqual(arp.notes.slice(0, 4).map((n) => n.pitch), [60, 64, 67, 60]);
 
     await ok(s, 'project.undo', {});
+    // The arpeggio's other shapes go by `variation`: falling, up and down, in sixteenths, two octaves.
+    const shape = async (variation) => {
+      const clip = await ok(s, 'clips.fromChords', { track: keys.id, part: 'arpeggio', to: 4, variation });
+      await ok(s, 'project.undo', {});
+      return clip.notes;
+    };
+    assert.deepEqual((await shape(1)).slice(0, 4).map((n) => n.pitch), [67, 64, 60, 67]);
+    assert.deepEqual((await shape(2)).slice(0, 5).map((n) => n.pitch), [60, 64, 67, 64, 60]);
+    assert.deepEqual((await shape(3)).slice(0, 4).map((n) => n.pitch), [60, 67, 64, 67]);
+    assert.equal((await shape(4)).length, 16);
+    assert.deepEqual((await shape(5)).slice(0, 6).map((n) => n.pitch), [60, 64, 67, 72, 76, 79]);
     // The rhythm parts: the chord on each quarter, and the bass note with its fifth.
     const stabs = await ok(s, 'clips.fromChords', { track: keys.id, part: 'stabs', to: 4 });
     assert.deepEqual([...new Set(stabs.notes.map((n) => n.start))], [0, 1, 2, 3]);
