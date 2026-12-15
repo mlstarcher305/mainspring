@@ -376,7 +376,9 @@ bool Session::levelByListening(const std::vector<std::string>& trackIds, std::st
     ex.latency = 0;
     // Half an hour of song says as much as the whole of a longer one.
     ex.frames = static_cast<int64_t>(std::llround(std::min(last + 1.0, 1800.0) * sampleRate_));
+    const int serial = ex.listen.serial + 1;
     ex.listen = {};
+    ex.listen.serial = serial;
     ex.listen.running = true;
     return true;
 }
@@ -414,6 +416,7 @@ void Session::listenIdle() {
     ex.offline.reset();
     ex.listen.running = false;
     ex.listen.finished = true;
+    ++ex.listen.serial;
     ex.listen.progress = 1.0;
     // What each fader should be for its part, before any is held to the top of the scale.
     struct Want {

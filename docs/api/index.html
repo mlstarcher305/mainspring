@@ -425,6 +425,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#event-slot.changed">slot.changed</a>
 <a href="#event-mixer.changed">mixer.changed</a>
 <a href="#event-export.progress">export.progress</a>
+<a href="#event-tracks.listening">tracks.listening</a>
 <a href="#event-project.changed">project.changed</a>
 <a href="#event-recording.finished">recording.finished</a>
 <a href="#event-session.error">session.error</a>
@@ -4425,8 +4426,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
 </section>
 <section class="m" id="tracks.levelByListening"><h3>tracks.levelByListening</h3><p class="sum">Set the balance of the tracks by listening to the song.</p>
-<p class="desc">`tracks.roughLevels` guesses a balance from names and notes; this one hears it. The song is rendered in the background, faster than it plays and without a sound, and each track's loudness is measured before its fader over the stretches where it plays. When the render ends the faders (`gain`, as `tracks.update` sets it) are put so the parts sit as the rough levels mean them to, whatever each instrument's own loudness: drums in front, the `bass` and the `lead` just under them, the `support` further back, in the ratios 0.8, 0.7 and 0.5. The track that needs the most fader ends at 0.8 and the others come down under it. Tracks named in `tracks` only, or every track; muted tracks, tracks that stay silent, signal tracks and tracks without clips are left alone, and solo is ignored. The call returns at once with `running` true: ask `tracks.listening` until `finished`, which then lists what was heard and where each fader went. The faders move in one undo step (&quot;Levels by listening&quot;) and `track.changed` is sent for each when the listen ends; a second listen of the same song moves nothing. In the app it is Set levels by listening on a track header's menu. Refused when fewer than two tracks have clips, and while an export or another listen runs.</p>
-<div class="tags"><span class="tag">WebSocket only</span></div>
+<p class="desc">`tracks.roughLevels` guesses a balance from names and notes; this one hears it. The song is rendered in the background, faster than it plays and without a sound, and each track's loudness is measured before its fader over the stretches where it plays. When the render ends the faders (`gain`, as `tracks.update` sets it) are put so the parts sit as the rough levels mean them to, whatever each instrument's own loudness: drums in front, the `bass` and the `lead` just under them, the `support` further back, in the ratios 0.8, 0.7 and 0.5. The track that needs the most fader ends at 0.8 and the others come down under it. Tracks named in `tracks` only, or every track; muted tracks, tracks that stay silent, signal tracks and tracks without clips are left alone, and solo is ignored. The call returns at once with `running` true: wait for the `tracks.listening` event that says `finished`, or ask `tracks.listening` until it does, which then lists what was heard and where each fader went. The faders move in one undo step (&quot;Levels by listening&quot;) and `track.changed` is sent for each when the listen ends; a second listen of the same song moves nothing. In the app it is Set levels by listening on a track header's menu. Refused when fewer than two tracks have clips, and while an export or another listen runs.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends tracks.listening</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>tracks</code></td><td><code>TrackId[]</code></td><td>The tracks to balance against each other. Default: every track. <span style="color:var(--muted)">(each 1 to 64 characters)</span></td></tr>
 </table>
@@ -14123,7 +14124,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <p class="desc">Adds the named events to this connection's subscriptions. The server then sends a notification whose method is the event name each time the event happens. Over OSC this method is not available.</p>
 <div class="tags"><span class="tag">WebSocket only</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names, from the Events section. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;mixer.changed&quot;, &quot;export.progress&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;, &quot;ports.frame&quot;, &quot;show.changed&quot;, &quot;bus.message&quot;, &quot;theme.changed&quot;, &quot;layout.changed&quot;, &quot;markers.changed&quot;, &quot;performance.dropout&quot;, &quot;samples.changed&quot;, &quot;samples.fetchRequested&quot;, &quot;cues.changed&quot;, &quot;cues.state&quot;, &quot;drums.pads&quot;)</span></td></tr>
+<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names, from the Events section. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;mixer.changed&quot;, &quot;export.progress&quot;, &quot;tracks.listening&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;, &quot;ports.frame&quot;, &quot;show.changed&quot;, &quot;bus.message&quot;, &quot;theme.changed&quot;, &quot;layout.changed&quot;, &quot;markers.changed&quot;, &quot;performance.dropout&quot;, &quot;samples.changed&quot;, &quot;samples.fetchRequested&quot;, &quot;cues.changed&quot;, &quot;cues.state&quot;, &quot;drums.pads&quot;)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Subscriptions">Subscriptions</a></code></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Follow the clocks</div>
@@ -14149,7 +14150,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <section class="m" id="events.unsubscribe"><h3>events.unsubscribe</h3><p class="sum">Stop receiving events.</p>
 <div class="tags"><span class="tag">WebSocket only</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names to drop. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;mixer.changed&quot;, &quot;export.progress&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;, &quot;ports.frame&quot;, &quot;show.changed&quot;, &quot;bus.message&quot;, &quot;theme.changed&quot;, &quot;layout.changed&quot;, &quot;markers.changed&quot;, &quot;performance.dropout&quot;, &quot;samples.changed&quot;, &quot;samples.fetchRequested&quot;, &quot;cues.changed&quot;, &quot;cues.state&quot;, &quot;drums.pads&quot;)</span></td></tr>
+<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names to drop. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;mixer.changed&quot;, &quot;export.progress&quot;, &quot;tracks.listening&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;, &quot;ports.frame&quot;, &quot;show.changed&quot;, &quot;bus.message&quot;, &quot;theme.changed&quot;, &quot;layout.changed&quot;, &quot;markers.changed&quot;, &quot;performance.dropout&quot;, &quot;samples.changed&quot;, &quot;samples.fetchRequested&quot;, &quot;cues.changed&quot;, &quot;cues.state&quot;, &quot;drums.pads&quot;)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Subscriptions">Subscriptions</a></code></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Drop clock ticks</div>
@@ -19618,6 +19619,27 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;gainDb&quot;: 0
   }
 }</pre></section>
+<section class="m" id="event-tracks.listening"><h3>tracks.listening</h3><p class="sum">A listen for levels (`tracks.levelByListening`) started or ended; when it ended, `tracks` says what was heard and where each fader went.</p>
+<pre>ms.on('tracks.listening', (data) =&gt; { ... });</pre>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;method&quot;: &quot;tracks.listening&quot;,
+  &quot;params&quot;: {
+    &quot;running&quot;: false,
+    &quot;finished&quot;: true,
+    &quot;progress&quot;: 1,
+    &quot;error&quot;: &quot;&quot;,
+    &quot;tracks&quot;: [
+      {
+        &quot;id&quot;: &quot;t3&quot;,
+        &quot;role&quot;: &quot;lead&quot;,
+        &quot;loudness&quot;: -31.2,
+        &quot;gain&quot;: 0.8,
+        &quot;changed&quot;: true
+      }
+    ]
+  }
+}</pre></section>
 <section class="m" id="event-project.changed"><h3>project.changed</h3><p class="sum">A project was opened, created or saved, or got unsaved changes.</p>
 <pre>ms.on('project.changed', (data) =&gt; { ... });</pre>
 <pre>{
@@ -19909,7 +19931,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <section class="m" id="type-Bpm"><h3>Bpm</h3><p class="desc">Tempo in quarter notes per minute.</p>
 <pre>type Bpm = number;</pre></section>
 <section class="m" id="type-EventName"><h3>EventName</h3>
-<pre>type EventName = &quot;transport.changed&quot; | &quot;clocks.tick&quot; | &quot;clocks.changed&quot; | &quot;tracks.changed&quot; | &quot;track.changed&quot; | &quot;clips.changed&quot; | &quot;slot.changed&quot; | &quot;mixer.changed&quot; | &quot;export.progress&quot; | &quot;project.changed&quot; | &quot;recording.finished&quot; | &quot;session.error&quot; | &quot;extensions.changed&quot; | &quot;extensions.log&quot; | &quot;ports.frame&quot; | &quot;show.changed&quot; | &quot;bus.message&quot; | &quot;theme.changed&quot; | &quot;layout.changed&quot; | &quot;markers.changed&quot; | &quot;performance.dropout&quot; | &quot;samples.changed&quot; | &quot;samples.fetchRequested&quot; | &quot;cues.changed&quot; | &quot;cues.state&quot; | &quot;drums.pads&quot;;</pre></section>
+<pre>type EventName = &quot;transport.changed&quot; | &quot;clocks.tick&quot; | &quot;clocks.changed&quot; | &quot;tracks.changed&quot; | &quot;track.changed&quot; | &quot;clips.changed&quot; | &quot;slot.changed&quot; | &quot;mixer.changed&quot; | &quot;export.progress&quot; | &quot;tracks.listening&quot; | &quot;project.changed&quot; | &quot;recording.finished&quot; | &quot;session.error&quot; | &quot;extensions.changed&quot; | &quot;extensions.log&quot; | &quot;ports.frame&quot; | &quot;show.changed&quot; | &quot;bus.message&quot; | &quot;theme.changed&quot; | &quot;layout.changed&quot; | &quot;markers.changed&quot; | &quot;performance.dropout&quot; | &quot;samples.changed&quot; | &quot;samples.fetchRequested&quot; | &quot;cues.changed&quot; | &quot;cues.state&quot; | &quot;drums.pads&quot;;</pre></section>
 <section class="m" id="type-Hello"><h3>Hello</h3>
 <pre>type Hello = {
   app: &quot;Signalbox&quot;;

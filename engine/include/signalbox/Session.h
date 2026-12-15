@@ -583,6 +583,7 @@ public:
         double progress = 0.0;  // 0..1
         std::string error;
         std::vector<HeardLevel> tracks;  // filled when finished
+        int serial = 0;                  // goes up when a listen starts and when it ends
     };
     bool levelByListening(const std::vector<std::string>& trackIds, std::string& error);
     ListenStatus listenStatus() const;

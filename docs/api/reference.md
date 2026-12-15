@@ -5076,7 +5076,7 @@ await ms.tracks.roughLevels();
 
 ### tracks.levelByListening
 
-Set the balance of the tracks by listening to the song. `tracks.roughLevels` guesses a balance from names and notes; this one hears it. The song is rendered in the background, faster than it plays and without a sound, and each track's loudness is measured before its fader over the stretches where it plays. When the render ends the faders (`gain`, as `tracks.update` sets it) are put so the parts sit as the rough levels mean them to, whatever each instrument's own loudness: drums in front, the `bass` and the `lead` just under them, the `support` further back, in the ratios 0.8, 0.7 and 0.5. The track that needs the most fader ends at 0.8 and the others come down under it. Tracks named in `tracks` only, or every track; muted tracks, tracks that stay silent, signal tracks and tracks without clips are left alone, and solo is ignored. The call returns at once with `running` true: ask `tracks.listening` until `finished`, which then lists what was heard and where each fader went. The faders move in one undo step ("Levels by listening") and `track.changed` is sent for each when the listen ends; a second listen of the same song moves nothing. In the app it is Set levels by listening on a track header's menu. Refused when fewer than two tracks have clips, and while an export or another listen runs.
+Set the balance of the tracks by listening to the song. `tracks.roughLevels` guesses a balance from names and notes; this one hears it. The song is rendered in the background, faster than it plays and without a sound, and each track's loudness is measured before its fader over the stretches where it plays. When the render ends the faders (`gain`, as `tracks.update` sets it) are put so the parts sit as the rough levels mean them to, whatever each instrument's own loudness: drums in front, the `bass` and the `lead` just under them, the `support` further back, in the ratios 0.8, 0.7 and 0.5. The track that needs the most fader ends at 0.8 and the others come down under it. Tracks named in `tracks` only, or every track; muted tracks, tracks that stay silent, signal tracks and tracks without clips are left alone, and solo is ignored. The call returns at once with `running` true: wait for the `tracks.listening` event that says `finished`, or ask `tracks.listening` until it does, which then lists what was heard and where each fader went. The faders move in one undo step ("Levels by listening") and `track.changed` is sent for each when the listen ends; a second listen of the same song moves nothing. In the app it is Set levels by listening on a track header's menu. Refused when fewer than two tracks have clips, and while an export or another listen runs.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -5087,6 +5087,8 @@ Result: `ListenStatus`
 Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
 
 OSC: not available.
+
+Sends: `tracks.listening`
 
 Example, A listen begins (after tracks.add, clips.addMidi, clips.addMidi):
 
@@ -12717,7 +12719,7 @@ Start receiving events. Adds the named events to this connection's subscriptions
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `events` | `EventName[]` | yes | Event names, from the Events section. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed", "layout.changed", "markers.changed", "performance.dropout", "samples.changed", "samples.fetchRequested", "cues.changed", "cues.state", "drums.pads") |
+| `events` | `EventName[]` | yes | Event names, from the Events section. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "tracks.listening", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed", "layout.changed", "markers.changed", "performance.dropout", "samples.changed", "samples.fetchRequested", "cues.changed", "cues.state", "drums.pads") |
 
 Result: `Subscriptions`
 
@@ -12758,7 +12760,7 @@ Stop receiving events.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `events` | `EventName[]` | yes | Event names to drop. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed", "layout.changed", "markers.changed", "performance.dropout", "samples.changed", "samples.fetchRequested", "cues.changed", "cues.state", "drums.pads") |
+| `events` | `EventName[]` | yes | Event names to drop. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "tracks.listening", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed", "layout.changed", "markers.changed", "performance.dropout", "samples.changed", "samples.fetchRequested", "cues.changed", "cues.state", "drums.pads") |
 
 Result: `Subscriptions`
 
@@ -26870,6 +26872,34 @@ Data: `ExportStatus`
 }
 ```
 
+### tracks.listening
+
+A listen for levels (`tracks.levelByListening`) started or ended; when it ended, `tracks` says what was heard and where each fader went.
+
+Data: `ListenStatus`
+
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "tracks.listening",
+  "params": {
+    "running": false,
+    "finished": true,
+    "progress": 1,
+    "error": "",
+    "tracks": [
+      {
+        "id": "t3",
+        "role": "lead",
+        "loudness": -31.2,
+        "gain": 0.8,
+        "changed": true
+      }
+    ]
+  }
+}
+```
+
 ### project.changed
 
 A project was opened, created or saved, or got unsaved changes.
@@ -27301,7 +27331,7 @@ type Bpm = number;
 ### EventName
 
 ```ts
-type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "show.changed" | "bus.message" | "theme.changed" | "layout.changed" | "markers.changed" | "performance.dropout" | "samples.changed" | "samples.fetchRequested" | "cues.changed" | "cues.state" | "drums.pads";
+type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "tracks.listening" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "show.changed" | "bus.message" | "theme.changed" | "layout.changed" | "markers.changed" | "performance.dropout" | "samples.changed" | "samples.fetchRequested" | "cues.changed" | "cues.state" | "drums.pads";
 ```
 
 ### Hello

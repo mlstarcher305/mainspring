@@ -122,6 +122,7 @@ private:
     std::vector<std::string> recorded_;
     std::vector<std::string> changedStrips_;
     bool exportChanged_ = false;
+    int listenSerial_ = 0;
     std::vector<json> errors_;
     std::map<std::string, json> lastClocks_;  // to send clocks.changed only for clocks that changed
     bool lastPlaying_ = false;

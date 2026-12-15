@@ -33,12 +33,20 @@ test('the faders are set by how loud each part was heard, in one undo step, and 
     await ok(s, 'tracks.update', { track: 'drums', solo: true });   // a solo does not get in the way
     const before = (await ok(s, 'project.history', {})).undo.length;
 
+    await ok(s, 'events.subscribe', { events: ['tracks.listening'] });
     const started = await ok(s, 'tracks.levelByListening', {});
     assert.equal(started.running, true);
     // (A second listen while one runs is refused; the engine tests hold that, since here the first may already be over.)
     const st = await heard(s);
     assert.equal(st.error, '');
-    assert.deepEqual(st.tracks.map((t) => t.id), ['drums', lead.id]);   // the spare track and the other clock's are passed over
+    assert.deepEqual(st.tracks.map((t) => t.id), ['drums', lead.id]);
+    // The event says the same when the listen ends, for clients that would rather not ask.
+    let told;
+    for (let i = 0; i < 80 && !told; ++i) {
+      told = s.events.find((e) => e.method === 'tracks.listening' && e.params.finished);
+      if (!told) await new Promise((r) => setTimeout(r, 25));
+    }
+    assert.deepEqual(told?.params.tracks, st.tracks);   // the spare track and the other clock's are passed over
     const [d, l] = st.tracks;
     assert.equal(l.role, 'lead');
     assert.ok(d.loudness > l.loudness + 3, `heard ${d.loudness} and ${l.loudness} dB`);

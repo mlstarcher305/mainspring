@@ -2315,6 +2315,16 @@ void SessionApi::publish(Server& server) {
         server.publish("mixer.changed", j);
     }
     changedStrips_.clear();
+    // A listen for levels started or ended (it may do both between two looks).
+    if (const auto heard = session_.listenStatus(); heard.serial != listenSerial_) {
+        listenSerial_ = heard.serial;
+        json tracks = json::array();
+        for (const auto& t : heard.tracks)
+            tracks.push_back({{"id", t.id}, {"role", t.role}, {"loudness", std::round(t.loudness * 100.0) / 100.0},
+                              {"gain", std::round(double(t.gain) * 1000.0) / 1000.0}, {"changed", t.changed}});
+        server.publish("tracks.listening", json{{"running", heard.running}, {"finished", heard.finished}, {"progress", heard.progress},
+                                                 {"error", heard.error}, {"tracks", tracks}});
+    }
     if (exportChanged_) {
         exportChanged_ = false;
         server.publish("export.progress", exportJson(session_.exportStatus()));

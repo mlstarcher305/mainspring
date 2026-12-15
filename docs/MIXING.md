@@ -282,7 +282,8 @@ console.log(heard.tracks);   // [{ id, role: 'lead', loudness: -31.2, gain: 0.8,
 `tracks.levelByListening {tracks?}` starts the listen and returns its state; `tracks.listening {}` gives
 the progress and, once `finished`, every track that was heard with its `role`, its `loudness` in dB
 before the fader, the `gain` its fader was put at and whether that `changed` it. `track.changed` is sent
-for each fader that moves. It refuses (1004) when fewer than two tracks have clips and while an export or
+for each fader that moves, and the event `tracks.listening` carries the same state when a listen starts
+and when it ends, so a client that subscribes need not ask. It refuses (1004) when fewer than two tracks have clips and while an export or
 another listen runs; a listen that hears fewer than two tracks ends with an `error` and moves nothing.
 `project.finish {listen: true}` and `project.fromChart {listen: true}` end with this listen in place of
 the rough levels.

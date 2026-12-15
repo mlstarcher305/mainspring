@@ -447,6 +447,7 @@ describe("tracks.roughLevels", () => {
 
 describe("tracks.levelByListening", () => {
   test("example: A listen begins", () => withServer([{"method":"tracks.add","params":{"kind":"trigger","name":"Kit","clock":"a"}},{"method":"clips.addMidi","params":{"track":"t3","start":0,"length":4,"notes":[{"start":0,"length":1,"pitch":60,"velocity":0.8}]}},{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4,"notes":[{"start":0,"length":1,"pitch":72,"velocity":0.8}]}}], (s) => expectResult(s, "tracks.levelByListening", {}, {"running":true,"finished":false,"progress":0,"error":"","tracks":[]}, ["/running","/finished"])));
+  test("emits tracks.listening", () => withServer([{"method":"tracks.add","params":{"kind":"trigger","name":"Kit","clock":"a"}},{"method":"clips.addMidi","params":{"track":"t3","start":0,"length":4,"notes":[{"start":0,"length":1,"pitch":60,"velocity":0.8}]}},{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4,"notes":[{"start":0,"length":1,"pitch":72,"velocity":0.8}]}}], (s) => expectEvent(s, "tracks.levelByListening", {}, "tracks.listening")));
   test("example: With clips on fewer than two tracks it is refused", () => withServer([], (s) => expectError(s, "tracks.levelByListening", {}, 1004)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "tracks.levelByListening", { notAParam: 1 }, -32602)));
 });
