@@ -2334,7 +2334,7 @@ Sketch a whole song from a chord chart, on the tracks that are there.
 signalbox project from-chart <text> [--clock <string>]
 ```
 
-- `<text>` (string): The chart, a row or a section name per line.
+- `<text>` (string): The chart, a row or a section name per line. A first line with the key, the tempo in BPM and the meter is honoured.
 - `--clock` (string): The clock whose chords to write. Default: the first clock.
 
 Example, the band template plays a song of six sections:

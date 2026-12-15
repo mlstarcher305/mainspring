@@ -7273,3 +7273,59 @@ TEST_CASE("simpler drums and the ride pass over a fill and a crash written befor
     CHECK(s.simplerSectionDrums(verse, error) == 0);
     CHECK(s.simplerSectionDrums(verse, error, true, true) == 0);
 }
+
+TEST_CASE("a chart's first line gives a whole song its key, tempo and meter") {
+    using namespace signalbox;
+    int root = 0, numerator = 0, denominator = 0;
+    std::string scale;
+    double bpm = 0.0;
+    CHECK(Session::chartHeader("\nBb Minor, 96.5 BPM, 3/4\n\nVerse:\ni | iv\n", root, scale, bpm, numerator, denominator));
+    CHECK(root == 10);
+    CHECK(scale == "minor");
+    CHECK(bpm == doctest::Approx(96.5));
+    CHECK(numerator == 3);
+    CHECK(denominator == 4);
+    CHECK(Session::chartHeader("84 BPM", root, scale, bpm, numerator, denominator));
+    CHECK(root == -1);
+    CHECK(scale.empty());
+    CHECK(bpm == doctest::Approx(84.0));
+    CHECK(numerator == 0);
+    CHECK_FALSE(Session::chartHeader("Verse:\nC | F\n", root, scale, bpm, numerator, denominator));
+    CHECK_FALSE(Session::chartHeader("C | F BPM\n", root, scale, bpm, numerator, denominator));
+
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string clock = s.state().clocks.front().id;
+    const std::string chart = "A Minor, 90 BPM, 3/4\n\nVerse:\ni | VII | VI | V\n\nChorus:\nIII | VII | i | i\n";
+    std::vector<std::string> markers;
+    double end = 0.0;
+    std::string error;
+    const double before = s.state().clocks.front().bpm;
+    // Only a look: nothing changes, and the numerals are read in the chart's own key.
+    const size_t steps = s.history().undo.size();
+    REQUIRE(s.writeChordChart(clock, chart, 0.0, markers, end, error, false, true));
+    CHECK(s.state().clocks.front().bpm == doctest::Approx(before));
+    CHECK(s.history().undo.size() == steps);
+    // Without the header's say the numerals have no key here.
+    CHECK_FALSE(s.writeChordChart(clock, chart, 0.0, markers, end, error, false));
+    REQUIRE(s.writeChordChart(clock, chart, 0.0, markers, end, error, true, true));
+    const auto info = s.state().clocks.front();
+    CHECK(info.bpm == doctest::Approx(90.0));
+    CHECK(info.baseMeter.numerator == 3);  // the meter as set; what plays follows on the audio thread
+    CHECK(info.baseMeter.denominator == 4);
+    CHECK(info.keyAt(0.0).first == 9);
+    CHECK(info.keyAt(0.0).second == "minor");
+    CHECK(end == doctest::Approx(24.0));  // eight bars of three quarters
+    REQUIRE(info.chords.size() >= 2);
+    CHECK(info.chords[0].root == 9);
+    CHECK(info.chords[1].root == 7);
+    CHECK(info.chords[1].quarter == doctest::Approx(3.0));
+    REQUIRE(markers.size() == 2);
+    CHECK(s.markers()[1].seconds == doctest::Approx(12.0 * 60.0 / 90.0));
+    // One step takes all of it back.
+    CHECK(s.history().undo.size() == steps + 1);
+    s.undo();
+    CHECK(s.state().clocks.front().bpm == doctest::Approx(before));
+    CHECK(s.state().clocks.front().baseMeter.numerator == 4);
+    CHECK(s.markers().empty());
+}

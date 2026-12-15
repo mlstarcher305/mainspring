@@ -1638,7 +1638,10 @@ public:
     // in a row of chords is not a chord.
     // With `apply` false the chart is only read: true when it could be written, and nothing changes.
     bool writeChordChart(const std::string& clock, const std::string& text, double at, std::vector<std::string>& markers, double& end,
-                         std::string& error, bool apply = true);
+                         std::string& error, bool apply = true, bool header = false);
+    // What a chart's first line says ("G Major, 96 BPM, 3/4", as chordChart writes it): the key, the tempo
+    // and the meter, each left at -1, empty or 0 when the line does not give it. False when there is no such line.
+    static bool chartHeader(const std::string& text, int& root, std::string& scale, double& bpm, int& numerator, int& denominator);
     bool removeMarker(const std::string& id);
     // Bumped by every marker change (to notice them without a listener).
     uint64_t markersGeneration() const { return markersGen_; }

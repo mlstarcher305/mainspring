@@ -149,6 +149,11 @@ const song = await sb.project.fromChart({ text: chart });
 console.log(song.parts, song.steps, song.text);   // which part each track got, what was finished, what is left
 ```
 
+A chart that starts with a line such as `G Major, 96 BPM, 4/4` (which is how `clocks.chordChart` and
+**Copy the chord chart** begin one) brings its key, tempo and meter with it: `project.fromChart` sets them
+on the clock in the same undo step, so the `clocks.setKey` call above is only needed for a chart without
+that line.
+
 In the app: copy the chart, open a template and pick **Sketch a song from the chord chart on the
 clipboard** (right-click the timeline; it is offered while no track has a clip).
 

@@ -548,9 +548,9 @@ void SessionApi::bindMarkers() {
         std::string error;
         std::vector<std::string> ids;
         double end = 0.0;
-        if (!session_.writeChordChart(clockId, text, 0.0, ids, end, error, false)) throw ApiError(errc::InvalidValue, error, json{{"clock", clockId}});
+        if (!session_.writeChordChart(clockId, text, 0.0, ids, end, error, false, true)) throw ApiError(errc::InvalidValue, error, json{{"clock", clockId}});
         session_.beginEdit("Song from a chart");
-        const bool written = session_.writeChordChart(clockId, text, 0.0, ids, end, error);
+        const bool written = session_.writeChordChart(clockId, text, 0.0, ids, end, error, true, true);
         json parts = json::array();
         json done;
         if (written) {

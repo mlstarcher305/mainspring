@@ -374,7 +374,9 @@ markers); the log line says what was done.
 project whose tracks are still empty (a template just opened): the chart and its section markers
 (`clocks.writeChart`), a part on every track (`clips.partsFromChords`), parts sitting out by section name
 (`markers.arrangeByName`) and the finishing touches (`project.finish`). It returns the `markers`, the
-`parts` each track got, the `steps` of the finishing touches and the review of the result. It is refused
+`parts` each track got, the `steps` of the finishing touches and the review of the result. A first line such as
+`A Minor, 90 BPM, 3/4` sets the clock's key, tempo and meter in the same step, each only when the line
+gives it. It is refused
 when a track on the clock already has a clip or the chart cannot be read. In the app it is **Sketch a song
 from the chord chart on the clipboard** on the timeline's right-click menu, offered while no track has a
 clip. The guide [Sketch a song](guides/sketch-a-song.md) walks through the same steps one by one.
