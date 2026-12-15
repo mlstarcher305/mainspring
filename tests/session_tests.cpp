@@ -7030,13 +7030,14 @@ TEST_CASE("the verses and the last chorus are set apart by their names in one un
     for (int i = 0; i < 4; ++i) ids.push_back(s.addMarker(s.secondsAt(clock, i * 8.0), names[i]));
     const size_t steps = s.history().undo.size();
 
-    REQUIRE(s.varySectionsByName(rows, error) == 5);
+    REQUIRE(s.varySectionsByName(rows, error) == 7);
     CHECK(s.history().undo.size() == steps + 1);
     CHECK(s.history().undo.back() == "Set sections apart");
     std::vector<std::pair<std::string, std::string>> made;
     for (const auto& r : rows) made.emplace_back(r.marker, r.change);
     CHECK(made == std::vector<std::pair<std::string, std::string>>{
-                      {ids[0], "simpleDrums"}, {ids[2], "simpleDrums"}, {ids[2], "turnedChords"}, {ids[3], "stop"}, {ids[3], "doubled"}});
+                      {ids[0], "simpleDrums"}, {ids[2], "simpleDrums"}, {ids[2], "turnedChords"}, {ids[1], "rideCymbal"},
+                      {ids[3], "rideCymbal"}, {ids[3], "stop"}, {ids[3], "doubled"}});
     // What is heard from a quarter on, by pitch.
     auto heard = [&](const std::string& track, double from, double to) {
         std::vector<int> pitches;
@@ -7052,7 +7053,7 @@ TEST_CASE("the verses and the last chorus are set apart by their names in one un
         return pitches;
     };
     CHECK(heard(kit, 0.0, 4.0) == std::vector<int>{36, 36, 38, 38});         // the first verse without its hats
-    CHECK(heard(kit, 8.0, 9.0).size() == 3);                                 // the chorus keeps them
+    CHECK(heard(kit, 8.0, 9.0) == std::vector<int>{36, 51, 51});             // the chorus has them on the ride
     CHECK(heard(keys, 0.0, 4.0) == std::vector<int>{60, 64, 67});
     CHECK(heard(keys, 16.0, 20.0) == std::vector<int>{64, 67, 72});          // the second verse turned
     CHECK(heard(keys, 20.0, 21.0) == std::vector<int>{64, 67, 72});          // beat one before the stop
@@ -7066,4 +7067,92 @@ TEST_CASE("the verses and the last chorus are set apart by their names in one un
     CHECK(s.history().undo.size() == steps + 1);
     s.undo();
     CHECK(heard(keys, 16.0, 20.0) == std::vector<int>{60, 64, 67});
+}
+
+TEST_CASE("a section's hi-hats move to the ride cymbal") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string kit = s.addTrack("trigger", "Kit");
+    const std::string clock = s.state().tracks.front().clock;
+    std::string error;
+    std::vector<ClipNote> beat;
+    for (int e = 0; e < 32; ++e) {
+        if (e % 2 == 0) beat.push_back(ClipNote{e * 0.5, 0.25, e % 4 == 0 ? 36 : 38, 0.8f});
+        beat.push_back(ClipNote{e * 0.5, 0.25, 42, 0.6f});
+    }
+    s.addMidiClip(kit, 0.0, 16.0, beat);
+    s.addMarker(0.0, "Verse");
+    const std::string chorus = s.addMarker(s.secondsAt(clock, 8.0), "Chorus");
+    const size_t steps = s.history().undo.size();
+    CHECK(s.simplerSectionDrums(chorus, error, false, true) == 1);  // a look changes nothing
+    CHECK(s.history().undo.size() == steps);
+
+    REQUIRE(s.simplerSectionDrums(chorus, error, true, true) == 1);
+    CHECK(s.history().undo.back() == "Ride cymbal");
+    const auto clips = s.state().tracks.front().clips;
+    REQUIRE(clips.size() == 2);
+    for (const auto& c : clips) {
+        int heard = 0, hats = 0, ride = 0;
+        for (const auto& n : c.notes)
+            if (n.start >= c.offset - 1e-6 && n.start < c.offset + c.length - 1e-6) {
+                ++heard;
+                hats += n.pitch == 42;
+                ride += n.pitch == 51;
+            }
+        CHECK(heard == 24);
+        CHECK(hats == (c.start < 4.0 ? 16 : 0));
+        CHECK(ride == (c.start < 4.0 ? 0 : 16));
+    }
+    CHECK(s.simplerSectionDrums(chorus, error, true, true) == 0);
+    CHECK(s.history().undo.size() == steps + 1);
+}
+
+TEST_CASE("an answering line: chord tones climb where the highest other part rests") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string lead = s.addTrack(TrackKind::Midi, "Lead");
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string bass = s.addTrack(TrackKind::Midi, "Bass");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == keys) clock = t.clock;
+    std::string error;
+    REQUIRE(s.setChords(clock, {{0.0, 0, "maj", -1}, {4.0, 5, "maj", -1}}, error));  // C, then F
+    // Nothing to answer yet: refused, and no undo step.
+    const size_t steps = s.history().undo.size();
+    CHECK(s.clipFromChords(keys, ChordPart::Answer, 0.0, 8.0, error).empty());
+    CHECK(error.find("melody") != std::string::npos);
+    CHECK(s.history().undo.size() == steps);
+    // The bass plays throughout; the lead, higher, sings two beats of the first bar and then waits until beat 2 of the next.
+    s.addMidiClip(bass, 0.0, 8.0, {ClipNote{0.0, 8.0, 36, 0.8f}});
+    s.addMidiClip(lead, 0.0, 8.0, {ClipNote{0.0, 1.0, 76, 0.8f}, ClipNote{1.0, 1.0, 79, 0.8f}, ClipNote{5.0, 0.5, 77, 0.8f}});
+    const size_t before = s.history().undo.size();
+    const std::string id = s.clipFromChords(keys, ChordPart::Answer, 0.0, 8.0, error);
+    REQUIRE_MESSAGE(!id.empty(), error);
+    CHECK(s.history().undo.size() == before + 1);
+    for (const auto& t : s.state().tracks) {
+        if (t.id != keys) continue;
+        REQUIRE(t.clips.size() == 1);
+        const auto& c = t.clips[0];
+        CHECK(c.name == "Answer");
+        // The rest from 2 to 5: four eighths (the most a phrase takes), up C and into F as the chord changes; the rest from 5.5 to 8: four more up F.
+        REQUIRE(c.notes.size() == 8);
+        CHECK(c.notes[0].start == doctest::Approx(2.0));
+        CHECK(c.notes[0].pitch == 55);
+        CHECK(c.notes[1].pitch == 60);
+        CHECK(c.notes[2].pitch == 64);
+        CHECK(c.notes[3].start == doctest::Approx(3.5));
+        CHECK(c.notes[3].pitch == 67);
+        CHECK(c.notes[3].start + c.notes[3].length <= 4.5 + 1e-9);
+        CHECK(c.notes[4].start == doctest::Approx(5.5));
+        CHECK(c.notes[4].pitch == 57);
+        CHECK(c.notes[7].start + c.notes[7].length <= 7.5 + 1e-9);
+    }
+    s.undo();
+    for (const auto& t : s.state().tracks)
+        if (t.id == keys) CHECK(t.clips.empty());
 }

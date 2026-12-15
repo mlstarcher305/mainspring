@@ -119,10 +119,13 @@ test('the guide\'s finishing touches: fills, crashes, levels by section name and
     await ok(s, 'clips.partsFromChords', { clock });
     await ok(s, 'markers.arrangeByName', {});
     const before = (await ok(s, 'project.review', {})).findings.map((f) => f.kind);
-    for (const kind of ['flatDynamics', 'noFills', 'abruptEnd', 'evenFaders', 'allCentre']) assert.ok(before.includes(kind), kind);
+    for (const kind of ['flatDynamics', 'noFills', 'abruptEnd', 'evenFaders', 'allCentre', 'sameVerses']) assert.ok(before.includes(kind), kind);
 
+    // The verses and the last chorus are set apart first; its stop is the one bar the fills then leave alone.
+    const apart = await ok(s, 'markers.varyByName', {});
+    assert.ok(apart.sections.some((x) => x.change === 'turnedChords') && apart.sections.some((x) => x.change === 'stop'));
     const fills = await ok(s, 'markers.fillBefore', {});
-    assert.deepEqual(fills.clips.map((c) => c.start), [4, 20, 36, 52, 68], 'the bar before each section');
+    assert.deepEqual(fills.clips.map((c) => c.start), [4, 20, 36, 68], 'the bar before each section but the stop');
     const crashes = await ok(s, 'markers.crash', {});
     // The drums sit out of the intro and the outro, so the crashes mark the verses and choruses.
     assert.deepEqual(crashes.clips.map((c) => c.start), [8, 24, 40, 56]);
@@ -212,11 +215,12 @@ test('the guide\'s one call that sets the verses and the last chorus apart', () 
 
     const { sections } = await ok(s, 'markers.varyByName', {});
     assert.deepEqual(sections.map((x) => [x.name, x.change]), [
-      ['Verse', 'simpleDrums'], ['Verse', 'simpleDrums'], ['Verse', 'turnedChords'], ['Chorus', 'stop'], ['Chorus', 'doubled'],
+      ['Verse', 'simpleDrums'], ['Verse', 'simpleDrums'], ['Verse', 'turnedChords'], ['Chorus', 'rideCymbal'],
+      ['Chorus', 'rideCymbal'], ['Chorus', 'stop'], ['Chorus', 'doubled'],
     ]);
     const markers = (await ok(s, 'markers.list', {})).markers;
     assert.equal(sections[2].marker, markers[2].id, 'the second verse');
-    assert.equal(sections[3].marker, markers[3].id, 'the last chorus');
+    assert.equal(sections[5].marker, markers[3].id, 'the last chorus');
     const history = (await ok(s, 'project.history', {})).undo;
     assert.equal(history.length, before + 1);
     assert.equal(history.at(-1), 'Set sections apart');

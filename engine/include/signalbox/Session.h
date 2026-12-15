@@ -1172,7 +1172,9 @@ public:
     // clips changed (0 and no undo step when none), or -1 with `error` when
     // the marker starts no section or no drum clip plays in it.
     // With `apply` false nothing changes and the clips that would be thinned are counted.
-    int simplerSectionDrums(const std::string& markerId, std::string& error, bool apply = true);
+    // With `toRide` nothing is taken out: the closed and pedal hi-hats (42, 44) move to the ride cymbal (51)
+    // instead, the lift a chorus gets from a drummer's right hand (undo step "Ride cymbal").
+    int simplerSectionDrums(const std::string& markerId, std::string& error, bool apply = true, bool toRide = false);
     // Takes a section out with its marker (deleteTime over it). One undo step.
     bool deleteSection(const std::string& markerId, std::string& error);
     // Swaps a section with the one after it (`later`) or before it, with
@@ -1325,7 +1327,8 @@ public:
     // one step: every Verse has its drums thinned to the kick and snare
     // (`simpleDrums`), a later Verse whose pitched parts play note for note
     // what the first Verse plays gets its chords an inversion higher
-    // (`turnedChords`), and, when the song has two or more sections named
+    // (`turnedChords`), every Chorus, Refrain or Hook has its hi-hats moved
+    // to the ride cymbal (`rideCymbal`), and, when the song has two or more sections named
     // Chorus, Refrain or Hook, the last of them gets a stop before it (`stop`)
     // and its parts doubled an octave up (`doubled`). Each row of `out` is one
     // change made. A second run finds nothing left to do. One undo step,
@@ -1335,7 +1338,8 @@ public:
     struct SectionVariation {
         std::string marker, name, change;
     };
-    int varySectionsByName(std::vector<SectionVariation>& out, std::string& error);
+    // With `apply` false nothing changes: `out` gets the changes that would be made.
+    int varySectionsByName(std::vector<SectionVariation>& out, std::string& error, bool apply = true);
     // Sets how hard each section plays by its name: the choruses (and any section whose name has no rule) are
     // the measure, and an Intro, Verse, Pre-chorus, Build, Bridge, Breakdown or Outro has its note velocities
     // scaled so that it sits a set step below them. Only plain notes move; clips written as a pattern stay.

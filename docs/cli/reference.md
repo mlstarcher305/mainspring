@@ -1187,7 +1187,7 @@ signalbox clips from-chords <track> [--part <string>] [--from <number>] [--to <n
 ```
 
 - `<track>` (string): A track that holds MIDI clips. The chords are those of its clock.
-- `--part` ("chords" | "bass" | "arpeggio" | "stabs" | "offbeat" | "bassEighths" | "bassFifths" | "bassWalk" | "melody" | "line" | "bassKick" | "pedal" | "bassOctaves" | "strum"): What to write. Default chords.
+- `--part` ("chords" | "bass" | "arpeggio" | "stabs" | "offbeat" | "bassEighths" | "bassFifths" | "bassWalk" | "melody" | "line" | "bassKick" | "pedal" | "bassOctaves" | "strum" | "answer"): What to write. Default chords.
 - `--from` (number): Where the clip starts, in quarters of the track's clock. Default: the first chord.
 - `--to` (number): Where it ends. Default: the end of the bar the last chord starts in.
 - `--variation` (integer): For the `melody` part: which of eight tunes to write over the same chords. 0 is the first; the others start from another note, order the bars' rhythms differently or turn the phrases the other way. For the `arpeggio` part: the shape, 0 up (the default), 1 down, 2 up and down, 3 broken (low, top, middle, top), 4 up in sixteenths, 5 up over two octaves; 6 and 7 are 0 and 1 again. Other parts ignore it.
@@ -3952,14 +3952,14 @@ signalbox markers stagger m1 --direction in
 
 ### signalbox markers drum-feel
 
-Put a section's drums in half time or double time, or thin them to the kick and snare.
+Put a section's drums in half time or double time, thin them to the kick and snare, or move the hats to the ride.
 
 ```
 signalbox markers drum-feel <id> [--feel <string>]
 ```
 
 - `<id>` (string): The marker the section starts at.
-- `--feel` ("half" | "double" | "simple"): `half` (the default), `double` or `simple`.
+- `--feel` ("half" | "double" | "simple" | "ride"): `half` (the default), `double`, `simple` or `ride`.
 
 Example, the chorus in half time:
 

@@ -377,6 +377,17 @@ void SessionApi::bindMarkers() {
                     add("abruptStart", "The song starts with all " + std::to_string(most) + " parts at once: nothing leads into it.", json::object(),
                         "markers.addIntro");
             }
+            // A verse that comes round again exactly as it was the first time.
+            {
+                std::vector<Session::SectionVariation> would;
+                std::string ignored;
+                if (session_.varySectionsByName(would, ignored, false) > 0)
+                    for (const auto& w : would)
+                        if (w.change == "turnedChords") {
+                            add("sameVerses", w.name + " plays note for note what the first verse plays.", json{{"marker", w.marker}}, "markers.varyByName");
+                            break;
+                        }
+            }
             if (session_.markers().empty()) {
                 if (bars >= 8)
                     add("noSections", "The song is " + std::to_string(bars) + " bars long and has no markers to name its sections.", json::object(),
@@ -571,7 +582,8 @@ void SessionApi::bindMarkers() {
         find(id);
         std::string error;
         const std::string feel = p.value("feel", std::string("half"));
-        const int clips = feel == "simple" ? session_.simplerSectionDrums(id, error) : session_.sectionDrumFeel(id, feel != "double", error);
+        const int clips = feel == "simple" || feel == "ride" ? session_.simplerSectionDrums(id, error, true, feel == "ride")
+                                                             : session_.sectionDrumFeel(id, feel != "double", error);
         if (clips < 0) throw ApiError(errc::InvalidValue, error);
         return json{{"clips", clips}, {"marker", markerJson(find(id))}};
     });
