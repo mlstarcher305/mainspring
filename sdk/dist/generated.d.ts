@@ -4342,6 +4342,17 @@ export type MarkersRepeatLiftedResult = {
     /** The repeat's marker. */
     marker: Marker;
 };
+/** Parameters of markers.addIntro. */
+export interface MarkersAddIntroParams {
+    /** How many bars the intro takes. Default 4. */
+    bars?: number;
+}
+/** Result of markers.addIntro. */
+export type MarkersAddIntroResult = {
+    marker: Marker;
+    /** The tracks that rest in the intro. */
+    out: TrackId[];
+};
 /** Parameters of markers.addBridge. */
 export interface MarkersAddBridgeParams {
     /** The marker the bridge leads into. Left out: the last marker named Chorus, Refrain or Hook. */
@@ -6615,6 +6626,10 @@ export interface Methods {
         params: MarkersRepeatLiftedParams;
         result: MarkersRepeatLiftedResult;
     };
+    "markers.addIntro": {
+        params: MarkersAddIntroParams;
+        result: MarkersAddIntroResult;
+    };
     "markers.addBridge": {
         params: MarkersAddBridgeParams;
         result: MarkersAddBridgeResult;
@@ -8690,6 +8705,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         repeatLifted: (params?: MarkersRepeatLiftedParams) => Promise<MarkersRepeatLiftedResult>;
+        /**
+         * Add an intro made of the song's opening bars.
+         * A song that starts at full strength gets a way in: its first `bars` (of the first clock) are played once more before it under a new marker named Intro, and in that copy the drum tracks and the lowest pitched part rest (their clips there are muted, as `markers.muteTrack` does), so the band comes in where the song used to start. Chords, key changes, automation and everything after move later with the song. The marker the song started with moves to where it now starts; a song without one gets a marker named Section there. Nothing is muted when that would leave the intro silent. One undo step. Refused when nothing plays in those bars or the song already starts with a section named Intro.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        addIntro: (params?: MarkersAddIntroParams) => Promise<MarkersAddIntroResult>;
         /**
          * Add a bridge before the last chorus: new bars, chords of the key and a part on every track.
          * A song of verses and choruses wants to go somewhere else once before the end. This opens an empty section of `bars` bars named Bridge before the marker `before` (left out: the last marker whose name starts with Chorus, Refrain or Hook), as `markers.insertSection` does, so everything from there on moves later. It then writes four chords of the key over it on the first clock, each for a quarter of the bridge, that leave home and end on the chord that leads back: `vi | IV | ii | V` in a major key, `VI | VII | iv | V` in a minor one (`chords` returns them as written, to read or to change with `clocks.writeChords`). Last, every track gets a part from those chords, as `clips.partsFromChords` does; `clips` lists them and is empty when no track could take one. One undo step. `markers.arrangeByName` afterwards lets the drums and the lead sit out of it, and `markers.dynamicsByName` brings it down. The app has this on the timeline's menu as Add a bridge before the last chorus. Refused when no section is named for a chorus and no `before` is given, when the first clock has no key at the marker, or when the key's scale has no such chords.

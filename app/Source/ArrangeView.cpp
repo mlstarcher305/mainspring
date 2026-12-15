@@ -5226,6 +5226,20 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
             });
         m.addSubMenu("Start the song with a count-in", count, open);
     }
+    // A way in: the song's opening bars once more before it, the drums and the bass resting.
+    {
+        juce::PopupMenu intro;
+        for (const int bars : {2, 4, 8})
+            intro.addItem(bars == 2 ? "Two bars" : bars == 4 ? "Four bars" : "Eight bars", [safe, bars] {
+                if (!safe) return;
+                std::vector<std::string> resting;
+                std::string error;
+                if (safe->host_.session().addIntro(bars, resting, error).empty()) safe->host_.log("Intro: " + juce::String(error));
+                safe->markerLane_->repaint();
+                safe->repaint();
+            });
+        m.addSubMenu("Add an intro from the opening bars", intro, open);
+    }
     // Somewhere else before the last chorus: eight new bars with chords of the key and a part on every track.
     if (!host_.session().markers().empty())
         m.addItem("Add a bridge before the last chorus", open, false, [safe] {

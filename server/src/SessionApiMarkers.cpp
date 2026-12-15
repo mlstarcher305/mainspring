@@ -512,6 +512,13 @@ void SessionApi::bindMarkers() {
         if (clips < 0) throw ApiError(errc::InvalidValue, error);
         return json{{"clips", clips}, {"marker", markerJson(find(made))}};
     });
+    api_.on("markers.addIntro", [this, find](const json& p, CallContext&) {
+        std::vector<std::string> resting;
+        std::string error;
+        const std::string made = session_.addIntro(p.value("bars", 4), resting, error);
+        if (made.empty()) throw ApiError(errc::InvalidValue, error);
+        return json{{"marker", markerJson(find(made))}, {"out", resting}};
+    });
     api_.on("markers.addBridge", [this, find](const json& p, CallContext&) {
         const std::string before = p.value("before", std::string());
         if (!before.empty()) find(before);

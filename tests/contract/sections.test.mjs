@@ -557,3 +557,31 @@ test('a bridge opens before the last chorus with chords of the key and a part on
     assert.equal((await s.rpc('markers.addBridge', { before: 'm99' })).error?.code, 1001);
     assert.equal((await s.rpc('markers.addBridge', { bars: 5 })).error?.code, -32602);
   }));
+
+test("an intro is made of the song's opening bars, the drums and the bass resting", () =>
+  withServer([], async (s) => {
+    await ok(s, 'project.new', { template: 'band' });
+    const clock = 'A';
+    await ok(s, 'clocks.writeChart', { clock, text: 'Verse:\nC | Am | F | G\nChorus:\nF | G | C | G' });
+    await ok(s, 'clips.partsFromChords', { clock });
+    const before = (await ok(s, 'project.history', {})).undo.length;
+    const named = Object.fromEntries((await ok(s, 'tracks.list', {})).tracks.map((t) => [t.id, t.name]));
+
+    const done = await ok(s, 'markers.addIntro', { bars: 2 });
+    assert.deepEqual([done.marker.name, done.marker.seconds], ['Intro', 0]);
+    assert.deepEqual(done.out.map((id) => named[id]), ['Drums', 'Bass']);
+    const outline = (await ok(s, 'markers.outline', { clock })).sections;
+    assert.deepEqual(outline.map((x) => [x.name, x.bar, x.bars, x.chords]), [
+      ['Intro', 1, 2, 'C | Am'], ['Verse', 3, 4, 'C | Am | F | G'], ['Chorus', 7, 4, 'F | G | C | G'],
+    ]);
+    assert.deepEqual(outline[0].tracks.map((id) => named[id]), ['Guitar', 'Piano', 'Organ']);
+    assert.equal(outline[1].tracks.length, 5);
+    const history = (await ok(s, 'project.history', {})).undo;
+    assert.equal(history.length, before + 1);
+    assert.equal(history.at(-1), 'Add an intro');
+
+    assert.equal((await s.rpc('markers.addIntro', {})).error?.code, 1004, 'it already starts with an intro');
+    await ok(s, 'project.undo', {});
+    assert.deepEqual((await ok(s, 'markers.list', {})).markers.map((m) => [m.name, m.seconds === 0]), [['Verse', true], ['Chorus', false]]);
+    assert.equal((await s.rpc('markers.addIntro', { bars: 0 })).error?.code, -32602);
+  }));

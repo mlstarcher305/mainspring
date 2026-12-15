@@ -240,6 +240,12 @@ Right-click a marker:
   right after itself, and the repeat and everything after it go up **A semitone higher** or **A whole tone
   higher**, chords and key included. An outro after the chorus moves later and stays in the new key. Over
   the API: `markers.repeatLifted {id?, semitones?}`, where `id` picks another section to repeat.
+- **Add an intro from the opening bars**, on the same menu, gives a song that starts at full strength a
+  way in. The first **Two**, **Four** or **Eight bars** are played once more before the song under a new
+  marker named Intro, and in that copy the drums and the lowest part rest, so the band comes in where the
+  song used to start. The marker the song started with moves along with it. One undo step; refused when
+  the song already starts with a section named Intro. Over the API: `markers.addIntro {bars?}`, which
+  returns the intro's marker and the tracks that sit `out`.
 - **Add a bridge before the last chorus**, on the same menu, gives a verse and chorus song the one place it
   goes somewhere else. Eight empty bars named Bridge open before the last section called Chorus (the rest
   of the song moves later), four chords of the key are written over them that leave home and end on the

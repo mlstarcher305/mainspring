@@ -6871,3 +6871,56 @@ TEST_CASE("a section's parts are doubled an octave up, the bass and the drums le
     s.undo();
     for (const auto& t : s.state().tracks) CHECK(t.clips.size() == 1);
 }
+
+TEST_CASE("an intro is the song's opening bars once more, without the drums and the bass") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string bass = s.addTrack(TrackKind::Midi, "Bass");
+    const std::string kit = s.addTrack("trigger", "Kit");
+    const std::string clock = s.state().tracks.front().clock;
+    std::string error;
+    std::vector<std::string> out;
+    CHECK(s.addIntro(4, out, error).empty());  // nothing plays yet
+    s.addMidiClip(keys, 0.0, 32.0, {ClipNote{0.0, 4.0, 60, 0.8f}, ClipNote{16.0, 4.0, 64, 0.8f}});
+    s.addMidiClip(bass, 0.0, 32.0, {ClipNote{0.0, 4.0, 36, 0.8f}});
+    s.addMidiClip(kit, 0.0, 32.0, {ClipNote{0.0, 0.25, 36, 0.8f}});
+    const std::string verse = s.addMarker(0.0, "Verse");
+    CHECK(s.addIntro(40, out, error).empty());
+    const size_t steps = s.history().undo.size();
+
+    const std::string intro = s.addIntro(4, out, error);
+    REQUIRE(!intro.empty());
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(s.history().undo.back() == "Add an intro");
+    CHECK(out == std::vector<std::string>{kit, bass});
+    REQUIRE(s.markers().size() == 2);
+    for (const auto& m : s.markers()) {
+        if (m.id == intro) {
+            CHECK(m.name == "Intro");
+            CHECK(m.seconds == doctest::Approx(0.0));
+        }
+        if (m.id == verse) CHECK(m.seconds == doctest::Approx(s.secondsAt(clock, 16.0)));
+    }
+    // Each track: a piece over the intro, muted on the kit and the bass, and the song after it.
+    for (const auto& t : s.state().tracks) {
+        double end = 0.0;
+        for (const auto& c : t.clips) {
+            end = std::max(end, c.start + c.length);
+            if (c.start < 16.0 - 1e-6) {
+                CHECK(c.start + c.length <= 16.0 + 1e-6);
+                CHECK(c.muted == (t.id != keys));
+            } else {
+                CHECK(!c.muted);
+            }
+        }
+        CHECK(end == doctest::Approx(48.0));
+    }
+    // A song that starts with an intro does not get another.
+    CHECK(s.addIntro(4, out, error).empty());
+    s.undo();
+    CHECK(s.markers().size() == 1);
+    for (const auto& t : s.state().tracks) CHECK(t.clips.size() == 1);
+}

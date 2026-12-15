@@ -17953,7 +17953,7 @@
             },
             {
               "name": "length",
-              "value": 1e-7
+              "value": 1e-07
             }
           ],
           "x-setup": [
@@ -29346,6 +29346,156 @@
         {
           "name": "Without a section named for a chorus it is refused",
           "params": [],
+          "x-error": 1004
+        }
+      ]
+    },
+    {
+      "name": "markers.addIntro",
+      "summary": "Add an intro made of the song's opening bars.",
+      "description": "A song that starts at full strength gets a way in: its first `bars` (of the first clock) are played once more before it under a new marker named Intro, and in that copy the drum tracks and the lowest pitched part rest (their clips there are muted, as `markers.muteTrack` does), so the band comes in where the song used to start. Chords, key changes, automation and everything after move later with the song. The marker the song started with moves to where it now starts; a song without one gets a marker named Section there. Nothing is muted when that would leave the intro silent. One undo step. Refused when nothing plays in those bars or the song already starts with a section named Intro.",
+      "params": [
+        {
+          "name": "bars",
+          "description": "How many bars the intro takes. Default 4.",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16,
+            "default": 4
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "marker",
+            "out"
+          ],
+          "properties": {
+            "marker": {
+              "$ref": "#/components/schemas/Marker"
+            },
+            "out": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/TrackId"
+              },
+              "description": "The tracks that rest in the intro."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed",
+        "markers.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "Two bars of intro without the drums",
+          "params": [
+            {
+              "name": "bars",
+              "value": 2
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "tracks.add",
+              "params": {
+                "kind": "trigger",
+                "name": "Kit",
+                "clock": "a"
+              }
+            },
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "t3",
+                "start": 0,
+                "length": 16,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 0.25,
+                    "pitch": 36
+                  }
+                ]
+              }
+            },
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 16,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 4,
+                    "pitch": 60
+                  }
+                ]
+              }
+            },
+            {
+              "method": "markers.add",
+              "params": {
+                "seconds": 0,
+                "name": "Verse"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "marker": {
+                "colour": 0,
+                "end": null,
+                "id": "m2",
+                "name": "Intro",
+                "seconds": 0
+              },
+              "out": [
+                "t3"
+              ]
+            }
+          },
+          "x-check": [
+            "/marker/name",
+            "/out"
+          ]
+        },
+        {
+          "name": "A song that already starts with an intro is left alone",
+          "params": [],
+          "x-setup": [
+            {
+              "method": "markers.add",
+              "params": {
+                "seconds": 0,
+                "name": "Intro"
+              }
+            }
+          ],
           "x-error": 1004
         }
       ]

@@ -17120,6 +17120,73 @@ await ms.markers.repeatLifted();
 // error 1004
 ```
 
+### markers.addIntro
+
+Add an intro made of the song's opening bars. A song that starts at full strength gets a way in: its first `bars` (of the first clock) are played once more before it under a new marker named Intro, and in that copy the drum tracks and the lowest pitched part rest (their clips there are muted, as `markers.muteTrack` does), so the band comes in where the song used to start. Chords, key changes, automation and everything after move later with the song. The marker the song started with moves to where it now starts; a song without one gets a marker named Section there. Nothing is muted when that would leave the intro silent. One undo step. Refused when nothing plays in those bars or the song already starts with a section named Intro.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `bars` | `number` | no | How many bars the intro takes. Default 4. (≥ 1, ≤ 16) |
+
+Result: `{ marker: Marker; /** The tracks that rest in the intro. */ out: TrackId[]; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`, `markers.changed`
+
+Example, Two bars of intro without the drums (after tracks.add, clips.addMidi, clips.addMidi, markers.add):
+
+```ts
+await ms.markers.addIntro({ bars: 2 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.addIntro",
+  "params": {
+    "bars": 2
+  }
+}
+```
+
+```json
+{
+  "marker": {
+    "colour": 0,
+    "end": null,
+    "id": "m2",
+    "name": "Intro",
+    "seconds": 0
+  },
+  "out": [
+    "t3"
+  ]
+}
+```
+
+Example, A song that already starts with an intro is left alone (after markers.add):
+
+```ts
+await ms.markers.addIntro();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.addIntro",
+  "params": {}
+}
+```
+
+```json
+// error 1004
+```
+
 ### markers.addBridge
 
 Add a bridge before the last chorus: new bars, chords of the key and a part on every track. A song of verses and choruses wants to go somewhere else once before the end. This opens an empty section of `bars` bars named Bridge before the marker `before` (left out: the last marker whose name starts with Chorus, Refrain or Hook), as `markers.insertSection` does, so everything from there on moves later. It then writes four chords of the key over it on the first clock, each for a quarter of the bridge, that leave home and end on the chord that leads back: `vi | IV | ii | V` in a major key, `VI | VII | iv | V` in a minor one (`chords` returns them as written, to read or to change with `clocks.writeChords`). Last, every track gets a part from those chords, as `clips.partsFromChords` does; `clips` lists them and is empty when no track could take one. One undo step. `markers.arrangeByName` afterwards lets the drums and the lead sit out of it, and `markers.dynamicsByName` brings it down. The app has this on the timeline's menu as Add a bridge before the last chorus. Refused when no section is named for a chorus and no `before` is given, when the first clock has no key at the marker, or when the key's scale has no such chords.

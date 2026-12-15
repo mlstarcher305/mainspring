@@ -1108,6 +1108,16 @@ public:
     // repeat's marker in `marker`; -1 with `error` when no section is named
     // for a chorus, the marker starts no section, or it holds no clips.
     int repeatSectionLifted(const std::string& markerId, int semitones, std::string& marker, std::string& error);
+    // An intro made of the song's own opening: its first `bars` (1 to 16, of
+    // the first clock) are played once more before the song (duplicateTime)
+    // under a new marker "Intro", and in that copy the drum tracks and the
+    // lowest pitched part rest (muteSectionTrack), unless that would leave
+    // it silent. The marker the song started with moves to where the song now
+    // starts; without one a marker "Section" is put there. One undo step,
+    // "Add an intro". Returns the intro's marker id and the resting tracks in
+    // `out`; empty with `error` when nothing plays in those bars or the song
+    // already starts with a section named Intro.
+    std::string addIntro(int bars, std::vector<std::string>& out, std::string& error);
     // A bridge before a chorus: an empty section of `bars` bars (4, 8 or 16)
     // named Bridge opens before the marker (`beforeMarkerId`; empty: the last
     // marker named Chorus, Refrain or Hook), gets four chords of the key that

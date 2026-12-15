@@ -8678,6 +8678,32 @@ export const commands = [
   },
   {
     "namespace": "markers",
+    "verb": "add-intro",
+    "method": "markers.addIntro",
+    "summary": "Add an intro made of the song's opening bars.",
+    "description": "A song that starts at full strength gets a way in: its first `bars` (of the first clock) are played once more before it under a new marker named Intro, and in that copy the drum tracks and the lowest pitched part rest (their clips there are muted, as `markers.muteTrack` does), so the band comes in where the song used to start. Chords, key changes, automation and everything after move later with the song. The marker the song started with moves to where it now starts; a song without one gets a marker named Section there. Nothing is muted when that would leave the intro silent. One undo step. Refused when nothing plays in those bars or the song already starts with a section named Intro.",
+    "params": [
+      {
+        "name": "bars",
+        "flag": "bars",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "How many bars the intro takes. Default 4."
+      }
+    ],
+    "example": {
+      "name": "Two bars of intro without the drums",
+      "argv": [
+        "markers",
+        "add-intro",
+        "--bars",
+        "2"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
     "verb": "add-bridge",
     "method": "markers.addBridge",
     "summary": "Add a bridge before the last chorus: new bars, chords of the key and a part on every track.",

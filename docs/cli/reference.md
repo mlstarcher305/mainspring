@@ -3865,6 +3865,22 @@ Example, the chorus once more, a tone up:
 signalbox markers repeat-lifted
 ```
 
+### signalbox markers add-intro
+
+Add an intro made of the song's opening bars.
+
+```
+signalbox markers add-intro [--bars <integer>]
+```
+
+- `--bars` (integer): How many bars the intro takes. Default 4.
+
+Example, two bars of intro without the drums:
+
+```sh
+signalbox markers add-intro --bars 2
+```
+
 ### signalbox markers add-bridge
 
 Add a bridge before the last chorus: new bars, chords of the key and a part on every track.

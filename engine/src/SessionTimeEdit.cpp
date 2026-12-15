@@ -392,6 +392,77 @@ const SitOutRule* sitOutRule(const std::string& name) {
 }
 }  // namespace
 
+std::string Session::addIntro(int bars, std::vector<std::string>& out, std::string& error) {
+    out.clear();
+    const auto clocks = state().clocks;
+    if (bars < 1 || bars > 16) {
+        error = "An intro is 1 to 16 bars";
+        return {};
+    }
+    if (clocks.empty()) {
+        error = "There is no clock to count the bars on";
+        return {};
+    }
+    const auto& info = clocks.front();
+    const Meter meter = info.map ? info.map->meterAt(0.0) : Meter{info.numerator, info.denominator};
+    const double length = secondsAt(info.id, bars * meter.quartersPerBar());
+    MarkerInfo first;
+    for (const auto& m : markers_)
+        if (m.seconds < 1e-3) first = m;
+    if (const SitOutRule* rule = first.id.empty() ? nullptr : sitOutRule(first.name); rule && std::string(rule->word) == "intro") {
+        error = "The song already starts with an intro";
+        return {};
+    }
+    // The parts the opening bars hold: the drums and the lowest pitched part will rest.
+    std::vector<std::string> playing, resting;
+    std::string bass;
+    double bassPitch = 48.0;
+    for (const auto& t : tracks_) {
+        const auto refs = clipsBetween({t.id}, 0.0, length);
+        if (refs.empty()) continue;
+        playing.push_back(t.id);
+        if (t.kind == "trigger" || (t.kind == "midi" && !transposesWithSong(t.id))) {
+            resting.push_back(t.id);
+            continue;
+        }
+        if (t.kind != "midi") continue;
+        double sum = 0.0;
+        int count = 0;
+        for (const auto& r : refs)
+            for (const auto& c : t.clips)
+                if (c.id == r.clip)
+                    for (const auto& n : c.notes) sum += n.pitch, ++count;
+        if (count > 0 && sum / count < bassPitch) bassPitch = sum / count, bass = t.id;
+    }
+    if (playing.empty()) {
+        error = "Nothing plays in the song's first bars to make an intro of";
+        return {};
+    }
+    if (!bass.empty()) resting.push_back(bass);
+    EditScope editScope(*this, "Add an intro");
+    if (!duplicateTime(0.0, length, error)) return {};
+    // The section the song used to start with now starts after the intro.
+    if (!first.id.empty()) {
+        for (auto m : markers_)
+            if (m.id == first.id) {
+                if (m.end > m.seconds) m.end += length;
+                m.seconds = length;
+                updateMarker(m, error, true);
+            }
+    } else {
+        addMarker(length, "Section");
+    }
+    const std::string intro = addMarker(0.0, "Intro", 0);
+    // Never a silent intro: something has to be left playing.
+    if (resting.size() < playing.size())
+        for (const auto& track : resting) {
+            std::string ignored;
+            if (muteSectionTrack(intro, track, true, ignored) > 0) out.push_back(track);
+        }
+    error.clear();
+    return intro;
+}
+
 std::vector<std::string> Session::sketchSong(const std::string& markerId, std::string& error, const std::string& form,
                                              const std::vector<std::string>& names) {
     double a = 0.0, b = 0.0;
