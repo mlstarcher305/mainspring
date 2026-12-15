@@ -370,6 +370,12 @@ changes nothing. It returns the `steps` it took and the review as it stands afte
 **Give the song its finishing touches** on the timeline's right-click menu (shown once the song has
 markers); the log line says what was done.
 
+Both `project.finish` and `project.fromChart` take `listen: true` to set that first balance by ear
+instead of by the tracks' names ([Mixing](MIXING.md#by-ear)): the other steps are made first, then
+`tracks.levelByListening` starts, the result says `listening: true`, and the faders move when the render
+ends, as an undo step of their own. The app's two menu items work this way, so the faders settle a
+moment after the song appears.
+
 `project.fromChart {text, clock?}` goes all the way from a chord chart to a song in one undo step, on a
 project whose tracks are still empty (a template just opened): the chart and its section markers
 (`clocks.writeChart`), a part on every track (`clips.partsFromChords`), parts sitting out by section name

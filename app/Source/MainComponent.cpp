@@ -1668,7 +1668,7 @@ void MainComponent::finishSong() {
     if (!api_) return;
     try {
         api::CallContext ctx;
-        const api::json done = api_->api().call("project.finish", api::json::object(), ctx);
+        const api::json done = api_->api().call("project.finish", api::json{{"listen", true}}, ctx);
         // What was done, in a line: "Finishing touches: fills, crashes, an ending".
         const std::pair<const char*, const char*> words[] = {{"setApart", "sections set apart"}, {"fills", "fills"},      {"crashes", "crashes"},
                                                              {"dynamics", "levels by section"},  {"ending", "an ending"}, {"pans", "tracks panned apart"},
@@ -1676,7 +1676,7 @@ void MainComponent::finishSong() {
         juce::StringArray said;
         for (const auto& step : done["steps"])
             for (const auto& [key, word] : words)
-                if (step["step"] == key) said.add(word);
+                if (step["step"] == key) said.add(key == std::string("levels") && done.value("listening", false) ? "levels by ear to follow" : word);
         log(said.isEmpty() ? juce::String("The song already has its finishing touches") : "Finishing touches: " + said.joinIntoString(", "));
     } catch (const std::exception& e) {
         log("Finishing touches: " + juce::String(e.what()));
@@ -1687,7 +1687,7 @@ void MainComponent::songFromChart(const juce::String& chart) {
     if (!api_) return;
     try {
         api::CallContext ctx;
-        const api::json made = api_->api().call("project.fromChart", api::json{{"text", chart.toStdString()}}, ctx);
+        const api::json made = api_->api().call("project.fromChart", api::json{{"text", chart.toStdString()}, {"listen", true}}, ctx);
         const int sections = static_cast<int>(made["markers"].size()), parts = static_cast<int>(made["parts"].size());
         log("Sketched a song: " + juce::String(sections) + (sections == 1 ? " section, " : " sections, ") + juce::String(parts) + (parts == 1 ? " part" : " parts"));
     } catch (const std::exception& e) {

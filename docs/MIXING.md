@@ -284,6 +284,8 @@ the progress and, once `finished`, every track that was heard with its `role`, i
 before the fader, the `gain` its fader was put at and whether that `changed` it. `track.changed` is sent
 for each fader that moves. It refuses (1004) when fewer than two tracks have clips and while an export or
 another listen runs; a listen that hears fewer than two tracks ends with an `error` and moves nothing.
+`project.finish {listen: true}` and `project.fromChart {listen: true}` end with this listen in place of
+the rough levels.
 For agents: use this one once the tracks have their instruments, and `tracks.roughLevels` when there is
 nothing to hear yet.
 

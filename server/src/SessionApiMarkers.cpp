@@ -491,7 +491,7 @@ void SessionApi::bindMarkers() {
     api_.on("project.review", [review](const json&, CallContext&) { return review(); });
     // The finishing touches a sketch still lacks, in one undo step: only what the review and the tools' own
     // looks say is still to do, so a second call changes nothing.
-    const auto finish = [this, review]() -> json {
+    const auto finish = [this, review](bool listen) -> json {
         const json before = review();
         const auto found = [&](const char* kind) {
             for (const auto& f : before["findings"])
@@ -508,7 +508,11 @@ void SessionApi::bindMarkers() {
         const auto did = [&](const char* step, const char* method, int count) {
             if (count > 0) steps.push_back({{"step", step}, {"method", method}, {"count", count}});
         };
-        if (vary || dynamics || fills || ending || pans || faders) {
+        // The balance by ear instead of by name, when asked for and nothing else is rendering: it starts once
+        // the other steps are in, and its faders come as an undo step of their own when it ends.
+        const bool byEar = listen && faders && !session_.exportStatus().running && !session_.listenStatus().running;
+        const int toLevel = byEar ? static_cast<int>(session_.roughLevels({}, error, false).size()) : 0;
+        if (vary || dynamics || fills || ending || pans || (faders && !byEar)) {
             session_.beginEdit("Finishing touches");
             if (vary) did("setApart", "markers.varyByName", session_.varySectionsByName(apart, error));
             if (fills) {
@@ -521,14 +525,17 @@ void SessionApi::bindMarkers() {
                 did("ending", "clips.addEnding", static_cast<int>(session_.addEnding(session_.state().clocks.front().id, 2, error).size()));
             did("dynamics", "markers.dynamicsByName", session_.dynamicsBySectionNames(levels, error));
             if (pans) did("pans", "tracks.spreadPans", static_cast<int>(session_.spreadPans({}, 0.6, error).size()));
-            if (faders) did("levels", "tracks.roughLevels", static_cast<int>(session_.roughLevels({}, error).size()));
+            if (faders && !byEar) did("levels", "tracks.roughLevels", static_cast<int>(session_.roughLevels({}, error).size()));
             session_.endEdit();
         }
+        const bool listening = byEar && session_.levelByListening({}, error);
+        if (listening) did("levels", "tracks.levelByListening", std::max(1, toLevel));
         json after = review();
         after["steps"] = steps;
+        after["listening"] = listening;
         return after;
     };
-    api_.on("project.finish", [finish](const json&, CallContext&) { return finish(); });
+    api_.on("project.finish", [finish](const json& p, CallContext&) { return finish(p.value("listen", false)); });
     // From a chord chart to a whole song on the tracks that are there, in one undo step: the chart and its
     // sections, a part on every track, the parts sitting out by section name, and the finishing touches.
     api_.on("project.fromChart", [this, find, finish](const json& p, CallContext&) {
@@ -558,7 +565,7 @@ void SessionApi::bindMarkers() {
             for (const auto& w : session_.partsFromChords(clockId, -1.0, -1.0, ignored)) parts.push_back({{"track", w.track}, {"part", w.part}});
             std::vector<Session::SectionSitOut> rows;
             session_.arrangeBySectionNames(rows, ignored);
-            done = finish();
+            done = finish(p.value("listen", false));
         }
         session_.endEdit();
         if (!written) throw ApiError(errc::InvalidValue, error, json{{"clock", clockId}});

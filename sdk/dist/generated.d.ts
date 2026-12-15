@@ -3335,6 +3335,11 @@ export type ProjectReviewResult = {
     }>;
     text: string;
 };
+/** Parameters of project.finish. */
+export interface ProjectFinishParams {
+    /** Set the levels by ear instead of by name: `tracks.levelByListening` starts when the other steps are in. Default false. */
+    listen?: boolean;
+}
 /** Result of project.finish. */
 export type ProjectFinishResult = {
     /** What was done, in order. */
@@ -3357,6 +3362,8 @@ export type ProjectFinishResult = {
         percent?: number;
     }>;
     text: string;
+    /** A listen for the levels was started (`listen`): ask `tracks.listening` until it has finished. */
+    listening: boolean;
 };
 /** Parameters of project.fromChart. */
 export interface ProjectFromChartParams {
@@ -3364,6 +3371,8 @@ export interface ProjectFromChartParams {
     text: string;
     /** The clock whose chords to write. Default: the first clock. */
     clock?: ClockId;
+    /** Set the levels by ear instead of by name: `tracks.levelByListening` starts when the other steps are in. Default false. */
+    listen?: boolean;
 }
 /** Result of project.fromChart. */
 export type ProjectFromChartResult = {
@@ -3397,6 +3406,8 @@ export type ProjectFromChartResult = {
         percent?: number;
     }>;
     text: string;
+    /** A listen for the levels was started (`listen`): ask `tracks.listening` until it has finished. */
+    listening: boolean;
 };
 /** Parameters of project.new. */
 export interface ProjectNewParams {
@@ -6399,7 +6410,7 @@ export interface Methods {
         result: ProjectReviewResult;
     };
     "project.finish": {
-        params: Record<string, never>;
+        params: ProjectFinishParams;
         result: ProjectFinishResult;
     };
     "project.fromChart": {
@@ -8560,13 +8571,13 @@ export declare class GeneratedApi {
         review: () => Promise<ProjectReviewResult>;
         /**
          * Give a sketched song its finishing touches in one step.
-         * Does what `project.review` would send a script to do, for the findings that have one plain answer, as a single undo step ("Finishing touches"). In this order, and each only when it is still to do: the verses and the last chorus are set apart (`markers.varyByName`); when the drums play straight into every section (`noFills`) a fill is written before each section and a crash where the drums start one (`markers.fillBefore`, `markers.crash`); a song that just stops (`abruptEnd`) gets a held last chord of two bars (`clips.addEnding`); the sections are levelled by their names (`markers.dynamicsByName`); and a mix nobody has started gets a first stereo picture and a first balance (`allCentre`: `tracks.spreadPans`; `evenFaders`: `tracks.roughLevels`). `steps` lists what was done, each with the method it stands for and a `count` (changes, clips, notes or tracks, as that method counts them); it is empty, and no undo step is taken, when there was nothing to do, so a second call changes nothing. `findings` and `text` are the review afterwards: what is left is for a person to decide (a tune to write, an empty track, notes that are all hit equally hard). It goes by names, notes and settings, not by listening.
+         * Does what `project.review` would send a script to do, for the findings that have one plain answer, as a single undo step ("Finishing touches"). In this order, and each only when it is still to do: the verses and the last chorus are set apart (`markers.varyByName`); when the drums play straight into every section (`noFills`) a fill is written before each section and a crash where the drums start one (`markers.fillBefore`, `markers.crash`); a song that just stops (`abruptEnd`) gets a held last chord of two bars (`clips.addEnding`); the sections are levelled by their names (`markers.dynamicsByName`); and a mix nobody has started gets a first stereo picture and a first balance (`allCentre`: `tracks.spreadPans`; `evenFaders`: `tracks.roughLevels`). `steps` lists what was done, each with the method it stands for and a `count` (changes, clips, notes or tracks, as that method counts them); it is empty, and no undo step is taken, when there was nothing to do, so a second call changes nothing. `findings` and `text` are the review afterwards: what is left is for a person to decide (a tune to write, an empty track, notes that are all hit equally hard). It goes by names, notes and settings, not by listening. With `listen` the last step, the levels, is done by ear when it is needed: the other steps are made first, then `tracks.levelByListening` starts and `listening` is true; its faders arrive when the render ends, as an undo step of their own ("Levels by listening"), so `findings` may still name `evenFaders` until then. Without it, or while an export or another listen runs, the levels are the rough ones by name.
          * Errors: ShowLocked.
          */
-        finish: () => Promise<ProjectFinishResult>;
+        finish: (params?: ProjectFinishParams) => Promise<ProjectFinishResult>;
         /**
          * Sketch a whole song from a chord chart, on the tracks that are there.
-         * One call from a chart to something to listen to, as a single undo step ("Song from a chart"). The chart is written from the start of the clock with a marker for each section it names (`clocks.writeChart`: rows of chords, four bars to a line or with bar lines, and lines such as `Verse:` between them); every track gets a part from the chords, picked by the track's name, the drum track a beat (`clips.partsFromChords`); the parts sit out by section name, so the intro and the verses are thinner than the choruses (`markers.arrangeByName`); and the song gets its finishing touches (`project.finish`). `markers` are the sections, `parts` says which part each track got, `steps` what the finishing touches did, and `findings` and `text` are the review of the result: what is left is for a person, as a rule the tune. A first line such as `A Minor, 90 BPM, 3/4` (what `clocks.chordChart` writes at the top) sets the clock's key, tempo and meter as part of the same step, each only when the line gives it; without one, set the tempo and the key first (`clocks.setKey`; a chart written in Roman numerals needs a key). It is for a project whose tracks are still empty, such as a template just opened: refused when a track on the clock already has a clip, when no track there holds MIDI, or when the chart cannot be read.
+         * One call from a chart to something to listen to, as a single undo step ("Song from a chart"). The chart is written from the start of the clock with a marker for each section it names (`clocks.writeChart`: rows of chords, four bars to a line or with bar lines, and lines such as `Verse:` between them); every track gets a part from the chords, picked by the track's name, the drum track a beat (`clips.partsFromChords`); the parts sit out by section name, so the intro and the verses are thinner than the choruses (`markers.arrangeByName`); and the song gets its finishing touches (`project.finish`). `markers` are the sections, `parts` says which part each track got, `steps` what the finishing touches did, and `findings` and `text` are the review of the result: what is left is for a person, as a rule the tune. A first line such as `A Minor, 90 BPM, 3/4` (what `clocks.chordChart` writes at the top) sets the clock's key, tempo and meter as part of the same step, each only when the line gives it; without one, set the tempo and the key first (`clocks.setKey`; a chart written in Roman numerals needs a key). It is for a project whose tracks are still empty, such as a template just opened: refused when a track on the clock already has a clip, when no track there holds MIDI, or when the chart cannot be read. With `listen` the last step, the levels, is done by ear when it is needed: the other steps are made first, then `tracks.levelByListening` starts and `listening` is true; its faders arrive when the render ends, as an undo step of their own ("Levels by listening"), so `findings` may still name `evenFaders` until then. Without it, or while an export or another listen runs, the levels are the rough ones by name.
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         fromChart: (params: ProjectFromChartParams) => Promise<ProjectFromChartResult>;

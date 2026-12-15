@@ -66,3 +66,47 @@ test('the faders are set by how loud each part was heard, in one undo step, and 
     await ok(s, 'project.undo', {});
     assert.equal((await ok(s, 'tracks.list', {})).tracks.find((t) => t.id === 'drums').gain, 0.8);
   }));
+
+test('the finishing touches end with the levels set by ear when asked to listen', () =>
+  withServer([], async (s) => {
+    // Four parts with their faders untouched, all in the middle: the review wants a first mix.
+    const names = ['Kit', 'Bass', 'Keys', 'Lead'];
+    const made = [];
+    for (const name of names) made.push(await ok(s, 'tracks.add', { kind: name === 'Kit' ? 'trigger' : 'midi', name, clock: 'a' }));
+    const [kit, bass, keys, lead] = made.map((t) => t.id);
+    const notes = (pitch, velocity) => [0, 1, 2, 3].map((start) => ({ start, length: 1, pitch, velocity }));
+    await ok(s, 'clips.addMidi', { track: kit, start: 0, length: 4, notes: notes(36, 0.8) });
+    await ok(s, 'clips.addMidi', { track: bass, start: 0, length: 4, notes: notes(40, 0.8) });
+    await ok(s, 'clips.addMidi', { track: keys, start: 0, length: 4, notes: notes(60, 0.95) });
+    await ok(s, 'clips.addMidi', { track: lead, start: 0, length: 4, notes: notes(72, 0.3) });
+    assert.ok((await ok(s, 'project.review', {})).findings.some((f) => f.kind === 'evenFaders'));
+    const before = (await ok(s, 'project.history', {})).undo.length;
+
+    const done = await ok(s, 'project.finish', { listen: true });
+    assert.equal(done.listening, true);
+    const levels = done.steps.find((x) => x.step === 'levels');
+    assert.equal(levels.method, 'tracks.levelByListening');
+    assert.equal(done.steps.at(-1), levels);   // it comes last, after the pans
+    assert.ok(done.steps.some((x) => x.step === 'pans'));
+    // The other steps are one undo step already; the faders have not moved yet.
+    assert.deepEqual((await ok(s, 'project.history', {})).undo.slice(before), ['Finishing touches']);
+
+    const st = await heard(s);
+    assert.equal(st.error, '');
+    assert.ok(st.tracks.length >= 3 && st.tracks.some((t) => t.changed));
+    assert.deepEqual((await ok(s, 'project.history', {})).undo.slice(before), ['Finishing touches', 'Levels by listening']);
+    assert.ok(!(await ok(s, 'project.review', {})).findings.some((f) => f.kind === 'evenFaders'));
+    // Nothing is left to do: no steps, no new listen, no undo step.
+    const again = await ok(s, 'project.finish', { listen: true });
+    assert.deepEqual(again.steps, []);
+    assert.equal(again.listening, false);
+    assert.equal((await ok(s, 'project.history', {})).undo.length, before + 2);
+
+    // Without the option the levels are the rough ones, inside the one step.
+    await ok(s, 'project.undo', {});
+    await ok(s, 'project.undo', {});
+    const rough = await ok(s, 'project.finish', {});
+    assert.equal(rough.listening, false);
+    assert.equal(rough.steps.find((x) => x.step === 'levels').method, 'tracks.roughLevels');
+    assert.deepEqual((await ok(s, 'project.history', {})).undo.slice(before), ['Finishing touches']);
+  }));

@@ -258,6 +258,10 @@ All seven come as one call too, which does only what is still to do and takes on
 const { steps, text } = await sb.project.finish({});   // steps: what it did; text: what the review still says
 ```
 
+Once the tracks have the instruments they will keep, `sb.project.finish({ listen: true })` sets the levels
+by ear: the last step then starts `tracks.levelByListening`, and `tracks.listening` says when the
+faders have moved.
+
 What the review still lists after these is the tune: the Vocal track is empty (`emptyTracks`) and no part
 carries a melody (`noTune`). Record one, or sketch one as in "A tune and its answer" above.
 
