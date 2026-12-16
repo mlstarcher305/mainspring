@@ -436,6 +436,16 @@ menu writes; without it the chart stops after the second chorus), which only ret
 signalbox call project.stockChart '{"style": "shuffle", "root": 4}'
 ```
 
+`project.review` also looks at the mix meter: `mixOver` says the mix went over full scale the last time the song
+played (its `peak` is the highest true peak since the meters were reset, in dBTP), and names
+`tracks.levelByListening`, which sets the faders with room at the top. It is the one finding that needs the
+song to have been played.
+
+`project.styles {}` lists the styles for a script or an agent choosing one: each row has the style's `id`, its
+drum `beat`, the `chords` and `bass` parts it plays, whether it is `swung`, the `beats` of the bar it needs
+(4 fits any bar that is not three quarters long), and the `bpm`, `meter` and `minor` of its stock chart with
+the number of `charts` it has.
+
 A song that already plays can change its feel without starting over. **Play the song as** (right-click the
 timeline; it is there once the drums play one of the styles' beats, with a tick beside the feel the song has
 now) writes the beat, the chords and the bass again where they stand: every drum clip named for a style's
@@ -448,6 +458,12 @@ cannot become any of them and none of them can become anything else: those rows 
 Notes changed by hand in a Chords or Bass line clip are replaced, so it is one to use before the detail
 work; it is one undo step. Over the API: `project.restyle {style, clock?}` returns the `style`, the one it
 `was` and the `clips` written, and refuses a song already in that style or one with nothing a style decides.
+
+The song keeps its tempo unless you ask. **At the feel's own tempo**, the last row of that menu, is a switch
+that stays on until you turn it off: with it a song played as a ballad also drops to 72 BPM and one played as
+a trap beat goes to 140, in the same undo step. A clock with tempo changes, a link or an outside sync keeps
+its tempo either way. Over the API it is `tempo: true` on `project.restyle`, whose result then has the `bpm`
+the clock ends on.
 
 ```sh
 signalbox call project.restyle '{"style": "bossa"}'

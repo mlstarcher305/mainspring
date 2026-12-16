@@ -11217,11 +11217,11 @@ await ms.project.describe();
 
 ### project.review
 
-List what stands out in the project: silent parts, missing key or chords, notes outside the key. A second pair of ears for a script or an agent between edits. Each finding has a `kind`, a line of `text`, the ids it is about and the `method` that usually deals with it (null when there is none): `noInstrument` (a track has notes and nothing in its first slot), `mutedTrack` (a muted track holds clips), `emptyTracks` (tracks without clips beside tracks with them), `sameSound` (three or more tracks with notes still play the instrument every new track starts with; `tracks` names them and `tracks.instrumentsByName` gives each one that fits its name), `noKey` and `noChords` (a clock's pitched parts play and it has no key, or no chord, written), `outOfKey` (a pitched track spends a fifth or more of its notes' time outside the clock's key; `percent` says how much; not reported on clocks with key changes), `noBass` and `lowClash` (on a clock with three or more pitched parts, none of them plays mostly below C3, or two or more do; `tracks` names the ones that crowd the low end and `clips.foldNotes` moves one up), `noTune` (a clock with chords and three or more pitched parts has no part above the bass that moves one note at a time, and no audio clip that might be the singer; `clips.fromChords` with the part `melody` sketches one), `flatDynamics` (a track's sixteen or more notes, outside clips written as a pattern, all have one velocity; `clips.humanize` or `clips.setVelocities` gives them life), `noSections` (eight bars or more and no marker; `markers.fromClips` finds the sections where the tracks change and `markers.writeForm` writes them from text), `emptySection` (nothing plays in a section that is not the last) and `sameThroughout` (three or more sections with the same two or more tracks playing in each), which `markers.arrangeByName` deals with when a section is called Intro, Verse, Bridge, Outro or the like, and `markers.breakDown` section by section otherwise. `noFills` names a drum `track` that plays straight into two or more sections with no fill before any of them (no short clip ending on a marker, no beat with a fill written in); `markers.fillBefore` writes them. `abruptEnd` says a song of eight bars or more stops with two or more tracks playing to the last moment and nothing closing it (no clip named Ending, no fade to silence, no tempo change); `clips.addEnding` writes a held last chord, `markers.fadeOutEnding` a repeat that fades and `clocks.slowEnding` slows into the end. `abruptStart` says a song of sixteen bars or more with two or more sections opens with every part it has, three or more, and its first section is not called an intro; `markers.addIntro` puts the opening bars before it with the drums and the bass resting. `sameVerses` names the `marker` of a later section called Verse whose pitched parts play note for note what the first Verse plays; `markers.varyByName` turns its chords and sets the verses and the last chorus apart. `sameChords` names the `marker` of the first section called Chorus (or Refrain, or Hook) when it has, bar for bar, the chords of the first Verse and those chords move; `markers.setChords` gives that section a progression of its own and moves its parts onto it. `noBridge` says a song in a key has two or more sections called Verse and two or more called Chorus (or Refrain, or Hook) and none called a bridge, middle, break, solo, interlude or instrumental; it names the `marker` of the last chorus, and `markers.addBridge` puts a bridge before it. `evenSections` says three or more sections play equally hard although their names tell a verse or an intro from a chorus; `markers.dynamicsByName` sets them by name. `evenFaders` and `allCentre` say the mix has not been started: four or more tracks have clips and every fader is at one level, or every pan is in the middle; `tracks.roughLevels` and `tracks.spreadPans` give a first balance and a first stereo picture. `text` is the findings as a list, or "Nothing stands out.". They are things to look at, not errors: a blues is out of its key on purpose. Read-only; it never changes anything. See `project.describe` for what the project holds.
+List what stands out in the project: silent parts, missing key or chords, notes outside the key. A second pair of ears for a script or an agent between edits. Each finding has a `kind`, a line of `text`, the ids it is about and the `method` that usually deals with it (null when there is none): `noInstrument` (a track has notes and nothing in its first slot), `mutedTrack` (a muted track holds clips), `emptyTracks` (tracks without clips beside tracks with them), `sameSound` (three or more tracks with notes still play the instrument every new track starts with; `tracks` names them and `tracks.instrumentsByName` gives each one that fits its name), `noKey` and `noChords` (a clock's pitched parts play and it has no key, or no chord, written), `outOfKey` (a pitched track spends a fifth or more of its notes' time outside the clock's key; `percent` says how much; not reported on clocks with key changes), `noBass` and `lowClash` (on a clock with three or more pitched parts, none of them plays mostly below C3, or two or more do; `tracks` names the ones that crowd the low end and `clips.foldNotes` moves one up), `noTune` (a clock with chords and three or more pitched parts has no part above the bass that moves one note at a time, and no audio clip that might be the singer; `clips.fromChords` with the part `melody` sketches one), `flatDynamics` (a track's sixteen or more notes, outside clips written as a pattern, all have one velocity; `clips.humanize` or `clips.setVelocities` gives them life), `noSections` (eight bars or more and no marker; `markers.fromClips` finds the sections where the tracks change and `markers.writeForm` writes them from text), `emptySection` (nothing plays in a section that is not the last) and `sameThroughout` (three or more sections with the same two or more tracks playing in each), which `markers.arrangeByName` deals with when a section is called Intro, Verse, Bridge, Outro or the like, and `markers.breakDown` section by section otherwise. `noFills` names a drum `track` that plays straight into two or more sections with no fill before any of them (no short clip ending on a marker, no beat with a fill written in); `markers.fillBefore` writes them. `abruptEnd` says a song of eight bars or more stops with two or more tracks playing to the last moment and nothing closing it (no clip named Ending, no fade to silence, no tempo change); `clips.addEnding` writes a held last chord, `markers.fadeOutEnding` a repeat that fades and `clocks.slowEnding` slows into the end. `abruptStart` says a song of sixteen bars or more with two or more sections opens with every part it has, three or more, and its first section is not called an intro; `markers.addIntro` puts the opening bars before it with the drums and the bass resting. `sameVerses` names the `marker` of a later section called Verse whose pitched parts play note for note what the first Verse plays; `markers.varyByName` turns its chords and sets the verses and the last chorus apart. `sameChords` names the `marker` of the first section called Chorus (or Refrain, or Hook) when it has, bar for bar, the chords of the first Verse and those chords move; `markers.setChords` gives that section a progression of its own and moves its parts onto it. `noBridge` says a song in a key has two or more sections called Verse and two or more called Chorus (or Refrain, or Hook) and none called a bridge, middle, break, solo, interlude or instrumental; it names the `marker` of the last chorus, and `markers.addBridge` puts a bridge before it. `evenSections` says three or more sections play equally hard although their names tell a verse or an intro from a chorus; `markers.dynamicsByName` sets them by name. `evenFaders` and `allCentre` say the mix has not been started: four or more tracks have clips and every fader is at one level, or every pan is in the middle; `tracks.roughLevels` and `tracks.spreadPans` give a first balance and a first stereo picture. `mixOver` says the mix went over full scale the last time it played: the mix meter's highest true peak since its reset (`peak`, dBTP, as `mixer.loudness` reports it) is above 0, so an export would clip; `tracks.levelByListening` sets the faders with room at the top, and `mixer.resetMeters` or a new project clears the reading. It is the one finding that depends on the song having been played. `text` is the findings as a list, or "Nothing stands out.". They are things to look at, not errors: a blues is out of its key on purpose. Read-only; it never changes anything. See `project.describe` for what the project holds.
 
 No parameters.
 
-Result: `{ findings: Array<{ kind: "noInstrument" | "mutedTrack" | "emptyTracks" | "sameSound" | "noKey" | "noChords" | "outOfKey" | "noBass" | "lowClash" | "noTune" | "flatDynamics" | "noSections" | "emptySection" | "sameThroughout" | "noFills" | "abruptEnd" | "abruptStart" | "sameVerses" | "sameChords" | "noBridge" | "evenSections" | "evenFaders" | "allCentre"; text: string; /** The method that usually deals with it. */ method: string | null; track?: TrackId; tracks?: TrackId[]; clock?: ClockId; marker?: string | null; percent?: number; }>; text: string; }`
+Result: `{ findings: Array<{ kind: "noInstrument" | "mutedTrack" | "emptyTracks" | "sameSound" | "noKey" | "noChords" | "outOfKey" | "noBass" | "lowClash" | "noTune" | "flatDynamics" | "noSections" | "emptySection" | "sameThroughout" | "noFills" | "abruptEnd" | "abruptStart" | "sameVerses" | "sameChords" | "noBridge" | "evenSections" | "evenFaders" | "allCentre" | "mixOver"; text: string; /** The method that usually deals with it. */ method: string | null; track?: TrackId; tracks?: TrackId[]; clock?: ClockId; marker?: string | null; percent?: number; /** With `mixOver`: the mix's highest true peak since the meter was reset, dBTP. */ peak?: number; }>; text: string; }`
 
 OSC: not available.
 
@@ -11276,7 +11276,7 @@ Give a sketched song its finishing touches in one step. Does what `project.revie
 |---|---|---|---|
 | `listen` | `boolean` | no | Set the levels by ear instead of by name: `tracks.levelByListening` starts when the other steps are in. Default false. |
 
-Result: `{ /** What was done, in order. */ steps: Array<{ step: "sounds" | "effects" | "setApart" | "fills" | "crashes" | "ending" | "dynamics" | "pans" | "levels"; /** The method that does this step on its own. */ method: string; /** How much it changed, as that method counts. */ count: number; }>; findings: Array<{ kind: "noInstrument" | "mutedTrack" | "emptyTracks" | "noKey" | "noChords" | "outOfKey" | "noBass" | "lowClash" | "noTune" | "flatDynamics" | "noSections" | "emptySection" | "sameThroughout" | "noFills" | "abruptEnd" | "abruptStart" | "sameVerses" | "sameChords" | "noBridge" | "evenSections" | "evenFaders" | "allCentre" | "sameSound"; text: string; /** The method that usually deals with it. */ method: string | null; track?: TrackId; tracks?: TrackId[]; clock?: ClockId; marker?: string | null; percent?: number; }>; text: string; /** A listen for the levels was started (`listen`): ask `tracks.listening` until it has finished. */ listening: boolean; }`
+Result: `{ /** What was done, in order. */ steps: Array<{ step: "sounds" | "effects" | "setApart" | "fills" | "crashes" | "ending" | "dynamics" | "pans" | "levels"; /** The method that does this step on its own. */ method: string; /** How much it changed, as that method counts. */ count: number; }>; findings: Array<{ kind: "noInstrument" | "mutedTrack" | "emptyTracks" | "noKey" | "noChords" | "outOfKey" | "noBass" | "lowClash" | "noTune" | "flatDynamics" | "noSections" | "emptySection" | "sameThroughout" | "noFills" | "abruptEnd" | "abruptStart" | "sameVerses" | "sameChords" | "noBridge" | "evenSections" | "evenFaders" | "allCentre" | "sameSound" | "mixOver"; text: string; /** The method that usually deals with it. */ method: string | null; track?: TrackId; tracks?: TrackId[]; clock?: ClockId; marker?: string | null; percent?: number; /** With `mixOver`: the mix's highest true peak since the meter was reset, dBTP. */ peak?: number; }>; text: string; /** A listen for the levels was started (`listen`): ask `tracks.listening` until it has finished. */ listening: boolean; }`
 
 Errors: 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
@@ -11377,7 +11377,7 @@ Sketch a whole song from a chord chart, on the tracks that are there. One call f
 | `band` | `boolean` | no | Bring the players too: when fewer than three tracks on the clock hold MIDI clips, tracks named Drums, Bass, Piano, Strings and Lead are added (those no track is named for already) and given instruments by name (`tracks.instrumentsByName`) and, where a name asks for one, a first effect chain (`tracks.effectsByName`; `effects` lists them), all inside the same undo step. With three or more such tracks nothing is added. Default false. |
 | `style` | `"rock" \| "ballad" \| "disco" \| "reggae" \| "bossa" \| "swing" \| "house" \| "hiphop" \| "shuffle" \| "motown" \| "funk" \| "reggaeton" \| "trap" \| "waltz" \| "sixeight" \| "twelveeight"` | no | The feel of the sketch: the beat, what the chord player does and how the bass moves (`clips.partsFromChords` takes the same). `rock` (the default) is a backbeat, held chords and a bass on roots and fifths; `ballad` a half-time beat, held chords and held roots (`bass`); `disco` the disco beat, chords on the offbeats (`offbeat`) and a bass in octaves (`bassOctaves`); `reggae` a one drop, offbeat chords and held roots; `bossa` a bossa nova beat, a chord on every beat (`stabs`) and roots and fifths; `swing` the ride swing beat, a chord on every beat and a walking bass (`bassWalk`). Four more pair a beat that was already there with parts that suit it: `house` (four on the floor, offbeat chords, a bass in octaves), `hiphop` (boom bap, held chords, held roots), `shuffle` (the shuffle beat, a chord on every beat, a walking bass) and `motown` (the Motown beat, a chord on every beat, roots and fifths). Three more: `funk` (a Funk beat with sixteenth hats, a chord on every beat, a bass in octaves), `reggaeton` (the Dembow beat, offbeat chords, held roots) and `trap` (the Trap beat, held chords, held roots). `waltz` is the one style in three (the Waltz beat, the chord on beats two and three, the root on one): a chart whose first line names no meter is read in 3/4, which the clock is set to. `sixeight` is the same for 6/8: the Six eight beat, the chord rolled in eighths and the root on one; `twelveeight` (the Slow blues beat) is the same for 12/8. With `swing` and `shuffle` the pitched tracks also get swung eighths (`project.swing`, a third of the way), since those beats already play them that way. (one of "rock", "ballad", "disco", "reggae", "bossa", "swing", "house", "hiphop", "shuffle", "motown", "funk", "reggaeton", "trap", "waltz", "sixeight", "twelveeight") |
 
-Result: `{ clock: ClockId; /** The markers made for the named sections, in order. Empty when the chart names none. */ markers: Marker[]; /** The part each track got. */ parts: Array<{ track: TrackId; part: "chords" | "arpeggio" | "melody" | "strum" | "line" | "bassFifths" | "beat" | "offbeat" | "stabs" | "bass" | "bassOctaves" | "bassWalk" | "afterbeats"; }>; /** The quarter of the clock where the chart ends. */ end: number; /** What was done, in order. */ steps: Array<{ step: "sounds" | "effects" | "setApart" | "fills" | "crashes" | "ending" | "dynamics" | "pans" | "levels"; /** The method that does this step on its own. */ method: string; /** How much it changed, as that method counts. */ count: number; }>; findings: Array<{ kind: "noInstrument" | "mutedTrack" | "emptyTracks" | "noKey" | "noChords" | "outOfKey" | "noBass" | "lowClash" | "noTune" | "flatDynamics" | "noSections" | "emptySection" | "sameThroughout" | "noFills" | "abruptEnd" | "abruptStart" | "sameVerses" | "sameChords" | "noBridge" | "evenSections" | "evenFaders" | "allCentre" | "sameSound"; text: string; /** The method that usually deals with it. */ method: string | null; track?: TrackId; tracks?: TrackId[]; clock?: ClockId; marker?: string | null; percent?: number; }>; text: string; /** A listen for the levels was started (`listen`): ask `tracks.listening` until it has finished. */ listening: boolean; /** The tracks `band` added, in order. Empty without it. */ added?: TrackId[]; /** The added tracks that also got a first effect chain by their names (`tracks.effectsByName`): the rack preset and its slot. Empty without `band`, and in a build without Faust. */ effects?: { id: TrackId; preset: string; slot: number; }[]; }`
+Result: `{ clock: ClockId; /** The markers made for the named sections, in order. Empty when the chart names none. */ markers: Marker[]; /** The part each track got. */ parts: Array<{ track: TrackId; part: "chords" | "arpeggio" | "melody" | "strum" | "line" | "bassFifths" | "beat" | "offbeat" | "stabs" | "bass" | "bassOctaves" | "bassWalk" | "afterbeats"; }>; /** The quarter of the clock where the chart ends. */ end: number; /** What was done, in order. */ steps: Array<{ step: "sounds" | "effects" | "setApart" | "fills" | "crashes" | "ending" | "dynamics" | "pans" | "levels"; /** The method that does this step on its own. */ method: string; /** How much it changed, as that method counts. */ count: number; }>; findings: Array<{ kind: "noInstrument" | "mutedTrack" | "emptyTracks" | "noKey" | "noChords" | "outOfKey" | "noBass" | "lowClash" | "noTune" | "flatDynamics" | "noSections" | "emptySection" | "sameThroughout" | "noFills" | "abruptEnd" | "abruptStart" | "sameVerses" | "sameChords" | "noBridge" | "evenSections" | "evenFaders" | "allCentre" | "sameSound" | "mixOver"; text: string; /** The method that usually deals with it. */ method: string | null; track?: TrackId; tracks?: TrackId[]; clock?: ClockId; marker?: string | null; percent?: number; /** With `mixOver`: the mix's highest true peak since the meter was reset, dBTP. */ peak?: number; }>; text: string; /** A listen for the levels was started (`listen`): ask `tracks.listening` until it has finished. */ listening: boolean; /** The tracks `band` added, in order. Empty without it. */ added?: TrackId[]; /** The added tracks that also got a first effect chain by their names (`tracks.effectsByName`): the rack preset and its slot. Empty without `band`, and in a build without Faust. */ effects?: { id: TrackId; preset: string; slot: number; }[]; }`
 
 Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
@@ -11595,16 +11595,243 @@ await ms.project.stockChart({ style: "bossa", root: 2 });
 }
 ```
 
+### project.styles
+
+The song styles, with what each one plays. Lists the styles that `project.fromChart`, `clips.partsFromChords`, `project.restyle`, `project.stockChart` and `markers.addBridge` take, in the order of the app's menus. Each row names the stock drum beat the style plays (`beat`), the part the chord player gets (`chords`) and the bass (`bass`), whether its eighths swing, how many beats its bar has (`beats`: 3 only fits a clock in 3/4, 6 only 6/8, 12 only 12/8, and 4 fits any bar that is not three quarters long), and what the style's stock chart starts with: the tempo (`bpm`), the meter and whether it is in a minor key, with the number of progressions `project.stockChart` has for it (`charts`). Nothing in the project is read or changed.
+
+No parameters.
+
+Result: `{ styles: Array<{ id: "rock" | "ballad" | "disco" | "reggae" | "bossa" | "swing" | "house" | "hiphop" | "shuffle" | "motown" | "funk" | "reggaeton" | "trap" | "waltz" | "sixeight" | "twelveeight"; /** The stock drum beat's name. */ beat: string; /** The part the chord player gets, as `clips.fromChords` names it. */ chords: string; /** The bass part, as `clips.fromChords` names it. */ bass: string; swung: boolean; beats: 3 | 4 | 6 | 12; /** The tempo of the style's stock chart. */ bpm: number; /** The meter of the style's stock chart, like `4/4`. */ meter: string; /** The stock chart is in a minor key. */ minor: boolean; /** How many progressions `project.stockChart` has for the style. */ charts: number; }>; }`
+
+Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: not available.
+
+Example, The styles:
+
+```ts
+await ms.project.styles();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.styles",
+  "params": {}
+}
+```
+
+```json
+{
+  "styles": [
+    {
+      "bass": "bassFifths",
+      "beat": "Backbeat",
+      "beats": 4,
+      "bpm": 120,
+      "charts": 3,
+      "chords": "chords",
+      "id": "rock",
+      "meter": "4/4",
+      "minor": false,
+      "swung": false
+    },
+    {
+      "bass": "bass",
+      "beat": "Half-time",
+      "beats": 4,
+      "bpm": 72,
+      "charts": 3,
+      "chords": "chords",
+      "id": "ballad",
+      "meter": "4/4",
+      "minor": false,
+      "swung": false
+    },
+    {
+      "bass": "bassOctaves",
+      "beat": "Disco",
+      "beats": 4,
+      "bpm": 118,
+      "charts": 3,
+      "chords": "offbeat",
+      "id": "disco",
+      "meter": "4/4",
+      "minor": true,
+      "swung": false
+    },
+    {
+      "bass": "bass",
+      "beat": "One drop",
+      "beats": 4,
+      "bpm": 76,
+      "charts": 3,
+      "chords": "offbeat",
+      "id": "reggae",
+      "meter": "4/4",
+      "minor": false,
+      "swung": false
+    },
+    {
+      "bass": "bassFifths",
+      "beat": "Bossa nova",
+      "beats": 4,
+      "bpm": 132,
+      "charts": 3,
+      "chords": "stabs",
+      "id": "bossa",
+      "meter": "4/4",
+      "minor": false,
+      "swung": false
+    },
+    {
+      "bass": "bassWalk",
+      "beat": "Ride swing",
+      "beats": 4,
+      "bpm": 140,
+      "charts": 3,
+      "chords": "stabs",
+      "id": "swing",
+      "meter": "4/4",
+      "minor": false,
+      "swung": true
+    },
+    {
+      "bass": "bassOctaves",
+      "beat": "Four on the floor",
+      "beats": 4,
+      "bpm": 124,
+      "charts": 3,
+      "chords": "offbeat",
+      "id": "house",
+      "meter": "4/4",
+      "minor": true,
+      "swung": false
+    },
+    {
+      "bass": "bass",
+      "beat": "Boom bap",
+      "beats": 4,
+      "bpm": 90,
+      "charts": 3,
+      "chords": "chords",
+      "id": "hiphop",
+      "meter": "4/4",
+      "minor": true,
+      "swung": false
+    },
+    {
+      "bass": "bassWalk",
+      "beat": "Shuffle",
+      "beats": 4,
+      "bpm": 100,
+      "charts": 3,
+      "chords": "stabs",
+      "id": "shuffle",
+      "meter": "4/4",
+      "minor": false,
+      "swung": true
+    },
+    {
+      "bass": "bassFifths",
+      "beat": "Motown",
+      "beats": 4,
+      "bpm": 112,
+      "charts": 3,
+      "chords": "stabs",
+      "id": "motown",
+      "meter": "4/4",
+      "minor": false,
+      "swung": false
+    },
+    {
+      "bass": "bassOctaves",
+      "beat": "Funk",
+      "beats": 4,
+      "bpm": 104,
+      "charts": 3,
+      "chords": "stabs",
+      "id": "funk",
+      "meter": "4/4",
+      "minor": true,
+      "swung": false
+    },
+    {
+      "bass": "bass",
+      "beat": "Dembow",
+      "beats": 4,
+      "bpm": 92,
+      "charts": 3,
+      "chords": "offbeat",
+      "id": "reggaeton",
+      "meter": "4/4",
+      "minor": true,
+      "swung": false
+    },
+    {
+      "bass": "bass",
+      "beat": "Trap",
+      "beats": 4,
+      "bpm": 140,
+      "charts": 3,
+      "chords": "chords",
+      "id": "trap",
+      "meter": "4/4",
+      "minor": true,
+      "swung": false
+    },
+    {
+      "bass": "bass",
+      "beat": "Waltz",
+      "beats": 3,
+      "bpm": 96,
+      "charts": 3,
+      "chords": "afterbeats",
+      "id": "waltz",
+      "meter": "3/4",
+      "minor": false,
+      "swung": false
+    },
+    {
+      "bass": "bass",
+      "beat": "Six eight",
+      "beats": 6,
+      "bpm": 84,
+      "charts": 3,
+      "chords": "arpeggio",
+      "id": "sixeight",
+      "meter": "6/8",
+      "minor": false,
+      "swung": false
+    },
+    {
+      "bass": "bass",
+      "beat": "Slow blues",
+      "beats": 12,
+      "bpm": 90,
+      "charts": 3,
+      "chords": "arpeggio",
+      "id": "twelveeight",
+      "meter": "12/8",
+      "minor": false,
+      "swung": false
+    }
+  ]
+}
+```
+
 ### project.restyle
 
-Play a song that already exists in another style: the beat, the chords and the bass are written again where they stand. A song sketched as a rock song can be heard as a swing tune or a bossa nova without starting over. On the clock's tracks, every drum clip named for a stock beat a style uses (Backbeat, Half-time, Disco, One drop, Bossa nova, Ride swing, Four on the floor, Boom bap, Shuffle, Motown, Funk, Dembow, Trap and the beats of the styles in three, 6/8 and 12/8) gets the new style's beat, every clip named Chords gets the style's chord part and every clip named Bass line its bass, each from the chords under it and in its own place, so the sections, the rests and the clips' lengths stay as they are. A drum clip that was thinned to its kick and snare, or had its hats moved to the ride, is thinned or moved the same way again. Everything else is left: the tune, a strum, an arpeggio, fills, crashes, and pitched clips that are looped, linked or written as a pattern. Notes changed by hand in a clip named Chords or Bass line are replaced, and so are their dynamics (`markers.dynamicsByName` puts those back). Going to `swing` or `shuffle` gives the clock's pitched MIDI tracks that play straight swung eighths, a third of the way; leaving them for a straight style straightens the tracks swung that way (those tracks then send `track.changed` as well). One undo step ("Song style"). `was` is the style the drums played before (null when no drum clip was named for a style's beat). Refused when the clock has no chords, when the style's meter is not the song's (`waltz` is for 3/4, `sixeight` for 6/8, `twelveeight` for 12/8, the rest for any other meter), when the song already plays in that style, or when it has nothing a style decides. The app has this on the timeline's menu as Play the song as.
+Play a song that already exists in another style: the beat, the chords and the bass are written again where they stand. A song sketched as a rock song can be heard as a swing tune or a bossa nova without starting over. On the clock's tracks, every drum clip named for a stock beat a style uses (Backbeat, Half-time, Disco, One drop, Bossa nova, Ride swing, Four on the floor, Boom bap, Shuffle, Motown, Funk, Dembow, Trap and the beats of the styles in three, 6/8 and 12/8) gets the new style's beat, every clip named Chords gets the style's chord part and every clip named Bass line its bass, each from the chords under it and in its own place, so the sections, the rests and the clips' lengths stay as they are. A drum clip that was thinned to its kick and snare, or had its hats moved to the ride, is thinned or moved the same way again. Everything else is left: the tune, a strum, an arpeggio, fills, crashes, and pitched clips that are looped, linked or written as a pattern. Notes changed by hand in a clip named Chords or Bass line are replaced, and so are their dynamics (`markers.dynamicsByName` puts those back). Going to `swing` or `shuffle` gives the clock's pitched MIDI tracks that play straight swung eighths, a third of the way; leaving them for a straight style straightens the tracks swung that way (those tracks then send `track.changed` as well). With `tempo` the clock also takes the tempo the style's stock chart has (72 for a ballad, 140 for a trap beat; `project.styles` lists them), when the clock keeps one tempo of its own: a clock with tempo changes, a link or an outside sync keeps its tempo. The result then has `bpm`, the clock's tempo after the call, and `clocks.changed` is sent when it moved. One undo step ("Song style"), the tempo with it. `was` is the style the drums played before (null when no drum clip was named for a style's beat). Refused when the clock has no chords, when the style's meter is not the song's (`waltz` is for 3/4, `sixeight` for 6/8, `twelveeight` for 12/8, the rest for any other meter), when the song already plays in that style, or when it has nothing a style decides. The app has this on the timeline's menu as Play the song as.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `style` | `"rock" \| "ballad" \| "disco" \| "reggae" \| "bossa" \| "swing" \| "house" \| "hiphop" \| "shuffle" \| "motown" \| "funk" \| "reggaeton" \| "trap" \| "waltz" \| "sixeight" \| "twelveeight"` | yes | The style to play the song in, as on `clips.partsFromChords`. (one of "rock", "ballad", "disco", "reggae", "bossa", "swing", "house", "hiphop", "shuffle", "motown", "funk", "reggaeton", "trap", "waltz", "sixeight", "twelveeight") |
 | `clock` | `ClockId` | no | The clock whose song to change. Default: the first clock. (1 to 64 characters) |
+| `tempo` | `boolean` | no | Also set the clock to the tempo of the style's stock chart. Default false. |
 
-Result: `{ clock: ClockId; /** The style the song plays in now. */ style: "rock" | "ballad" | "disco" | "reggae" | "bossa" | "swing" | "house" | "hiphop" | "shuffle" | "motown" | "funk" | "reggaeton" | "trap" | "waltz" | "sixeight" | "twelveeight"; /** The style the drums played before, or null. */ was: "rock" | "ballad" | "disco" | "reggae" | "bossa" | "swing" | "house" | "hiphop" | "shuffle" | "motown" | "funk" | "reggaeton" | "trap" | "waltz" | null; /** The clips written again, with the part each now plays. */ clips: Array<{ track: TrackId; part: "beat" | "chords" | "offbeat" | "stabs" | "bass" | "bassFifths" | "bassOctaves" | "bassWalk" | "afterbeats"; clip: ClipId; }>; }`
+Result: `{ clock: ClockId; /** The style the song plays in now. */ style: "rock" | "ballad" | "disco" | "reggae" | "bossa" | "swing" | "house" | "hiphop" | "shuffle" | "motown" | "funk" | "reggaeton" | "trap" | "waltz" | "sixeight" | "twelveeight"; /** The style the drums played before, or null. */ was: "rock" | "ballad" | "disco" | "reggae" | "bossa" | "swing" | "house" | "hiphop" | "shuffle" | "motown" | "funk" | "reggaeton" | "trap" | "waltz" | null; /** The clips written again, with the part each now plays. */ clips: Array<{ track: TrackId; part: "beat" | "chords" | "offbeat" | "stabs" | "bass" | "bassFifths" | "bassOctaves" | "bassWalk" | "afterbeats"; clip: ClipId; }>; /** With `tempo`: the clock's tempo after the call. */ bpm?: number; }`
 
 Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 

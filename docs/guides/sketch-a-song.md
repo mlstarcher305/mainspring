@@ -178,6 +178,9 @@ In the app: copy the chart and open **Sketch a song from the chord chart on the 
 the timeline; it is offered while no track has a clip), then pick the feel, from **As a rock song** to
 **As a swing tune**. On a new project it adds the band; on a template it uses the tracks that are there.
 
+Not sure which style? `project.styles` lists them with the beat and parts each one plays and the tempo its
+chart starts at.
+
 No chart yet? `project.stockChart` writes one a style is known for, in any key, and the same two calls make a
 song of it (in the app: **Sketch a song from scratch**, on the same menu):
 
@@ -196,6 +199,8 @@ it stands (in the app: **Play the song as**, on the same menu):
 ```js
 const heard = await sb.project.restyle({ style: 'bossa' });   // { style: 'bossa', was: 'rock', clips: [...] }
 ```
+
+Add `tempo: true` and the clock takes the style's own tempo in the same undo step (the result's `bpm`).
 
 ## A bridge and a lifted last chorus
 

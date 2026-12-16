@@ -182,6 +182,8 @@ every style:
 | `sixeight` | Six eight | `arpeggio`: the chord rolled in eighths | `bass` |
 | `twelveeight` | Slow blues | `arpeggio`: the chord rolled in eighths | `bass` |
 
+`project.styles` returns this table over the API, with the tempo, meter and mode of each style's stock chart.
+
 `waltz` is the one style in three. It belongs on a clock in 3/4 (the stock beats are a bar long, and a bar
 of this one is three beats) and is refused on any other; `project.fromChart` sets 3/4 itself when the
 chart's first line names no meter. `sixeight` is the same for 6/8: its beat puts the kick on the first

@@ -7,6 +7,8 @@
 #include <array>
 #include <cctype>
 #include <cmath>
+#include <iomanip>
+#include <sstream>
 #include <utility>
 
 #include "signalbox/api/Api.h"
@@ -562,6 +564,14 @@ void SessionApi::bindMarkers() {
             if (playing >= 4 && centred && !session_.spreadPans({}, 0.6, ignored, false).empty())
                 add("allCentre", "Every track is panned to the middle.", json::object(), "tracks.spreadPans");
         }
+        // What the meter saw the last time the song played: a mix over full scale clips in an export.
+        if (LoudnessInfo loud; withClips > 0 && session_.loudness("mix", loud) && loud.maxTruePeak > 0.05f) {
+            const double peak = std::round(static_cast<double>(loud.maxTruePeak) * 10.0) / 10.0;
+            std::ostringstream over;
+            over << std::fixed << std::setprecision(1) << peak;
+            add("mixOver", "The mix went over full scale when it last played (+" + over.str() + " dBTP).", json{{"peak", peak}},
+                "tracks.levelByListening");
+        }
         if (findings.empty()) text = withClips == 0 ? "Nothing is on the timeline yet." : "Nothing stands out.";
         return json{{"findings", findings}, {"text", text}};
     };
@@ -739,6 +749,14 @@ void SessionApi::bindMarkers() {
         const int count = std::max(1, Session::stockChartCount(style));
         return json{{"style", style}, {"text", text}, {"variation", variation % count}, {"variations", count}};
     });
+    api_.on("project.styles", [](const json&, CallContext&) {
+        json styles = json::array();
+        for (const auto& s : Session::songStyleList())
+            styles.push_back({{"id", s.id}, {"beat", s.beat}, {"chords", s.chords}, {"bass", s.bass}, {"swung", s.swung},
+                              {"beats", s.beats}, {"bpm", s.bpm}, {"meter", s.meter}, {"minor", s.minor},
+                              {"charts", Session::stockChartCount(s.id)}});
+        return json{{"styles", styles}};
+    });
     api_.on("project.restyle", [this](const json& p, CallContext&) {
         const SessionState state = session_.state();
         if (state.clocks.empty()) throw ApiError(errc::InvalidValue, "The project has no clock");
@@ -746,12 +764,15 @@ void SessionApi::bindMarkers() {
         const std::string was = session_.songStyleInUse(clockId);
         std::vector<Session::ChordPartClip> changed;
         std::string error;
-        if (session_.restyleSong(clockId, p["style"].get<std::string>(), changed, error) < 0)
+        if (session_.restyleSong(clockId, p["style"].get<std::string>(), changed, error, p.value("tempo", false)) < 0)
             throw ApiError(errc::InvalidValue, error, json{{"clock", clockId}});
         json clips = json::array();
         for (const auto& w : changed) clips.push_back({{"track", w.track}, {"part", w.part}, {"clip", w.clip}});
         json out{{"clock", clockId}, {"style", session_.songStyleInUse(clockId)}, {"clips", clips}};
         out["was"] = was.empty() ? json(nullptr) : json(was);
+        if (p.value("tempo", false))
+            for (const auto& c : session_.state().clocks)
+                if (c.id == clockId) out["bpm"] = std::round(c.bpm * 1e6) / 1e6;
         return out;
     });
     api_.on("markers.update", [this, find](const json& p, CallContext&) {

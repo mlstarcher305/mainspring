@@ -341,6 +341,28 @@ std::vector<std::string> Session::songStyles() {
     return out;
 }
 
+std::vector<Session::SongStyleInfo> Session::songStyleList() {
+    std::vector<SongStyleInfo> out;
+    for (const auto& s : kSongStyles) {
+        SongStyleInfo i;
+        i.id = s.id;
+        i.beat = s.beat;
+        i.chords = s.chordsId;
+        i.bass = s.bassId;
+        i.swung = s.swung;
+        i.beats = s.beats;
+        i.meter = "4/4";
+        for (const auto& song : kStockSongs)
+            if (i.id == song.id) {
+                i.minor = song.minor;
+                i.bpm = song.bpm;
+                i.meter = song.meter;
+            }
+        out.push_back(std::move(i));
+    }
+    return out;
+}
+
 std::string Session::songStyleInUse(const std::string& clockId) const {
     for (const auto& t : state().tracks) {
         if (t.clock != clockId || !t.holdsType("midi")) continue;
@@ -354,7 +376,7 @@ std::string Session::songStyleInUse(const std::string& clockId) const {
 }
 
 int Session::restyleSong(const std::string& clockId, const std::string& style, std::vector<ChordPartClip>& changed,
-                         std::string& error) {
+                         std::string& error, bool tempo) {
     changed.clear();
     std::string lower;
     for (char ch : style) lower += static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
@@ -504,6 +526,13 @@ int Session::restyleSong(const std::string& clockId, const std::string& style, s
         if (!ids.empty()) swingSong(toSwing ? 1.0 / 3.0 : 0.0, 0.5, ids, ignored);
     }
     if (changed.empty()) error = "No chord sounds under the parts";
+    if (tempo && !changed.empty()) {
+        const ClockModel* c = findClockModel(clockId);
+        const bool own = c && c->linkedTo.empty() && c->tempoChanges.empty() && !c->baseRamp &&
+                         clockId != sync_.midiClockIn && clockId != sync_.externalClock;
+        for (const auto& song : kStockSongs)
+            if (own && std::string(how->id) == song.id && std::abs(c->bpm - song.bpm) > 1e-9) setTempo(clockId, song.bpm);
+    }
     return static_cast<int>(changed.size());
 }
 

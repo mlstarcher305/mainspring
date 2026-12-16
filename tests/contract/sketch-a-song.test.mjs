@@ -522,6 +522,50 @@ test('funk, reggaeton and trap: each has its beat, its parts and a minor chart',
     }
   }));
 
+test('a song played in another style can take that style\'s tempo, in the same undo step', () =>
+  withServer([], async (s) => {
+    await ok(s, 'project.new', {});
+    const stock = await ok(s, 'project.stockChart', { style: 'rock' });
+    const song = await ok(s, 'project.fromChart', { text: stock.text, style: 'rock', band: true });
+    const bpm = async () => (await ok(s, 'clocks.list', {})).clocks.find((c) => c.id === song.clock).bpm;
+    assert.equal(await bpm(), 120);
+    // Without `tempo` the song keeps its own.
+    const disco = await ok(s, 'project.restyle', { style: 'disco' });
+    assert.equal(disco.bpm, undefined);
+    assert.equal(await bpm(), 120);
+    const steps = (await ok(s, 'project.history', {})).undo.length;
+    const ballad = await ok(s, 'project.restyle', { style: 'ballad', tempo: true });
+    assert.equal(ballad.bpm, 72);
+    assert.equal(await bpm(), 72);
+    assert.equal((await ok(s, 'project.history', {})).undo.length, steps + 1);
+    await ok(s, 'project.undo', {});
+    assert.equal(await bpm(), 120);
+    assert.equal((await ok(s, 'markers.outline', {})).style, 'disco');
+    // A clock with tempo changes keeps them.
+    await ok(s, 'clocks.setTempoChanges', { clock: song.clock, tempos: [{ at: 0, bpm: 100 }, { at: 16, bpm: 110 }] });
+    const trap = await ok(s, 'project.restyle', { style: 'trap', tempo: true });
+    assert.equal(trap.style, 'trap');
+    assert.equal(trap.bpm, 100);
+  }));
+
+test('the styles list says what each one plays and what its chart starts with', () =>
+  withServer([], async (s) => {
+    const { styles } = await ok(s, 'project.styles', {});
+    assert.equal(styles.length, 16);
+    assert.deepEqual(styles[0], { id: 'rock', beat: 'Backbeat', chords: 'chords', bass: 'bassFifths', swung: false, beats: 4, bpm: 120, meter: '4/4', minor: false, charts: 3 });
+    const by = Object.fromEntries(styles.map((x) => [x.id, x]));
+    assert.equal(by.waltz.beats, 3);
+    assert.equal(by.waltz.meter, '3/4');
+    assert.equal(by.twelveeight.meter, '12/8');
+    assert.ok(by.swing.swung && by.shuffle.swung && !by.funk.swung);
+    assert.ok(by.trap.minor && by.trap.bpm === 140);
+    // Every row agrees with the chart the style brings.
+    for (const x of styles) {
+      const stock = await ok(s, 'project.stockChart', { style: x.id });
+      assert.ok(stock.text.startsWith(`${x.minor ? 'A Minor' : 'C Major'}, ${x.bpm} BPM, ${x.meter}\n`), stock.text.split('\n')[0]);
+    }
+  }));
+
 test('a finished song is played in another style where it stands, and back in one undo', () =>
   withServer([], async (s) => {
     await ok(s, 'project.new', { template: 'band' });

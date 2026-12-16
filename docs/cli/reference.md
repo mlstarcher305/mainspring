@@ -2461,16 +2461,31 @@ Example, a bossa nova in D:
 signalbox project stock-chart --style bossa --root 2
 ```
 
+### signalbox project styles
+
+The song styles, with what each one plays.
+
+```
+signalbox project styles
+```
+
+Example, the styles:
+
+```sh
+signalbox project styles
+```
+
 ### signalbox project restyle
 
 Play a song that already exists in another style: the beat, the chords and the bass are written again where they stand.
 
 ```
-signalbox project restyle <style> [--clock <string>]
+signalbox project restyle <style> [--clock <string>] [--tempo]
 ```
 
 - `<style>` ("rock" | "ballad" | "disco" | "reggae" | "bossa" | "swing" | "house" | "hiphop" | "shuffle" | "motown" | "funk" | "reggaeton" | "trap" | "waltz" | "sixeight" | "twelveeight"): The style to play the song in, as on `clips.partsFromChords`.
 - `--clock` (string): The clock whose song to change. Default: the first clock.
+- `--tempo` (boolean): Also set the clock to the tempo of the style's stock chart. Default false.
 
 Example, the same song as a disco track:
 

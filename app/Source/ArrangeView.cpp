@@ -5374,6 +5374,7 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
             const std::string now = host_.session().songStyleInUse(clock);
             if (!now.empty()) {
                 juce::PopupMenu styles;
+                static bool styleTempo = false;
                 const std::pair<const char*, const char*> kStyles[] = {{"A rock song", "rock"},   {"A ballad", "ballad"}, {"A disco track", "disco"},
                                                                        {"A reggae tune", "reggae"}, {"A bossa nova", "bossa"}, {"A swing tune", "swing"},
                                                                        {"A house track", "house"},   {"A hip-hop beat", "hiphop"}, {"A shuffle", "shuffle"},
@@ -5384,11 +5385,14 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
                         if (!safe) return;
                         std::vector<Session::ChordPartClip> changed;
                         std::string error;
-                        const int clips = safe->host_.session().restyleSong(clock, style, changed, error);
+                        const int clips = safe->host_.session().restyleSong(clock, style, changed, error, styleTempo);
                         if (clips < 0) safe->host_.log("Style: " + juce::String(error));
                         else safe->host_.log("Wrote " + juce::String(clips) + (clips == 1 ? " clip" : " clips") + " again in the new style");
                         safe->repaint();
                     });
+                // Kept for the session: a ballad at 72, a trap beat at 140, instead of the tempo the song has.
+                styles.addSeparator();
+                styles.addItem("At the feel's own tempo", true, styleTempo, [] { styleTempo = !styleTempo; });
                 m.addSubMenu("Play the song as", styles, open);
             }
         }

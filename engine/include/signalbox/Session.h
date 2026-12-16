@@ -1002,6 +1002,16 @@ public:
     std::vector<ChordPartClip> partsFromChords(const std::string& clockId, double from, double to, std::string& error,
                                                const std::string& beat = {}, const std::string& style = {});
     static std::vector<std::string> songStyles();
+    // What each style is, for a menu or an agent choosing one: its stock
+    // beat, the parts the chord player and the bass get, the bar it needs
+    // (beats 4 = any bar but three quarters), and the tempo, meter and mode
+    // of the chart stockChart writes for it.
+    struct SongStyleInfo {
+        std::string id, beat, chords, bass, meter;
+        bool swung = false, minor = false;
+        int beats = 4, bpm = 120;
+    };
+    static std::vector<SongStyleInfo> songStyleList();
     static bool songStyleSwings(const std::string& style);
     // "waltz" (the Waltz beat, the chord on beats two and three, the root
     // on one) is the style in three: it is refused unless the clock's bars
@@ -1044,7 +1054,11 @@ public:
     // style". `changed` lists the clips written. Returns how many, or -1
     // with `error` for an unknown style, a clock without chords, a song
     // already in that style, or one with nothing a style decides.
-    int restyleSong(const std::string& clockId, const std::string& style, std::vector<ChordPartClip>& changed, std::string& error);
+    // With `tempo` the clock also takes the tempo the style's stock chart
+    // has (a ballad 72, a trap beat 140), in the same undo step, when the
+    // clock keeps one tempo of its own (no tempo changes, link or sync).
+    int restyleSong(const std::string& clockId, const std::string& style, std::vector<ChordPartClip>& changed, std::string& error,
+                    bool tempo = false);
     // An ending: at the bar line after the last MIDI clip on the clock, every
     // track that plays MIDI clips gets one last clip `bars` (1 to 8) long. The
     // pitched ones hold the home chord (the tonic chord of the key there, or
