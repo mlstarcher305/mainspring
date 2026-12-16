@@ -18724,7 +18724,7 @@ await ms.markers.addSolo();
 
 ### markers.solo
 
-A track plays a solo in one section. What the track plays in the section is cut out at the section's edges and replaced by a tune over the section's chords, in a clip named Solo; everything outside the section stays as it is. With no `track` the one whose name says it carries the tune (lead, melody, solo, flute, vocal, voice) is taken, else the track that sits highest in the section. `variation` picks among eight tunes, so another call with another number gives another solo. `markers.addSolo` opens a new section for one instead, and `project.fromChart` does this for every section a chart calls Solo. One undo step. Refused when the marker starts no section, when no track that plays notes is there to take it, when the track has a clip in the section that is not MIDI, or when no chord sounds in the section.
+A track plays a solo in one section. What the track plays in the section is cut out at the section's edges and replaced by a tune over the section's chords, busier than the melody sketch's and in eighth notes, in a clip named Solo; everything outside the section stays as it is. With no `track` the one whose name says it carries the tune (lead, melody, solo, flute, vocal, voice) is taken, else the track that sits highest in the section. `variation` picks among eight tunes, so another call with another number gives another solo. `markers.addSolo` opens a new section for one instead, and `project.fromChart` does this for every section a chart calls Solo. Another track that was carrying a tune in the section (a clip named Melody or Solo) rests there, its clips muted as `markers.muteTrack` does; `rests` lists those tracks. One undo step. Refused when the marker starts no section, when no track that plays notes is there to take it, when the track has a clip in the section that is not MIDI, or when no chord sounds in the section.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -18732,7 +18732,7 @@ A track plays a solo in one section. What the track plays in the section is cut 
 | `track` | `TrackId` | no | The track that plays the solo. Left out: the track named for the tune, else the highest part in the section. (1 to 64 characters) |
 | `variation` | `number` | no | Which of the eight tunes, 0 to 7. 5 when left out (the melody sketch uses 0). (≥ 0, ≤ 7) |
 
-Result: `{ /** The track that got the solo. */ track: TrackId; clip: Clip; marker: Marker; }`
+Result: `{ /** The track that got the solo. */ track: TrackId; clip: Clip; marker: Marker; /** The tracks that were carrying a tune in the section and rest there now. */ rests: TrackId[]; }`
 
 Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
@@ -18768,7 +18768,7 @@ await ms.markers.solo({ id: "m1", track: "drums" });
     "name": "Solo",
     "notes": [
       {
-        "length": 0.9375,
+        "length": 0.4375,
         "pitch": 76,
         "start": 0,
         "velocity": 0.8
@@ -18776,23 +18776,41 @@ await ms.markers.solo({ id: "m1", track: "drums" });
       {
         "length": 0.5,
         "pitch": 72,
-        "start": 1,
+        "start": 0.5,
         "velocity": 0.65
+      },
+      {
+        "length": 0.9375,
+        "pitch": 72,
+        "start": 1,
+        "velocity": 0.8
       },
       {
         "length": 0.5,
         "pitch": 67,
-        "start": 1.5,
+        "start": 2,
         "velocity": 0.65
       },
       {
-        "length": 1.4375,
-        "pitch": 67,
-        "start": 2,
+        "length": 0.5,
+        "pitch": 72,
+        "start": 2.5,
+        "velocity": 0.65
+      },
+      {
+        "length": 0.4375,
+        "pitch": 72,
+        "start": 3,
         "velocity": 0.8
       },
       {
-        "length": 0.9375,
+        "length": 0.5,
+        "pitch": 67,
+        "start": 3.5,
+        "velocity": 0.65
+      },
+      {
+        "length": 0.4375,
         "pitch": 69,
         "start": 4,
         "velocity": 0.8
@@ -18800,19 +18818,37 @@ await ms.markers.solo({ id: "m1", track: "drums" });
       {
         "length": 0.5,
         "pitch": 72,
-        "start": 5,
+        "start": 4.5,
         "velocity": 0.65
       },
       {
         "length": 0.5,
         "pitch": 77,
+        "start": 5,
+        "velocity": 0.65
+      },
+      {
+        "length": 0.5,
+        "pitch": 81,
         "start": 5.5,
         "velocity": 0.65
       },
       {
-        "length": 1.4375,
-        "pitch": 81,
+        "length": 0.4375,
+        "pitch": 84,
         "start": 6,
+        "velocity": 0.8
+      },
+      {
+        "length": 0.5,
+        "pitch": 84,
+        "start": 6.5,
+        "velocity": 0.65
+      },
+      {
+        "length": 0.9375,
+        "pitch": 84,
+        "start": 7,
         "velocity": 0.8
       }
     ],
@@ -18826,6 +18862,7 @@ await ms.markers.solo({ id: "m1", track: "drums" });
     "name": "Verse",
     "seconds": 0
   },
+  "rests": [],
   "track": "drums"
 }
 ```

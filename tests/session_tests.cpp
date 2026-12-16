@@ -2554,8 +2554,27 @@ TEST_CASE("chords to a clip: the chord lane as block chords or a bass line or an
             REQUIRE(same.size() == other.size());
             for (size_t k = 0; k < same.size(); ++k) CHECK(same[k].pitch == other[k].pitch);
         }
-        // A variation outside 0 to 7 wraps round.
-        CHECK(notesFromChords(song, 0.0, 16.0, ChordPart::Melody, 4.0, 0, major, 8)[1].pitch == tune[1].pitch);
+        // 8 to 15 are the solos: the same eight in eighth notes, every note in the key and on the eighth grid, at most
+        // to the E two octaves above the tune's bottom; past 15 it wraps round.
+        CHECK(notesFromChords(song, 0.0, 16.0, ChordPart::Melody, 4.0, 0, major, 16)[1].pitch == tune[1].pitch);
+        for (int v = 8; v < 16; ++v) {
+            const auto solo = notesFromChords(song, 0.0, 16.0, ChordPart::Melody, 4.0, 0, major, v);
+            CHECK(solo.size() > tune.size() + 6);
+            for (const auto& n : solo) {
+                CHECK((major & (1u << (n.pitch % 12))) != 0);
+                CHECK(std::abs(n.start * 2.0 - std::round(n.start * 2.0)) < 1e-9);
+                CHECK(n.pitch >= 64);
+                CHECK(n.pitch <= 88);
+                CHECK(n.start + n.length <= 16.0 + 1e-9);
+            }
+        }
+        {
+            // In 12/8 a solo fills each bar with eighths and dotted beats.
+            const auto solo = notesFromChords(song, 0.0, 24.0, ChordPart::Melody, 6.0, 0, major, 8, 1.5);
+            const auto plain = notesFromChords(song, 0.0, 24.0, ChordPart::Melody, 6.0, 0, major, 0, 1.5);
+            CHECK(solo.size() > plain.size());
+            for (const auto& n : solo) CHECK(std::abs(n.start * 2.0 - std::round(n.start * 2.0)) < 1e-9);
+        }
         // Without a key every note is a tone of its chord.
         for (const auto& n : notesFromChords(song, 0.0, 16.0, ChordPart::Melody)) {
             const int root = roots[static_cast<int>(n.start / 4.0)];
@@ -7131,15 +7150,21 @@ TEST_CASE("a section that is there already takes a solo: the lead's part makes w
             }
     CHECK(clips == 3);  // the tune before, the solo, the tune after
     const auto solo = tune(16.0, 32.0);
-    CHECK(solo.size() > 4);
+    CHECK(solo.size() > was.size());  // a solo is busier than the tune it replaces
     CHECK(solo != was);
     CHECK(tune(0.0, 16.0) == verse);
     CHECK(tune(32.0, 48.0) == chorus);
     // Another number, another solo; and the keys can take one when asked by track.
     REQUIRE(!s.soloInSection(middle, {}, on, error, 2).empty());
     CHECK(tune(16.0, 32.0) != solo);
-    REQUIRE(!s.soloInSection(middle, keys, on, error).empty());
+    std::vector<std::string> rested;
+    REQUIRE(!s.soloInSection(middle, keys, on, error, 5, &rested).empty());
     CHECK(on == keys);
+    // The lead had the solo there: it rests while the keys play theirs, and only there.
+    CHECK(rested == std::vector<std::string>{lead});
+    for (const auto& t : s.state().tracks)
+        if (t.id == lead)
+            for (const auto& c : t.clips) CHECK(c.muted == (std::abs(c.start - 16.0) < 1e-6));
     {
         // A bass takes its solo octaves lower than the lead's, the same tune otherwise.
         const size_t mark = s.history().undo.size();

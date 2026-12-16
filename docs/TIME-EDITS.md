@@ -302,7 +302,7 @@ Right-click a marker:
 - **Add a solo before the last chorus**, the next row, opens a section named Solo as long as the first
   section called Verse, writes that verse's chords over it bar for bar and gives every track a part from
   them in the song's feel. A track that plays the tune (one named Lead, Melody, Flute, Vocal or Voice) gets
-  a clip named Solo with another tune than the verse's. It needs a section called Verse with chords and one
+  a clip named Solo with another tune than the verse's, a busier one that runs in eighth notes. It needs a section called Verse with chords and one
   called Chorus, and is one undo step. Over the API: `markers.addSolo {before?, style?}`, which returns the
   solo's marker, the chords as written and the clips; `before` names another section for it to lead into.
 - **A solo in this section** (right-click a marker) does it in a section that is there already. What the
@@ -310,7 +310,8 @@ Right-click a marker:
   tune over the section's chords; picked again it brings another tune. Its submenu says who plays it:
   **On the lead** takes the track named Lead, Melody, Solo, Flute, Vocal or Voice, and without one the
   track that sits highest in the section, and under it every track that plays notes is listed by name,
-  so the piano or the guitar can take a chorus of their own. A bass gets the tune octaves lower, a
+  so the piano or the guitar can take a chorus of their own, and a track that was carrying a tune there
+  rests while they do (its clips in the section are muted; **Tracks in this section** brings it back). A bass gets the tune octaves lower, a
   little above where it usually plays. One
   undo step. Over the API: `markers.solo {id, track?, variation?}` (eight tunes, 0 to 7), which returns the
   track, the clip and the marker. A chord chart with a section called Solo gets one from

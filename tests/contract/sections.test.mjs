@@ -712,7 +712,9 @@ test('a section takes a solo on the lead, and a chart that names a Solo section 
     assert.notDeepEqual(await heard(16), before);
     assert.equal((await ok(s, 'project.history', {})).undo.at(-1), 'A solo in this section');
     const piano = (await ok(s, 'tracks.list', {})).tracks.find((t) => t.name === 'Piano').id;
-    assert.equal((await ok(s, 'markers.solo', { id: chorus.id, track: piano })).track, piano);
+    assert.deepEqual(solo.rests, []);
+    const theirs = await ok(s, 'markers.solo', { id: chorus.id, track: piano });
+    assert.deepEqual([theirs.track, theirs.rests], [piano, [lead]], 'the lead rests while the piano plays its solo');
     const drums = (await ok(s, 'tracks.list', {})).tracks.find((t) => t.name === 'Drums').id;
     assert.equal((await s.rpc('markers.solo', { id: chorus.id, track: drums })).error?.code, 1004);
     assert.equal((await s.rpc('markers.solo', { id: chorus.id, variation: 9 })).error?.code, -32602);

@@ -917,9 +917,10 @@ void SessionApi::bindMarkers() {
         find(id);
         const std::string asked = p.contains("track") ? track(session_.state(), p["track"]).id : std::string();
         std::string on, error;
-        const std::string clip = session_.soloInSection(id, asked, on, error, p.value("variation", 5));
+        std::vector<std::string> rested;
+        const std::string clip = session_.soloInSection(id, asked, on, error, p.value("variation", 5), &rested);
         if (clip.empty()) throw ApiError(errc::InvalidValue, error);
-        return json{{"track", on}, {"clip", clipById(on, clip)}, {"marker", markerJson(find(id))}};
+        return json{{"track", on}, {"clip", clipById(on, clip)}, {"rests", rested}, {"marker", markerJson(find(id))}};
     });
     api_.on("markers.addPreChorus", [this, find](const json& p, CallContext&) {
         std::vector<Session::ChordPartClip> written;
