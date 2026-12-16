@@ -587,7 +587,7 @@ namespace {
 // of the chord sounding there, the short ones step between them through the key (or, without a
 // key, through the chord), and each phrase comes to rest on its chord's root.
 std::vector<ClipNote> melodyFromChords(const std::vector<ChordPoint>& chords, double from, double to, double bar,
-                                       int keyRoot, uint16_t keyMask, int variation) {
+                                       int keyRoot, uint16_t keyMask, int variation, double beat) {
     variation = ((variation % 8) + 8) % 8;
     // What a variation changes: the note the tune starts near, which bar's rhythm comes when, and the way the phrases turn.
     static const int kAnchors[4] = {72, 76, 67, 79};
@@ -604,6 +604,17 @@ std::vector<ClipNote> melodyFromChords(const std::vector<ChordPoint>& chords, do
         {{0.0, 1.0, true}, {1.0, 0.5, false}, {1.5, 0.5, false}, {2.0, 1.5, true}},
         {{0.0, 1.0, true}, {1.0, 1.0, false}, {2.0, 2.0, true}},
     };
+    // Where the beat is a dotted quarter (6/8, 9/8, 12/8) the rhythms are written for two such beats:
+    // a quarter and an eighth, three eighths, a dotted quarter.
+    static const std::vector<Beat> kDotted[4] = {
+        {{0.0, 1.0, true}, {1.0, 0.5, false}, {1.5, 1.5, true}},
+        {{0.0, 0.5, true}, {0.5, 0.5, false}, {1.0, 0.5, false}, {1.5, 1.5, true}},
+        {{0.0, 1.0, true}, {1.0, 0.5, false}, {1.5, 1.0, true}, {2.5, 0.5, false}},
+        {{0.0, 1.5, true}, {1.5, 1.5, true}},
+    };
+    const bool dotted = std::abs(beat - 1.5) < 1e-9;
+    const double span = dotted ? 3.0 : 4.0;
+    const int spans = std::max(1, static_cast<int>(std::ceil(bar / span - 1e-9)));
     const int kLow = 64, kHigh = 84;
     const auto sounding = [&](double at) -> const ChordPoint* {
         const ChordPoint* found = nullptr;
@@ -616,7 +627,20 @@ std::vector<ClipNote> melodyFromChords(const std::vector<ChordPoint>& chords, do
     const double firstBar = std::floor(from / bar + 1e-9);
     for (double b = firstBar; b * bar < to - 1e-9; b += 1.0) {
         const int inPhrase = static_cast<int>(b - firstBar) % 4;
-        const auto& beats = kBars[inPhrase == 3 ? 3 : (inPhrase + variation) % 3];
+        // A bar longer than one rhythm takes the next one after it; a phrase's last bar ends on one long note.
+        std::vector<Beat> beats;
+        for (int u = 0; u < spans; ++u) {
+            const bool last = inPhrase == 3 && u + 1 == spans;
+            if (last && spans > 1) {
+                beats.push_back({u * span, span, true});
+                continue;
+            }
+            const int row = last ? 3 : (inPhrase + variation + u) % 3;
+            for (Beat one : dotted ? kDotted[row] : kBars[row]) {
+                one.at += u * span;
+                beats.push_back(one);
+            }
+        }
         for (size_t k = 0; k < beats.size(); ++k) {
             const double at = b * bar + beats[k].at;
             if (beats[k].at >= bar - 1e-9 || at < from - 1e-9 || at >= to - 1e-9) continue;
@@ -637,7 +661,7 @@ std::vector<ClipNote> melodyFromChords(const std::vector<ChordPoint>& chords, do
             int direction = (inPhrase % 2 == 0 ? 1 : -1) * turn;
             if (previous >= 0 && previous >= kHigh - 3) direction = -1;
             if (previous >= 0 && previous <= kLow + 3) direction = 1;
-            const bool rest = inPhrase == 3 && k + 1 == beats.size();
+            const bool rest = inPhrase == 3 && (k + 1 == beats.size() || beats[k + 1].at >= bar - 1e-9);
             int pitch = -1;
             if (previous < 0) {
                 // The chord's tone nearest the C above middle C (or the variation's own note).
@@ -676,10 +700,10 @@ std::vector<ClipNote> melodyFromChords(const std::vector<ChordPoint>& chords, do
 }  // namespace
 
 std::vector<ClipNote> notesFromChords(const std::vector<ChordPoint>& chords, double from, double to, ChordPart part,
-                                      double bar, int keyRoot, uint16_t keyMask, int variation) {
+                                      double bar, int keyRoot, uint16_t keyMask, int variation, double beat) {
     std::vector<ClipNote> out;
     if (!(to > from) || !(bar > 0.0)) return out;
-    if (part == ChordPart::Melody) return melodyFromChords(chords, from, to, bar, keyRoot, keyMask, variation);
+    if (part == ChordPart::Melody) return melodyFromChords(chords, from, to, bar, keyRoot, keyMask, variation, beat);
     // The lowest pitch at or above `low` with this pitch class.
     auto above = [](int low, int pitchClass) { return low + (((pitchClass - low) % 12) + 12) % 12; };
     int pedal = keyMask != 0 ? keyRoot : -1;

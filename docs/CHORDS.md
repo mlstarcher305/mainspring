@@ -129,6 +129,10 @@ When the tune is not the one, **Another melody sketch** right below it writes a 
 there are eight over any chords (another note to start from, the bars' rhythms in another order, the phrases
 turning the other way), and the item goes round the other seven. It replaces the clips named Melody on the
 selected track, in one undo step. From the API, `variation` (0 to 7) on `clips.fromChords` picks the tune.
+The tune follows the meter. In 6/8, 9/8 and 12/8, where the beat is a dotted quarter, its rhythms are those
+of dotted beats (a quarter and an eighth, three eighths, a dotted quarter), so no note is held across a beat
+it did not start on. A bar longer than four quarters, such as 12/8 or 5/4, is sung to its end, and in 12/8
+each phrase comes to rest on one long note over the last half bar.
 
 **Arpeggio, another way** in the same submenu writes the arpeggio in one of five other shapes: **Falling**,
 **Up and down**, **Broken** (the lowest tone, the top one, the middle, the top again, as a piano's left hand

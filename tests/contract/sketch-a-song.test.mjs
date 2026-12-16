@@ -510,6 +510,30 @@ test('a slow blues: twelve bars in 12/8 from scratch', () =>
     for (const f of fills) assert.equal(f.pattern.text.split(',')[0].trim().split(' ').length, 12, f.pattern.text);
   }));
 
+test('a tune in 6/8 and 12/8 moves on the dotted beats', () =>
+  withServer([], async (s) => {
+    for (const [style, bar] of [['sixeight', 3], ['twelveeight', 6]]) {
+      await ok(s, 'project.new', {});
+      const stock = await ok(s, 'project.stockChart', { style });
+      const song = await ok(s, 'project.fromChart', { text: stock.text, style, band: true });
+      const lead = song.parts.find((x) => x.part === 'melody').track;
+      const clips = (await ok(s, 'tracks.get', { track: lead })).clips.filter((c) => c.name === 'Melody');
+      assert.ok(clips.length >= 1, style);
+      const halves = new Set();
+      for (const c of clips)
+        for (const n of c.notes) {
+          // A piece cut at a section's edge keeps the whole tune and an offset into it.
+          const at = c.start - (c.offset ?? 0) + n.start;
+          const beat = Math.floor(at / 1.5 + 1e-9) * 1.5;
+          // A note that starts between two beats ends by the next one; one on a beat may hold for two.
+          assert.ok(at + n.length <= beat + (at - beat < 1e-9 ? 3 : 1.5) + 1e-9, `${style} ${at} ${n.length}`);
+          halves.add(Math.floor((at % bar) / 3 + 1e-9));
+        }
+      // Every half of the bar is sung in, the second half of a 12/8 bar too.
+      assert.equal(halves.size, bar / 3, style);
+    }
+  }));
+
 test('funk, reggaeton and trap: each has its beat, its parts and a minor chart', () =>
   withServer([], async (s) => {
     const rows = { funk: ['Funk', 'bassOctaves', 'stabs'], reggaeton: ['Dembow', 'bass', 'offbeat'], trap: ['Trap', 'bass', 'chords'] };

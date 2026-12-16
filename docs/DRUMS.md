@@ -56,6 +56,10 @@ start, so start the clip on the first bar of a section and the fill lands on the
 another beat under **Change the beat to** keeps the fill and how often it plays. From the
 API, send the same text with `clips.setPattern`.
 
+The four fills are written again for bars that are not in four. On a clock in 3/4, 6/8 or 12/8 every menu
+that writes a fill (**Add a beat here**, **Change the beat to**, **A fill every**, and **Add a drum fill**
+on a marker) writes the one for that meter: three beats long in a waltz, in triplets in a slow blues.
+
 ## A count-in
 
 **Start the song with a count-in**, on the timeline's right-click menu, puts one bar or two in front of
@@ -63,7 +67,9 @@ the song and writes a clip named Count-in on the first drum track: rim clicks on
 and for **Two bars** a click on every other beat and then on every beat ("one, two, one two three four").
 Everything else (clips, markers, chords, key changes, automation) moves later by that much, so nothing else
 changes. The clip is an
-ordinary pattern clip (`rim*4` in 4/4): edit its text, mute it or delete it. It is one undo step, and it is
+ordinary pattern clip (`rim*4` in 4/4): edit its text, mute it or delete it. The clicks are the meter's own
+beats: three in 3/4, seven eighths in 7/8, the four dotted beats of 12/8. In 6/8 one bar counts the six
+eighths, and two bars count the two dotted beats and then the eighths. It is one undo step, and it is
 refused when the clock has no drum track.
 
 ```js

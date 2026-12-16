@@ -210,7 +210,10 @@ int changeNoteVelocities(std::vector<ClipNote>& notes, const std::vector<int>& w
 // scale's mask; without one, through the chord), each phrase ending on its
 // chord's root. The same chords give the same tune; `variation` (0 to 7)
 // gives seven others: another note to start from, the bars' rhythms in
-// another order, the phrases turning the other way.
+// another order, the phrases turning the other way. `beat` is the length of
+// the meter's beat in quarters: at 1.5 (6/8, 9/8, 12/8) the rhythms are those
+// of dotted beats (a quarter and an eighth, three eighths, a dotted quarter).
+// A bar longer than four quarters (three in dotted beats) is filled to its end.
 // For Arpeggio `variation` picks the shape: up (0), down (1), up and down
 // (2), broken as low, top, middle, top (3), up in sixteenths (4), up over two
 // octaves (5); past 5 it starts over.
@@ -233,7 +236,7 @@ int changeNoteVelocities(std::vector<ClipNote>& notes, const std::vector<int>& w
 // of `bar`): the "pah pah" of a waltz, over a bass that takes the one.
 enum class ChordPart { Chords, Bass, Arpeggio, Stabs, Offbeat, BassEighths, BassFifths, BassWalk, Melody, Line, BassKick, Pedal, BassOctaves, Strum, Answer, Harmony, Afterbeats };
 std::vector<ClipNote> notesFromChords(const std::vector<ChordPoint>& chords, double from, double to, ChordPart part,
-                                      double bar = 4.0, int keyRoot = 0, uint16_t keyMask = 0, int variation = 0);
+                                      double bar = 4.0, int keyRoot = 0, uint16_t keyMask = 0, int variation = 0, double beat = 1.0);
 
 // A bass note on every hit: at each of `hits` (quarters of the clock, any
 // order; those within a hundredth of a quarter count once) inside [from, to)
