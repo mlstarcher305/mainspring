@@ -175,6 +175,11 @@ every style:
 | `hiphop` | Boom bap | held `chords` | `bass` |
 | `shuffle` | Shuffle | `stabs` | `bassWalk` |
 | `motown` | Motown | `stabs` | `bassFifths` |
+| `waltz` | Waltz | `afterbeats`: the chord on beats two and three | `bass` |
+
+`waltz` is the one style in three. It belongs on a clock in 3/4 (the stock beats are a bar long, and a bar
+of this one is three beats) and is refused on any other; `project.fromChart` sets 3/4 itself when the
+chart's first line names no meter.
 
 ```js
 await sb.clips.partsFromChords({ clock: 'A', style: 'reggae' });   // one drop, offbeat chords, held roots

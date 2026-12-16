@@ -667,6 +667,14 @@ void SessionApi::bindMarkers() {
                 }
             }
         }
+        // A waltz is in three: a chart whose first line names no meter gets 3/4 before its bars are counted.
+        if (Session::songStyleBeats(style) == 3) {
+            int root = -1, numerator = 0, denominator = 0;
+            std::string scale;
+            double bpm = 0.0;
+            Session::chartHeader(text, root, scale, bpm, numerator, denominator);
+            if (numerator == 0) session_.setMeter(clockId, 3, 4);
+        }
         const bool written = session_.writeChordChart(clockId, text, 0.0, ids, end, error, true, true);
         json parts = json::array();
         json done;

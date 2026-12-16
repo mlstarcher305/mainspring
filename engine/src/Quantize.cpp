@@ -840,7 +840,7 @@ std::vector<ClipNote> notesFromChords(const std::vector<ChordPoint>& chords, dou
             continue;
         }
         if (part == ChordPart::Stabs || part == ChordPart::Offbeat || part == ChordPart::BassEighths || part == ChordPart::BassFifths ||
-            part == ChordPart::BassOctaves) {
+            part == ChordPart::BassOctaves || part == ChordPart::Afterbeats) {
             // A short note (or the chord) at each step from where the chord starts.
             const bool eighths = part == ChordPart::BassEighths || part == ChordPart::BassOctaves;
             const double every = eighths ? 0.5 : 1.0;
@@ -849,6 +849,8 @@ std::vector<ClipNote> notesFromChords(const std::vector<ChordPoint>& chords, dou
             int step = 0;
             for (double at = c.quarter + into; at < end - 1e-9; at += every, ++step) {
                 if (at < start - 1e-9) continue;
+                // The bar's first beat is the bass's.
+                if (part == ChordPart::Afterbeats && bar > 0.0 && std::abs(at / bar - std::round(at / bar)) * bar < 1e-6) continue;
                 std::vector<int> now = pitches;
                 // On every second quarter the chord's fifth above the bass note (its own: flat in a
                 // diminished chord, sharp in an augmented one), or the root over a slash chord's bass note.

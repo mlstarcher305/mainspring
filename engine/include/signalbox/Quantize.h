@@ -229,7 +229,9 @@ int changeNoteVelocities(std::vector<ClipNote>& notes, const std::vector<int>& w
 // BassKick is a bass line locked to the kick drum; it needs the kick's hits,
 // so Session::clipFromChords gathers them and calls bassOnHits below
 // (notesFromChords itself writes nothing for it).
-enum class ChordPart { Chords, Bass, Arpeggio, Stabs, Offbeat, BassEighths, BassFifths, BassWalk, Melody, Line, BassKick, Pedal, BassOctaves, Strum, Answer, Harmony };
+// Afterbeats is the chord short on every quarter but a bar's first (bars counted from quarter 0 in steps
+// of `bar`): the "pah pah" of a waltz, over a bass that takes the one.
+enum class ChordPart { Chords, Bass, Arpeggio, Stabs, Offbeat, BassEighths, BassFifths, BassWalk, Melody, Line, BassKick, Pedal, BassOctaves, Strum, Answer, Harmony, Afterbeats };
 std::vector<ClipNote> notesFromChords(const std::vector<ChordPoint>& chords, double from, double to, ChordPart part,
                                       double bar = 4.0, int keyRoot = 0, uint16_t keyMask = 0, int variation = 0);
 
