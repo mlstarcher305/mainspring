@@ -545,6 +545,184 @@ std::vector<std::string> Session::addPreChoruses(int bars, std::vector<ChordPart
     return made;
 }
 
+std::string Session::addSolo(const std::string& beforeMarkerId, std::vector<ChordPartClip>& parts, std::string& chords, std::string& error,
+                             const std::string& style) {
+    parts.clear();
+    chords.clear();
+    if (!style.empty()) {
+        const auto styles = songStyles();
+        std::string lower;
+        for (char ch : style) lower += static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+        if (std::find(styles.begin(), styles.end(), lower) == styles.end()) {
+            std::string names;
+            for (const auto& s : styles) names += (names.empty() ? "" : ", ") + s;
+            error = "No style '" + style + "': the styles are " + names;
+            return {};
+        }
+    }
+    auto sorted = markers_;
+    std::stable_sort(sorted.begin(), sorted.end(), [](const MarkerInfo& x, const MarkerInfo& y) { return x.seconds < y.seconds; });
+    const auto startsWith = [](const std::string& name, std::initializer_list<const char*> words) {
+        std::string lower;
+        for (char ch : name) lower += static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+        for (const char* word : words)
+            if (lower.rfind(word, 0) == 0) return true;
+        return false;
+    };
+    const MarkerInfo* target = nullptr;
+    const MarkerInfo* verse = nullptr;
+    for (const auto& m : sorted) {
+        if (!verse && startsWith(m.name, {"verse"})) verse = &m;
+        if (!beforeMarkerId.empty()) {
+            if (m.id == beforeMarkerId) target = &m;
+        } else if (startsWith(m.name, {"chorus", "refrain", "hook"})) {
+            target = &m;  // the last one wins
+        }
+    }
+    if (!target) {
+        error = beforeMarkerId.empty() ? "No section is called Chorus: name one, or say which section the solo leads into" : "No marker '" + beforeMarkerId + "'";
+        return {};
+    }
+    double verseFrom = 0.0, verseTo = 0.0;
+    if (!verse || !sectionRange(verse->id, verseFrom, verseTo) || verseTo - verseFrom < 1e-6) {
+        error = "No section is called Verse: a solo is played over the first verse's chords";
+        return {};
+    }
+    const auto clocks = state().clocks;
+    if (clocks.empty() || !clocks.front().map) {
+        error = "The project has no clock";
+        return {};
+    }
+    const ClockInfo& info = clocks.front();
+    const auto onLine = [&](double seconds) {
+        const double q = quarterAt(info.id, seconds);
+        const double line = info.map->nextBarAtOrAfter(q - 1e-6);
+        return std::abs(line - q) < 1e-6 ? line : q;
+    };
+    const double at = onLine(target->seconds);
+    const double qa = onLine(verseFrom), qb = onLine(verseTo);
+    // The verse's chords bar for bar, by name: the one sounding on the bar line, then those that start inside the bar.
+    int bars = 0;
+    for (double b0 = info.map->nextBarAtOrAfter(qa - 1e-6); b0 < qb - 1e-6 && bars < 64;) {
+        const double b1 = info.map->nextBarAtOrAfter(b0 + 1e-6);
+        std::string bar;
+        const ChordPoint* sounding = nullptr;
+        for (const auto& c : info.chords)
+            if (c.quarter <= b0 + 1e-6) sounding = &c;
+        if (sounding) bar = chordName(sounding->root, sounding->type, sounding->bass, info.flatsAt(b0));
+        for (const auto& c : info.chords)
+            if (c.quarter > b0 + 1e-6 && c.quarter < b1 - 1e-6) bar += (bar.empty() ? "" : " ") + chordName(c.root, c.type, c.bass, info.flatsAt(b0));
+        if (bar.empty()) {
+            error = "The first verse has no chords to play a solo over: write some on the chord lane first";
+            return {};
+        }
+        chords += (chords.empty() ? "" : " | ") + bar;
+        ++bars;
+        b0 = b1;
+    }
+    if (bars < 1) {
+        error = "The first verse is shorter than a bar";
+        return {};
+    }
+    const std::string before = target->id;
+    const std::string how = style.empty() ? songStyleInUse(info.id) : style;
+    EditScope editScope(*this, "Add a solo");
+    const std::string marker = insertSection(before, bars, "Solo", error);
+    if (marker.empty()) return {};
+    double end = at;
+    if (!writeChords(info.id, chords, at, end, error)) return marker;
+    std::string ignored;  // a song with no free track there still gets the section and its chords
+    parts = partsFromChords(info.id, at, end, ignored, {}, how);
+    // The verse's tune again would be no solo: the same track plays another one.
+    for (auto& part : parts) {
+        if (part.part != "melody") continue;
+        removeClip(part.track, part.clip);
+        part.clip = clipFromChords(part.track, ChordPart::Melody, at, end, ignored, 5);
+        if (!part.clip.empty()) renameClip(part.track, part.clip, "Solo");
+    }
+    parts.erase(std::remove_if(parts.begin(), parts.end(), [](const ChordPartClip& p) { return p.clip.empty(); }), parts.end());
+    return marker;
+}
+
+std::string Session::soloInSection(const std::string& markerId, const std::string& trackId, std::string& track, std::string& error, int variation) {
+    track.clear();
+    double from = 0.0, to = 0.0;
+    if (!sectionRange(markerId, from, to)) {
+        error = "No section starts at marker '" + markerId + "'";
+        return {};
+    }
+    const auto tracks = state().tracks;
+    std::string pick = trackId;
+    if (pick.empty()) {
+        // The track whose name says it carries the tune, else the one that sits highest in the section.
+        double highest = -1.0;
+        std::string byPitch;
+        for (const auto& t : tracks) {
+            if (!t.holdsType("midi") || !transposesWithSong(t.id)) continue;
+            std::string name;
+            for (unsigned char ch : t.name) name += static_cast<char>(std::tolower(ch));
+            for (const char* word : {"lead", "melody", "solo", "flute", "vocal", "voice"})
+                if (pick.empty() && name.find(word) != std::string::npos) pick = t.id;
+            double sum = 0.0;
+            int count = 0;
+            for (const auto& c : t.clips) {
+                if (c.type != Clip::Type::Midi || c.muted) continue;
+                for (const auto& n : c.notes) {
+                    const double at = secondsAt(t.clock, c.start - c.offset + n.start);
+                    if (at >= from - 1e-6 && at < to - 1e-6) sum += n.pitch, ++count;
+                }
+            }
+            if (count > 0 && sum / count > highest) highest = sum / count, byPitch = t.id;
+        }
+        if (pick.empty()) pick = byPitch;
+        if (pick.empty()) {
+            error = "No track plays notes in this section: add a MIDI track for the solo";
+            return {};
+        }
+    }
+    const TrackInfo* info = nullptr;
+    for (const auto& t : tracks)
+        if (t.id == pick) info = &t;
+    if (!info) {
+        error = "no track '" + pick + "'";
+        return {};
+    }
+    if (!info->holdsType("midi") || !transposesWithSong(pick)) {
+        error = "A solo needs a track that plays notes: '" + info->name + "' holds no MIDI or is a drum track";
+        return {};
+    }
+    const std::vector<ClipRef> here = clipsBetween({pick}, from, to);
+    for (const auto& r : here)
+        for (const auto& c : info->clips)
+            if (c.id == r.clip && c.type != Clip::Type::Midi) {
+                error = "'" + info->name + "' has a clip in this section that is not MIDI";
+                return {};
+            }
+    const auto grid = [&](double seconds) { return std::round(quarterAt(info->clock, seconds) * 4096.0) / 4096.0; };
+    const double qa = grid(from), qb = grid(to);
+    bool sounding = false;
+    for (const auto& c : state().clocks)
+        if (c.id == info->clock)
+            for (const auto& chord : c.chords)
+                if (chord.quarter < qb - 1e-6) sounding = true;
+    if (!sounding) {
+        error = "No chord sounds in this section: write some on the chord lane first";
+        return {};
+    }
+    EditScope editScope(*this, "A solo in this section");
+    if (!here.empty()) splitClipsAt(here, {from, to});
+    std::vector<std::string> inside;
+    if (const TrackModel* m = findModel(pick))
+        for (const auto& c : m->clips)
+            if (secondsAt(m->clock, c.start) >= from - 1e-4 && secondsAt(m->clock, clipEndQuarter(*m, c)) <= to + 1e-4) inside.push_back(c.id);
+    for (const auto& id : inside) removeClip(pick, id);
+    const std::string clip = clipFromChords(pick, ChordPart::Melody, qa, qb, error, std::clamp(variation, 0, 7));
+    if (clip.empty()) return {};
+    renameClip(pick, clip, "Solo");
+    track = pick;
+    return clip;
+}
+
 namespace {
 // Which parts a section's name sends out, by the word the name starts with.
 struct SitOutRule {

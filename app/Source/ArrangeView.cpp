@@ -1568,6 +1568,15 @@ private:
                 else for (const char* p : kMajor) add(p);
                 menu.addSubMenu("Other chords for this section", chords, open && keyed);
             }
+            // The lead takes a solo here: what it played in the section makes way for another tune over the chords.
+            menu.addItem("A solo in this section", open && section, false, [safe, marker] {
+                if (!safe) return;
+                static int turn = 5;  // asked again, another tune
+                std::string on, error;
+                if (safe->owner_.host_.session().soloInSection(marker.id, {}, on, error, turn).empty()) safe->owner_.host_.log("Solo: " + juce::String(error));
+                else turn = (turn + 1) % 8;
+                safe->owner_.repaint();
+            });
             // And one player's: three notes that walk up into the first note a track plays here.
             juce::PopupMenu pickups;
             for (const auto& t : owner_.state_.tracks) {
@@ -5471,6 +5480,17 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
             const auto made = safe->host_.session().addPreChoruses(4, written, chords, error);
             if (made.empty()) safe->host_.log("Pre-chorus: " + juce::String(error));
             else safe->host_.log("Pre-chorus: " + juce::String(chords));
+            safe->markerLane_->repaint();
+            safe->repaint();
+        });
+    // A verse's worth of bars before the last chorus where the lead plays another tune over the verse's chords.
+    if (!host_.session().markers().empty())
+        m.addItem("Add a solo before the last chorus", open, false, [safe] {
+            if (!safe) return;
+            std::vector<signalbox::Session::ChordPartClip> written;
+            std::string chords, error;
+            if (safe->host_.session().addSolo({}, written, chords, error).empty()) safe->host_.log("Solo: " + juce::String(error));
+            else safe->host_.log("Solo: " + juce::String(chords));
             safe->markerLane_->repaint();
             safe->repaint();
         });

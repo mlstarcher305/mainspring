@@ -632,6 +632,92 @@ test('a pre-chorus opens before each chorus, with chords that climb and a part o
     assert.equal((await s.rpc('markers.addPreChorus', { bars: 3 })).error?.code, -32602);
   }));
 
+test("a solo opens before the last chorus over the verse's chords, the lead playing a tune of its own", () =>
+  withServer([], async (s) => {
+    await ok(s, 'project.new', { template: 'band' });
+    const clock = 'A';
+    const lead = (await ok(s, 'tracks.add', { kind: 'midi', name: 'Lead', clock })).id;
+    await ok(s, 'clocks.writeChart', { clock, text: 'Verse:\nC | Am | F | G\nChorus:\nF | G | C | C\nVerse:\nC | Am | F | G\nChorus:\nF | G | C | G' });
+    await ok(s, 'clips.partsFromChords', { clock });
+    const before = (await ok(s, 'project.history', {})).undo.length;
+    const tune = async (from) => {
+      const clips = (await ok(s, 'tracks.get', { track: lead })).clips;
+      const heard = [];
+      for (const c of clips)
+        for (const n of c.notes ?? []) {
+          const q = c.start - (c.offset ?? 0) + n.start - from;
+          if (q > -1e-6 && q < 16 - 1e-6) heard.push([Math.round(q * 8), n.pitch]);
+        }
+      return heard.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    };
+    const verse = await tune(0);
+
+    const done = await ok(s, 'markers.addSolo', {});
+    assert.equal(done.marker.name, 'Solo');
+    assert.equal(done.chords, 'C | Am | F | G');
+    assert.deepEqual([...new Set(done.clips.map((c) => Math.round(c.clip.start * 1e6) / 1e6))], [48]);
+    const mine = done.clips.find((c) => c.track === lead);
+    assert.deepEqual([mine.part, mine.clip.name], ['melody', 'Solo']);
+    const outline = (await ok(s, 'markers.outline', { clock })).sections;
+    assert.deepEqual(outline.map((x) => [x.name, x.bar, x.bars]),
+      [['Verse', 1, 4], ['Chorus', 5, 4], ['Verse', 9, 4], ['Solo', 13, 4], ['Chorus', 17, 4]]);
+    assert.equal(outline[3].chords, 'C | Am | F | G');
+    assert.equal(outline[4].chords, 'F | G | C | G');
+    const solo = await tune(48);
+    assert.ok(solo.length > 4);
+    assert.notDeepEqual(solo, verse);
+    assert.deepEqual(await tune(0), verse);
+    const history = (await ok(s, 'project.history', {})).undo;
+    assert.equal(history.length, before + 1);
+    assert.equal(history.at(-1), 'Add a solo');
+
+    await ok(s, 'project.undo', {});
+    const first = (await ok(s, 'markers.list', {})).markers.find((m) => m.name === 'Chorus');
+    const early = await ok(s, 'markers.addSolo', { before: first.id, style: 'disco' });
+    assert.ok(early.clips.some((c) => c.part === 'offbeat'));
+    assert.equal(Math.round((await ok(s, 'markers.outline', { clock })).sections[1].bar), 5);
+    assert.equal((await s.rpc('markers.addSolo', { before: 'nope' })).error?.code, 1001);
+  }));
+
+test('a section takes a solo on the lead, and a chart that names a Solo section gets one', () =>
+  withServer([], async (s) => {
+    await ok(s, 'project.new', { template: 'band' });
+    const clock = 'A';
+    const lead = (await ok(s, 'tracks.add', { kind: 'midi', name: 'Lead', clock })).id;
+    const done = await ok(s, 'project.fromChart', { text: 'Verse:\nC | Am | F | G\nChorus:\nF | G | C | C\nSolo:\nC | Am | F | G\nChorus:\nF | G | C | G' });
+    assert.ok(done.parts.some((p) => p.track === lead && p.part === 'melody'));
+    const heard = async (from) => {
+      const out = [];
+      for (const c of (await ok(s, 'tracks.get', { track: lead })).clips)
+        for (const n of c.notes ?? []) {
+          const q = c.start - (c.offset ?? 0) + n.start;
+          if (q > c.start - 1e-6 && q < c.start + c.length - 1e-6 && q - from > -1e-6 && q - from < 16 - 1e-6) out.push([Math.round((q - from) * 8), n.pitch]);
+        }
+      return out.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    };
+    const named = (await ok(s, 'tracks.get', { track: lead })).clips.filter((c) => c.name === 'Solo');
+    assert.equal(named.length, 1);
+    assert.deepEqual([Math.round(named[0].start), named[0].muted], [32, false]);
+    assert.ok(named[0].length > 8 && named[0].length < 16 + 1e-6, 'the finishing touches may stop it short before the last chorus');
+    // The verse has the same chords and the stock tune (muted there: the lead sits out a verse); the solo is another one.
+    assert.notDeepEqual(await heard(32), await heard(0));
+    assert.equal((await ok(s, 'project.history', {})).undo.at(-1), 'Song from a chart');
+
+    // By hand on the first chorus, with a tune of the caller's choosing.
+    const markers = (await ok(s, 'markers.list', {})).markers;
+    const chorus = markers.find((m) => m.name === 'Chorus');
+    const before = await heard(16);
+    const solo = await ok(s, 'markers.solo', { id: chorus.id, variation: 3 });
+    assert.deepEqual([solo.track, solo.clip.name, Math.round(solo.clip.start), solo.marker.name], [lead, 'Solo', 16, 'Chorus']);
+    assert.notDeepEqual(await heard(16), before);
+    assert.equal((await ok(s, 'project.history', {})).undo.at(-1), 'A solo in this section');
+    const piano = (await ok(s, 'tracks.list', {})).tracks.find((t) => t.name === 'Piano').id;
+    assert.equal((await ok(s, 'markers.solo', { id: chorus.id, track: piano })).track, piano);
+    const drums = (await ok(s, 'tracks.list', {})).tracks.find((t) => t.name === 'Drums').id;
+    assert.equal((await s.rpc('markers.solo', { id: chorus.id, track: drums })).error?.code, 1004);
+    assert.equal((await s.rpc('markers.solo', { id: chorus.id, variation: 9 })).error?.code, -32602);
+  }));
+
 test("an intro is made of the song's opening bars, the drums and the bass resting", () =>
   withServer([], async (s) => {
     await ok(s, 'project.new', { template: 'band' });

@@ -1266,6 +1266,27 @@ public:
     // clock has no key there, or its scale has no such chords.
     std::vector<std::string> addPreChoruses(int bars, std::vector<ChordPartClip>& parts, std::string& chords, std::string& error,
                                             const std::string& style = {});
+    // A solo before a chorus: an empty section named Solo, as long as the
+    // first section named Verse, opens before the marker (`beforeMarkerId`;
+    // empty: the last marker named Chorus, Refrain or Hook), gets that
+    // verse's chords bar for bar, and every track gets a part from them as
+    // in addBridge; the track that would play the verse's tune gets another
+    // tune instead, in a clip named Solo. One undo step, "Add a solo".
+    // Returns the solo's marker, with the chords by name in `chords` and
+    // the clips in `parts`; empty with `error` when no section is named for
+    // a verse or a chorus, or the first verse has no chord at its start.
+    std::string addSolo(const std::string& beforeMarkerId, std::vector<ChordPartClip>& parts, std::string& chords, std::string& error,
+                        const std::string& style = {});
+    // A solo in a section that is there already: what `trackId` plays in
+    // the section is cut out at its edges and replaced by a tune over the
+    // section's chords, in a clip named Solo (`variation` 0 to 7 picks the
+    // tune). With no track the one whose name says it carries the tune
+    // (lead, melody, solo, flute, vocal, voice) is taken, else the pitched
+    // MIDI track that sits highest in the section; `track` says which. One
+    // undo step, "A solo in this section". Returns the clip; empty with
+    // `error` when the marker starts no section, no track fits, the track
+    // holds something other than MIDI there, or no chord sounds in it.
+    std::string soloInSection(const std::string& markerId, const std::string& trackId, std::string& track, std::string& error, int variation = 5);
     int muteSectionTrack(const std::string& markerId, const std::string& trackId, bool muted, std::string& error);
     // A section thinned to some of its parts in one step, each of the others
     // muted there as muteSectionTrack does and the kept ones brought back:
