@@ -588,7 +588,10 @@ namespace {
 // key, through the chord), and each phrase comes to rest on its chord's root.
 std::vector<ClipNote> melodyFromChords(const std::vector<ChordPoint>& chords, double from, double to, double bar,
                                        int keyRoot, uint16_t keyMask, int variation, double beat) {
-    variation = ((variation % 8) + 8) % 8;
+    // Eight tunes, and the same eight again as solos (8 to 15): busier, in eighth notes, with more room at the top.
+    variation = ((variation % 16) + 16) % 16;
+    const bool busy = variation >= 8;
+    variation %= 8;
     // What a variation changes: the note the tune starts near, which bar's rhythm comes when, and the way the phrases turn.
     static const int kAnchors[4] = {72, 76, 67, 79};
     const int anchor = kAnchors[variation % 4];
@@ -612,10 +615,22 @@ std::vector<ClipNote> melodyFromChords(const std::vector<ChordPoint>& chords, do
         {{0.0, 1.0, true}, {1.0, 0.5, false}, {1.5, 1.0, true}, {2.5, 0.5, false}},
         {{0.0, 1.5, true}, {1.5, 1.5, true}},
     };
+    static const std::vector<Beat> kBusy[4] = {
+        {{0.0, 0.5, true}, {0.5, 0.5, false}, {1.0, 0.5, false}, {1.5, 0.5, false}, {2.0, 0.5, true}, {2.5, 0.5, false}, {3.0, 1.0, true}},
+        {{0.0, 1.0, true}, {1.0, 0.5, false}, {1.5, 0.5, false}, {2.0, 0.5, true}, {2.5, 0.5, false}, {3.0, 0.5, false}, {3.5, 0.5, false}},
+        {{0.0, 0.5, true}, {0.5, 0.5, false}, {1.0, 1.0, true}, {2.0, 0.5, false}, {2.5, 0.5, false}, {3.0, 0.5, true}, {3.5, 0.5, false}},
+        {{0.0, 0.5, true}, {0.5, 0.5, false}, {1.0, 0.5, false}, {1.5, 0.5, false}, {2.0, 2.0, true}},
+    };
+    static const std::vector<Beat> kBusyDotted[4] = {
+        {{0.0, 0.5, true}, {0.5, 0.5, false}, {1.0, 0.5, false}, {1.5, 0.5, true}, {2.0, 0.5, false}, {2.5, 0.5, false}},
+        {{0.0, 1.0, true}, {1.0, 0.5, false}, {1.5, 0.5, true}, {2.0, 0.5, false}, {2.5, 0.5, false}},
+        {{0.0, 0.5, true}, {0.5, 0.5, false}, {1.0, 0.5, false}, {1.5, 1.0, true}, {2.5, 0.5, false}},
+        {{0.0, 0.5, true}, {0.5, 0.5, false}, {1.0, 0.5, false}, {1.5, 1.5, true}},
+    };
     const bool dotted = std::abs(beat - 1.5) < 1e-9;
     const double span = dotted ? 3.0 : 4.0;
     const int spans = std::max(1, static_cast<int>(std::ceil(bar / span - 1e-9)));
-    const int kLow = 64, kHigh = 84;
+    const int kLow = 64, kHigh = busy ? 88 : 84;
     const auto sounding = [&](double at) -> const ChordPoint* {
         const ChordPoint* found = nullptr;
         for (const auto& c : chords)
@@ -636,7 +651,7 @@ std::vector<ClipNote> melodyFromChords(const std::vector<ChordPoint>& chords, do
                 continue;
             }
             const int row = last ? 3 : (inPhrase + variation + u) % 3;
-            for (Beat one : dotted ? kDotted[row] : kBars[row]) {
+            for (Beat one : busy ? (dotted ? kBusyDotted[row] : kBusy[row]) : dotted ? kDotted[row] : kBars[row]) {
                 one.at += u * span;
                 beats.push_back(one);
             }

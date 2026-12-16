@@ -302,7 +302,7 @@ Right-click a marker:
 - **Add a solo before the last chorus**, the next row, opens a section named Solo as long as the first
   section called Verse, writes that verse's chords over it bar for bar and gives every track a part from
   them in the song's feel. A track that plays the tune (one named Lead, Melody, Flute, Vocal or Voice) gets
-  a clip named Solo with another tune than the verse's. It needs a section called Verse with chords and one
+  a clip named Solo with another tune than the verse's, a busier one that runs in eighth notes. It needs a section called Verse with chords and one
   called Chorus, and is one undo step. Over the API: `markers.addSolo {before?, style?}`, which returns the
   solo's marker, the chords as written and the clips; `before` names another section for it to lead into.
 - **A solo in this section** (right-click a marker) does it in a section that is there already. What the

@@ -637,7 +637,7 @@ std::string Session::addSolo(const std::string& beforeMarkerId, std::vector<Chor
     for (auto& part : parts) {
         if (part.part != "melody") continue;
         removeClip(part.track, part.clip);
-        part.clip = clipFromChords(part.track, ChordPart::Melody, at, end, ignored, 5);
+        part.clip = clipFromChords(part.track, ChordPart::Melody, at, end, ignored, 8 + 5);
         if (!part.clip.empty()) renameClip(part.track, part.clip, "Solo");
     }
     parts.erase(std::remove_if(parts.begin(), parts.end(), [](const ChordPartClip& p) { return p.clip.empty(); }), parts.end());
@@ -726,7 +726,8 @@ std::string Session::soloInSection(const std::string& markerId, const std::strin
         for (const auto& c : m->clips)
             if (secondsAt(m->clock, c.start) >= from - 1e-4 && secondsAt(m->clock, clipEndQuarter(*m, c)) <= to + 1e-4) inside.push_back(c.id);
     for (const auto& id : inside) removeClip(pick, id);
-    const std::string clip = clipFromChords(pick, ChordPart::Melody, qa, qb, error, std::clamp(variation, 0, 7));
+    // The tunes from 8 on are the solos: the same turns as the melody sketch's eight, in eighth notes.
+    const std::string clip = clipFromChords(pick, ChordPart::Melody, qa, qb, error, 8 + std::clamp(variation, 0, 7));
     if (clip.empty()) return {};
     renameClip(pick, clip, "Solo");
     // The tune is written where a lead sings. A part that lives much lower takes it down by octaves, to within

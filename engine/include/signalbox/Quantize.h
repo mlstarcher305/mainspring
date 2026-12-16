@@ -214,6 +214,8 @@ int changeNoteVelocities(std::vector<ClipNote>& notes, const std::vector<int>& w
 // the meter's beat in quarters: at 1.5 (6/8, 9/8, 12/8) the rhythms are those
 // of dotted beats (a quarter and an eighth, three eighths, a dotted quarter).
 // A bar longer than four quarters (three in dotted beats) is filled to its end.
+// Variations 8 to 15 are the same eight as solos: lines in eighth notes that
+// reach a little higher, which Session::soloInSection and addSolo write.
 // The rhythm parts count in dotted beats too when `beat` is 1.5: Stabs and
 // BassFifths land on the beats, BassWalk steps on them, Offbeat is the two
 // eighths after each beat, BassOctaves goes up for those two eighths, and

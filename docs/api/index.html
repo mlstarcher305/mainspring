@@ -16269,7 +16269,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div></div>
 </section>
 <section class="m" id="markers.solo"><h3>markers.solo</h3><p class="sum">A track plays a solo in one section.</p>
-<p class="desc">What the track plays in the section is cut out at the section's edges and replaced by a tune over the section's chords, in a clip named Solo; everything outside the section stays as it is. With no `track` the one whose name says it carries the tune (lead, melody, solo, flute, vocal, voice) is taken, else the track that sits highest in the section. `variation` picks among eight tunes, so another call with another number gives another solo. `markers.addSolo` opens a new section for one instead, and `project.fromChart` does this for every section a chart calls Solo. One undo step. Refused when the marker starts no section, when no track that plays notes is there to take it, when the track has a clip in the section that is not MIDI, or when no chord sounds in the section.</p>
+<p class="desc">What the track plays in the section is cut out at the section's edges and replaced by a tune over the section's chords, busier than the melody sketch's and in eighth notes, in a clip named Solo; everything outside the section stays as it is. With no `track` the one whose name says it carries the tune (lead, melody, solo, flute, vocal, voice) is taken, else the track that sits highest in the section. `variation` picks among eight tunes, so another call with another number gives another solo. `markers.addSolo` opens a new section for one instead, and `project.fromChart` does this for every section a chart calls Solo. One undo step. Refused when the marker starts no section, when no track that plays notes is there to take it, when the track has a clip in the section that is not MIDI, or when no chord sounds in the section.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>id</code> <span class="req">required</span></td><td><code>MarkerId</code></td><td>The marker the section starts at. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
@@ -16298,7 +16298,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;name&quot;: &quot;Solo&quot;,
     &quot;notes&quot;: [
       {
-        &quot;length&quot;: 0.9375,
+        &quot;length&quot;: 0.4375,
         &quot;pitch&quot;: 76,
         &quot;start&quot;: 0,
         &quot;velocity&quot;: 0.8
@@ -16306,23 +16306,41 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
       {
         &quot;length&quot;: 0.5,
         &quot;pitch&quot;: 72,
-        &quot;start&quot;: 1,
+        &quot;start&quot;: 0.5,
         &quot;velocity&quot;: 0.65
+      },
+      {
+        &quot;length&quot;: 0.9375,
+        &quot;pitch&quot;: 72,
+        &quot;start&quot;: 1,
+        &quot;velocity&quot;: 0.8
       },
       {
         &quot;length&quot;: 0.5,
         &quot;pitch&quot;: 67,
-        &quot;start&quot;: 1.5,
+        &quot;start&quot;: 2,
         &quot;velocity&quot;: 0.65
       },
       {
-        &quot;length&quot;: 1.4375,
-        &quot;pitch&quot;: 67,
-        &quot;start&quot;: 2,
+        &quot;length&quot;: 0.5,
+        &quot;pitch&quot;: 72,
+        &quot;start&quot;: 2.5,
+        &quot;velocity&quot;: 0.65
+      },
+      {
+        &quot;length&quot;: 0.4375,
+        &quot;pitch&quot;: 72,
+        &quot;start&quot;: 3,
         &quot;velocity&quot;: 0.8
       },
       {
-        &quot;length&quot;: 0.9375,
+        &quot;length&quot;: 0.5,
+        &quot;pitch&quot;: 67,
+        &quot;start&quot;: 3.5,
+        &quot;velocity&quot;: 0.65
+      },
+      {
+        &quot;length&quot;: 0.4375,
         &quot;pitch&quot;: 69,
         &quot;start&quot;: 4,
         &quot;velocity&quot;: 0.8
@@ -16330,19 +16348,37 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
       {
         &quot;length&quot;: 0.5,
         &quot;pitch&quot;: 72,
-        &quot;start&quot;: 5,
+        &quot;start&quot;: 4.5,
         &quot;velocity&quot;: 0.65
       },
       {
         &quot;length&quot;: 0.5,
         &quot;pitch&quot;: 77,
+        &quot;start&quot;: 5,
+        &quot;velocity&quot;: 0.65
+      },
+      {
+        &quot;length&quot;: 0.5,
+        &quot;pitch&quot;: 81,
         &quot;start&quot;: 5.5,
         &quot;velocity&quot;: 0.65
       },
       {
-        &quot;length&quot;: 1.4375,
-        &quot;pitch&quot;: 81,
+        &quot;length&quot;: 0.4375,
+        &quot;pitch&quot;: 84,
         &quot;start&quot;: 6,
+        &quot;velocity&quot;: 0.8
+      },
+      {
+        &quot;length&quot;: 0.5,
+        &quot;pitch&quot;: 84,
+        &quot;start&quot;: 6.5,
+        &quot;velocity&quot;: 0.65
+      },
+      {
+        &quot;length&quot;: 0.9375,
+        &quot;pitch&quot;: 84,
+        &quot;start&quot;: 7,
         &quot;velocity&quot;: 0.8
       }
     ],
