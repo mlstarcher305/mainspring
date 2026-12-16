@@ -165,7 +165,7 @@ void SessionApi::bindMarkers() {
             const auto key = c.keyAt(0.0);
             const ScaleDef* scale = findScale(key.second);
             text += "Clock " + c.id + ": " + number(c.bpm) + " BPM, " + std::to_string(c.numerator) + "/" + std::to_string(c.denominator) +
-                    (scale ? std::string(", ") + kNoteNames[static_cast<size_t>(((key.first % 12) + 12) % 12)] + " " + scale->name : ", no key") +
+                    (scale ? ", " + keyName(key.first, scale->id) : std::string(", no key")) +
                     (c.chords.empty() ? "" : ", " + std::to_string(c.chords.size()) + (c.chords.size() == 1 ? " chord" : " chords")) + ".\n";
         }
         int clips = 0;
@@ -348,7 +348,7 @@ void SessionApi::bindMarkers() {
                 add("noChords", "Clock " + c.id + " has no chords written, though its parts play notes.", json{{"clock", c.id}},
                     "clocks.chordsFromParts");
             if (scale && c.keyChanges.empty()) {
-                const std::string keyName = std::string(kNoteNames[static_cast<size_t>(((key.first % 12) + 12) % 12)]) + " " + scale->name;
+                const std::string keyName = signalbox::keyName(key.first, scale->id);
                 for (const auto& [t, held] : parts) {
                     double in = 0.0, all = 0.0;
                     for (int pc = 0; pc < 12; ++pc) {

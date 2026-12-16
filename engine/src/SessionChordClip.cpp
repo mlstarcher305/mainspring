@@ -201,7 +201,9 @@ std::string Session::stockChart(const std::string& style, int root, std::string&
         return {};
     }
     if (root < 0) root = song->minor ? 9 : 0;
-    const auto named = [root](const char* tokens) {
+    // A chart in a flat key is written with flats.
+    const bool flats = keySpellsFlat(root, song->minor ? "minor" : "major");
+    const auto named = [root, flats](const char* tokens) {
         std::vector<std::string> out;
         std::string word;
         for (const char* at = tokens;; ++at) {
@@ -211,7 +213,7 @@ std::string Session::stockChart(const std::string& style, int root, std::string&
             }
             const auto colon = word.find(':');
             if (colon != std::string::npos)
-                out.push_back(std::string(kNoteNames[static_cast<size_t>((root + std::stoi(word.substr(0, colon))) % 12)]) + word.substr(colon + 1));
+                out.push_back(std::string(noteName(root + std::stoi(word.substr(0, colon)), flats)) + word.substr(colon + 1));
             word.clear();
             if (!*at) break;
         }
@@ -229,7 +231,7 @@ std::string Session::stockChart(const std::string& style, int root, std::string&
     };
     const auto verse = named(song->verse), chorus = named(song->chorus);
     const std::string home = verse.front();
-    std::string text = std::string(kNoteNames[static_cast<size_t>(root)]) + (song->minor ? " Minor, " : " Major, ") + std::to_string(song->bpm) + " BPM, " + song->meter + "\n";
+    std::string text = std::string(noteName(root, flats)) + (song->minor ? " Minor, " : " Major, ") + std::to_string(song->bpm) + " BPM, " + song->meter + "\n";
     text += "Intro:\n" + rows(verse, verse.size() - 4, false);
     for (int round = 0; round < 2; ++round) text += "Verse:\n" + rows(verse) + "Chorus:\n" + rows(chorus);
     text += "Outro:\n" + home + " | " + home + "\n";

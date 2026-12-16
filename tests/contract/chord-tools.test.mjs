@@ -180,3 +180,32 @@ test('chords typed by their place in the key are written as the chords they name
     const mixed = await ok(s, 'clocks.writeChords', { clock, text: 'IV | F#m' });
     assert.deepEqual(mixed.chords.slice(0, 2).map((c) => c.name), ['G', 'F#m']);
   }));
+
+test('a flat key writes its names with flats, a sharp key and no key with sharps', () =>
+  withServer([], async (s) => {
+    const clock = (await ok(s, 'clocks.add', { bpm: 100 })).id;
+    // No key: the black keys are sharps.
+    const plain = await ok(s, 'clocks.writeChords', { clock, text: 'F | Bb | Gm7 | C/E' });
+    assert.deepEqual(names(plain), ['0:F', '4:A#', '8:Gm7', '12:C/E']);
+    // F major is a flat key, and so is its relative minor.
+    const flat = await ok(s, 'clocks.setKey', { clock, root: 5, scale: 'major' });
+    assert.deepEqual(names(flat), ['0:F', '4:Bb', '8:Gm7', '12:C/E']);
+    const chart = await ok(s, 'clocks.chordChart', { clock });
+    assert.ok(chart.text.startsWith('F Major, 100 BPM, 4/4'), chart.text);
+    assert.match(chart.text, /F \| Bb \| Gm7 \| C\/E/);
+    const inKey = await ok(s, 'clocks.keyChords', { clock });
+    assert.equal(inKey.chords.find((c) => c.root === 10).name, 'Bb');
+    assert.equal((await ok(s, 'clocks.setKey', { clock, root: 10, scale: 'major' })).key.name, 'Bb Major');
+    assert.equal((await ok(s, 'clocks.setKey', { clock, root: 7, scale: 'minor' })).key.name, 'G Minor');
+    assert.deepEqual(names(await ok(s, 'clocks.get', { clock })), ['0:F', '4:Bb', '8:Gm7', '12:C/E']);
+    // B major and F sharp minor are sharp keys.
+    const sharp = await ok(s, 'clocks.setKey', { clock, root: 6, scale: 'minor' });
+    assert.equal(sharp.key.name, 'F# Minor');
+    assert.deepEqual(names(sharp), ['0:F', '4:A#', '8:Gm7', '12:C/E']);
+    // A key change in the middle changes the spelling from there on.
+    await ok(s, 'clocks.setKey', { clock, root: 0, scale: 'major' });
+    await ok(s, 'clocks.writeChords', { clock, text: 'A# | D#', at: 0 });
+    const changed = await ok(s, 'clocks.setKeyChanges', { clock, changes: [{ at: 4, root: 3, scale: 'major' }] });
+    assert.deepEqual(names(changed).slice(0, 2), ['0:A#', '4:Eb']);
+    assert.equal(changed.keyChanges[0].name, 'Eb Major');
+  }));

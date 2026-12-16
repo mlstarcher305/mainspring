@@ -137,7 +137,7 @@ public:
         // The button shows the key in force where the playhead is.
         const auto [nowRoot, nowScale] = c.keyAt(std::max(0.0, c.quarter));
         const ScaleDef* def = findScale(nowScale);
-        juce::String keyText = def ? juce::String(kNoteNames[static_cast<size_t>(nowRoot)]) + " " + def->name : juce::String("No key");
+        juce::String keyText = def ? juce::String(signalbox::keyName(nowRoot, def->id)) : juce::String("No key");
         // A clock in a tuning says so with a mark; the tooltip names it.
         if (tuning_.active()) keyText += juce::String::fromUTF8(" \xe2\x89\x88");
         if (key_.getButtonText() != keyText) key_.setButtonText(keyText);

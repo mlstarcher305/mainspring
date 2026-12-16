@@ -6912,8 +6912,19 @@ TEST_CASE("every style has a chart to start from, in any key, that the chart rea
           "Verse:\nC | G | Am | F\nC | G | Am | F\nChorus:\nF | C | G | G\nF | C | G | G\nOutro:\nC | C\n");
     CHECK(Session::stockChart("House", -1, error).rfind("A Minor, 124 BPM, 4/4\nIntro:\nAm | F | C | G\n", 0) == 0);
     CHECK(Session::stockChart("shuffle", 4, error).rfind("E Major, 100 BPM, 4/4\nIntro:\nB7 | A7 | E7 | B7\nVerse:\nE7 | E7 | E7 | E7\nA7 | A7 | E7 | E7\nB7 | A7 | E7 | B7\nChorus:", 0) == 0);
+    // A flat key's chart is written with flats, and the chart reader takes those too.
+    CHECK(Session::stockChart("rock", 5, error).rfind("F Major, 120 BPM, 4/4\nIntro:\nF | C | Dm | Bb\n", 0) == 0);
+    CHECK(Session::stockChart("house", 7, error).rfind("G Minor, 124 BPM, 4/4\nIntro:\nGm | Eb | Bb | F\n", 0) == 0);
+    CHECK(Session::stockChart("rock", 6, error).rfind("F# Major, 120 BPM, 4/4\nIntro:\nF# | C# | D#m | B\n", 0) == 0);
+    CHECK(keySpellsFlat(10, "major"));
+    CHECK(keySpellsFlat(10, "dorian"));
+    CHECK(!keySpellsFlat(9, "minor"));
+    CHECK(!keySpellsFlat(5, ""));
+    CHECK(keyName(3, "major") == "Eb Major");
+    CHECK(chordName(10, "m7", 1, true) == "Bbm7/Db");
+    CHECK(chordName(10, "m7", 1) == "A#m7/C#");
     for (const auto& style : Session::songStyles())
-        for (const int root : {-1, 1, 6, 11}) {
+        for (const int root : {-1, 1, 3, 6, 10, 11}) {
             Session s;
             s.prepare(kRate, kBlock, 0, 2);
             const std::string clock = s.state().tracks.front().clock;

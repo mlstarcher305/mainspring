@@ -407,7 +407,7 @@ test('a song from scratch: a stock chart in a style and a key, sketched on a new
     const before = JSON.stringify(await ok(s, 'tracks.list', {}));
     const { text, style } = await ok(s, 'project.stockChart', { style: 'house', root: 2 });
     assert.equal(style, 'house');
-    assert.ok(text.startsWith('D Minor, 124 BPM, 4/4\nIntro:\nDm | A# | F | C\nVerse:\n'), text);
+    assert.ok(text.startsWith('D Minor, 124 BPM, 4/4\nIntro:\nDm | Bb | F | C\nVerse:\n'), text);
     assert.equal(JSON.stringify(await ok(s, 'tracks.list', {})), before);   // only text comes back
     assert.ok((await ok(s, 'project.stockChart', {})).text.startsWith('C Major, 120 BPM, 4/4'));
     assert.equal((await s.rpc('project.stockChart', { style: 'polka' })).error?.code, -32602);

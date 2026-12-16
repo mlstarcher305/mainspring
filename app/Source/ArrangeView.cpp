@@ -318,7 +318,7 @@ public:
                 g.fillRoundedRectangle(box, 3.0f);
             }
             g.setColour(rest ? t.textDim : t.text);
-            if (box.getWidth() > 14) g.drawText(juce::String(chordName(c.root, c.type, c.bass)), box.reduced(5, 0), juce::Justification::centredLeft, true);
+            if (box.getWidth() > 14) g.drawText(juce::String(chordName(c.root, c.type, c.bass, clock->flatsAt(c.quarter))), box.reduced(5, 0), juce::Justification::centredLeft, true);
         }
         // Key changes: a line where each takes over and its name, when no chord's name is in the way.
         g.setFont(t.font(t.smallFontSize - 1.0f, false));
@@ -329,7 +329,7 @@ public:
             g.setColour(t.accent);
             g.fillRect(x - 1.0f, 0.0f, 2.0f, static_cast<float>(getHeight()) - 1.0f);
             const ScaleDef* scale = findScale(k.scale);
-            const juce::String name = scale ? juce::String(kNoteNames[static_cast<size_t>(k.root)]) + " " + scale->name : juce::String("No key");
+            const juce::String name = scale ? juce::String(signalbox::keyName(k.root, scale->id)) : juce::String("No key");
             const float width = juce::GlyphArrangement::getStringWidth(g.getCurrentFont(), "Key: " + name) + 8.0f;
             // The name goes after the line, past the name of a chord that starts there, if it fits before the next chord.
             float left = x + 5.0f, nextStart = static_cast<float>(getWidth()) + width;
@@ -340,7 +340,7 @@ public:
                     continue;
                 }
                 const float nameEnd = cx + 12.0f + juce::GlyphArrangement::getStringWidth(t.font(t.smallFontSize, true),
-                                                                                         juce::String(chordName(c.root, c.type, c.bass)));
+                                                                                         juce::String(chordName(c.root, c.type, c.bass, clock->flatsAt(c.quarter))));
                 left = std::max(left, nameEnd);
             }
             if (left + width > nextStart) continue;
@@ -509,8 +509,8 @@ public:
                 bool inKey = true;
                 const std::string numeral = chordNumeral(c, key.first, scale->mask, &inKey);
                 if (!numeral.empty())
-                    return juce::String(chordName(c.root, c.type, c.bass)) + " is " + juce::String::fromUTF8(numeral.c_str()) + " in " +
-                           juce::String(kNoteNames[static_cast<size_t>(key.first)]) + " " + scale->name +
+                    return juce::String(chordName(c.root, c.type, c.bass, keySpellsFlat(key.first, scale->mask))) + " is " + juce::String::fromUTF8(numeral.c_str()) + " in " +
+                           juce::String(signalbox::keyName(key.first, scale->id)) +
                            (inKey ? "" : ", with notes from outside the key");
             }
         }
@@ -569,17 +569,17 @@ private:
                 if (!triads.empty()) {
                     juce::PopupMenu keyMenu;
                     for (const auto& c : triads) {
-                        keyMenu.addItem(700 + static_cast<int>(inKey.size()), chordName(c.root, c.type), true,
+                        keyMenu.addItem(700 + static_cast<int>(inKey.size()), chordName(c.root, c.type, -1, keySpellsFlat(key.first, scale->mask)), true,
                                         !adding && now.root == c.root && now.type == c.type);
                         inKey.push_back(c);
                     }
                     keyMenu.addSeparator();
                     for (const auto& c : sevenths) {
-                        keyMenu.addItem(700 + static_cast<int>(inKey.size()), chordName(c.root, c.type), true,
+                        keyMenu.addItem(700 + static_cast<int>(inKey.size()), chordName(c.root, c.type, -1, keySpellsFlat(key.first, scale->mask)), true,
                                         !adding && now.root == c.root && now.type == c.type);
                         inKey.push_back(c);
                     }
-                    m.addSubMenu("In " + juce::String(kNoteNames[static_cast<size_t>(key.first)]) + " " + scale->name, keyMenu);
+                    m.addSubMenu("In " + juce::String(signalbox::keyName(key.first, scale->id)), keyMenu);
                     // Stock progressions in that key, a bar a chord from this chord on (ids 800 and up).
                     juce::PopupMenu stock;
                     for (const auto& progression : progressions()) {

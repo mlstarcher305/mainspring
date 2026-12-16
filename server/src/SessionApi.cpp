@@ -80,7 +80,7 @@ json SessionApi::clockJson(const ClockInfo& c) {
     if (const ScaleDef* def = findScale(c.keyScale))
         j["key"] = {{"root", c.keyRoot},
                     {"scale", c.keyScale},
-                    {"name", std::string(kNoteNames[static_cast<size_t>(c.keyRoot)]) + " " + def->name}};
+                    {"name", keyName(c.keyRoot, def->id)}};
     if (c.tuning.active()) {
         json cents = json::array();
         for (double v : c.tuning.cents) cents.push_back(round6(v));
@@ -107,7 +107,7 @@ json SessionApi::clockJson(const ClockInfo& c) {
             if (const ScaleDef* scale = findScale(k.scale)) {
                 one["root"] = k.root;
                 one["scale"] = k.scale;
-                one["name"] = std::string(kNoteNames[static_cast<size_t>(k.root)]) + " " + scale->name;
+                one["name"] = keyName(k.root, scale->id);
             }
             changes.push_back(one);
         }
@@ -116,7 +116,7 @@ json SessionApi::clockJson(const ClockInfo& c) {
     if (!c.chords.empty()) {
         json chords = json::array();
         for (const auto& p : c.chords) {
-            chords.push_back({{"at", p.quarter}, {"root", p.root}, {"type", p.type}, {"name", chordName(p.root, p.type, p.bass)}});
+            chords.push_back({{"at", p.quarter}, {"root", p.root}, {"type", p.type}, {"name", chordName(p.root, p.type, p.bass, c.flatsAt(p.quarter))}});
             if (p.bass >= 0) chords.back()["bass"] = p.bass;
         }
         j["chords"] = chords;
@@ -703,7 +703,7 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         if (!scale) throw ApiError(errc::InvalidValue, "Clock " + c.id + " has no key there: set one with clocks.setKey", json{{"clock", c.id}});
         json chords = json::array();
         for (const auto& ch : chordsOfKey(key.first, scale->mask, p.value("sevenths", false)))
-            chords.push_back({{"step", static_cast<int>(ch.quarter)}, {"root", ch.root}, {"type", ch.type}, {"name", chordName(ch.root, ch.type)}});
+            chords.push_back({{"step", static_cast<int>(ch.quarter)}, {"root", ch.root}, {"type", ch.type}, {"name", chordName(ch.root, ch.type, -1, keySpellsFlat(key.first, scale->mask))}});
         return json{{"clock", c.id}, {"key", {{"root", key.first}, {"scale", key.second}}}, {"chords", chords}};
     });
     api_.on("clocks.chordNumerals", [this](const json& p, CallContext&) {
@@ -717,7 +717,7 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
             if (!def || def->mask == 0) continue;
             const auto key = c.keyAt(ch.quarter);
             const ScaleDef* scale = findScale(key.second);
-            json entry = {{"at", ch.quarter}, {"name", chordName(ch.root, ch.type, ch.bass)}, {"numeral", nullptr}, {"inKey", nullptr}, {"key", nullptr}};
+            json entry = {{"at", ch.quarter}, {"name", chordName(ch.root, ch.type, ch.bass, c.flatsAt(ch.quarter))}, {"numeral", nullptr}, {"inKey", nullptr}, {"key", nullptr}};
             if (scale) {
                 bool inKey = true;
                 const std::string numeral = chordNumeral(ch, key.first, scale->mask, &inKey);

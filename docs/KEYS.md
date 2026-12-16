@@ -73,6 +73,17 @@ clock and the piano roll.
 
 A clock with a key reports it as `{ "root": 2, "scale": "minor", "name": "D Minor" }`.
 
+### Flats in flat keys
+
+Names follow the key. In F, B flat, E flat, A flat and D flat (with a scale that has a major third) and in D,
+G, C, F, B flat and E flat (with a scale that has a minor third) the black keys are written as flats: the key
+is "Bb Major" and its chords are "Bb", "Eb", "Gm7/Bb". Every other key, and a clock with no key, uses sharps.
+This holds for the key button, the chord lane, the chord menus, `key.name`, the `name` of each chord in a
+clock's state, `clocks.keyChords`, `clocks.chordNumerals`, `clocks.chordChart`, `markers.outline` and
+`project.stockChart`. A key change changes the spelling from its place on. Only the names change: `root` is
+still 0 to 11, and a chart may be typed either way ("A#" and "Bb" read as the same chord).
+The rule is `keySpellsFlat` in `engine/include/signalbox/Scales.h`.
+
 ## Changing key along the way
 
 The key above holds from the clock's start. A song that modulates adds **key changes**: from each one's

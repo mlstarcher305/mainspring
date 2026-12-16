@@ -220,6 +220,11 @@ struct ClockInfo {
             if (k.quarter <= q + 1e-9) key = {k.root, k.scale};
         return key;
     }
+    // Whether names at a quarter are written with flats (see keySpellsFlat).
+    bool flatsAt(double q) const {
+        const auto key = keyAt(q);
+        return keySpellsFlat(key.first, key.second);
+    }
 };
 
 struct TransportInfo {
@@ -2254,6 +2259,14 @@ private:
         int keyRoot = 0;
         std::string keyScale;  // a scale id; empty = no key
         std::vector<KeyChange> keyChanges;  // sorted, quarter > 0
+        // Whether names at a quarter are written with flats (see keySpellsFlat).
+        bool flatsAt(double q) const {
+            int root = keyRoot;
+            std::string_view scale = keyScale;
+            for (const auto& k : keyChanges)
+                if (k.quarter <= q + 1e-9) root = k.root, scale = k.scale;
+            return keySpellsFlat(root, scale);
+        }
         Tuning tuning;
         std::vector<ChordPoint> chords;  // sorted by quarter
         void rebuildMap();

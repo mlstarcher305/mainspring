@@ -299,7 +299,7 @@ bool PianoRoll::update(const SessionState& state) {
             if (mask != clockMask_ || keyRoot != clockRoot_) {
                 clockMask_ = mask;
                 clockRoot_ = keyRoot;
-                const juce::String text = key ? "Key: " + juce::String(kNoteNames[static_cast<size_t>(keyRoot)]) + " " + key->name
+                const juce::String text = key ? "Key: " + juce::String(signalbox::keyName(keyRoot, key->id))
                                               : juce::String("Clock key");
                 // (Asked first: a combo box whose shown text differs from its item's counts as nothing chosen.)
                 const bool chosen = scale_.getSelectedId() == kClockKey;
