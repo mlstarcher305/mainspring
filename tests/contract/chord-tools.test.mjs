@@ -209,3 +209,16 @@ test('a flat key writes its names with flats, a sharp key and no key with sharps
     assert.deepEqual(names(changed).slice(0, 2), ['0:A#', '4:Eb']);
     assert.equal(changed.keyChanges[0].name, 'Eb Major');
   }));
+
+test('a turnaround in a flat key is named with a flat', () =>
+  withServer([], async (s) => {
+    // Clock a: 120 BPM in 4/4, so a marker at 4 seconds is quarter 8. In B flat the chorus opens on E flat.
+    await ok(s, 'clocks.setKey', { clock: 'a', root: 10, scale: 'major' });
+    await ok(s, 'clocks.writeChords', { clock: 'a', text: 'Bb | F | Eb | Bb' });
+    const chorus = await ok(s, 'markers.add', { seconds: 4, name: 'Chorus' });
+    const r = await ok(s, 'markers.turnaround', { id: chorus.id, fit: false });
+    assert.equal(r.chord, 'Bb7');
+    const again = await s.rpc('markers.turnaround', { id: chorus.id, fit: false });
+    assert.equal(again.error?.code, 1004);
+    assert.match(again.error.message, /already holds Bb7/);
+  }));

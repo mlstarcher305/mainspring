@@ -953,7 +953,9 @@ void SessionApi::bindMarkers() {
         ChordPoint chord;
         const int notes = session_.turnaroundBeforeSection(id, p.value("fit", true), chord, error);
         if (notes < 0) throw ApiError(errc::InvalidValue, error);
-        return json{{"chord", chordName(chord.root, chord.type)}, {"at", chord.quarter}, {"notes", notes}, {"marker", markerJson(find(id))}};
+        const SessionState now = session_.state();
+        const bool flats = !now.clocks.empty() && now.clocks.front().flatsAt(chord.quarter);
+        return json{{"chord", chordName(chord.root, chord.type, -1, flats)}, {"at", chord.quarter}, {"notes", notes}, {"marker", markerJson(find(id))}};
     });
     api_.on("markers.setChords", [this, find](const json& p, CallContext&) {
         const std::string id = p["id"].get<std::string>();

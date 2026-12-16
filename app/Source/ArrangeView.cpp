@@ -1533,7 +1533,11 @@ private:
                 std::string error;
                 signalbox::ChordPoint chord;
                 if (safe->owner_.host_.session().turnaroundBeforeSection(marker.id, true, chord, error) < 0) safe->owner_.host_.log(juce::String(error));
-                else safe->owner_.host_.log("Wrote " + juce::String(signalbox::chordName(chord.root, chord.type)) + " in the bar before");
+                else {
+                    const auto clocks = safe->owner_.host_.session().state().clocks;
+                    const bool flats = !clocks.empty() && clocks.front().flatsAt(chord.quarter);
+                    safe->owner_.host_.log("Wrote " + juce::String(signalbox::chordName(chord.root, chord.type, -1, flats)) + " in the bar before");
+                }
                 safe->owner_.repaint();
             });
             // Another progression under this section alone: common ones of the key, repeated to fill it, the parts moved onto them.
