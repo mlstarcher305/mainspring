@@ -4665,6 +4665,14 @@ TEST_CASE("a style picks the beat, the chord player's part and the bass's togeth
     CHECK(error.find("bossa") != std::string::npos);
     CHECK(s.history().undo.size() == steps);
     CHECK(Session::songStyles().size() == 16);
+    const auto styleRows = Session::songStyleList();
+    REQUIRE(styleRows.size() == 16);
+    CHECK(styleRows.front().id == "rock");
+    CHECK(styleRows.front().beat == "Backbeat");
+    CHECK(styleRows.front().bpm == 120);
+    CHECK(styleRows.back().id == "twelveeight");
+    CHECK(styleRows.back().beats == 12);
+    CHECK(styleRows.back().meter == "12/8");
 }
 
 TEST_CASE("parts from the chords fill every empty track of the clock") {

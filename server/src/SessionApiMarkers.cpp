@@ -739,6 +739,14 @@ void SessionApi::bindMarkers() {
         const int count = std::max(1, Session::stockChartCount(style));
         return json{{"style", style}, {"text", text}, {"variation", variation % count}, {"variations", count}};
     });
+    api_.on("project.styles", [](const json&, CallContext&) {
+        json styles = json::array();
+        for (const auto& s : Session::songStyleList())
+            styles.push_back({{"id", s.id}, {"beat", s.beat}, {"chords", s.chords}, {"bass", s.bass}, {"swung", s.swung},
+                              {"beats", s.beats}, {"bpm", s.bpm}, {"meter", s.meter}, {"minor", s.minor},
+                              {"charts", Session::stockChartCount(s.id)}});
+        return json{{"styles", styles}};
+    });
     api_.on("project.restyle", [this](const json& p, CallContext&) {
         const SessionState state = session_.state();
         if (state.clocks.empty()) throw ApiError(errc::InvalidValue, "The project has no clock");

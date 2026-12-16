@@ -5818,6 +5818,21 @@ export const commands = [
   },
   {
     "namespace": "project",
+    "verb": "styles",
+    "method": "project.styles",
+    "summary": "The song styles, with what each one plays.",
+    "description": "Lists the styles that `project.fromChart`, `clips.partsFromChords`, `project.restyle`, `project.stockChart` and `markers.addBridge` take, in the order of the app's menus. Each row names the stock drum beat the style plays (`beat`), the part the chord player gets (`chords`) and the bass (`bass`), whether its eighths swing, how many beats its bar has (`beats`: 3 only fits a clock in 3/4, 6 only 6/8, 12 only 12/8, and 4 fits any bar that is not three quarters long), and what the style's stock chart starts with: the tempo (`bpm`), the meter and whether it is in a minor key, with the number of progressions `project.stockChart` has for it (`charts`). Nothing in the project is read or changed.",
+    "params": [],
+    "example": {
+      "name": "The styles",
+      "argv": [
+        "project",
+        "styles"
+      ]
+    }
+  },
+  {
+    "namespace": "project",
     "verb": "restyle",
     "method": "project.restyle",
     "summary": "Play a song that already exists in another style: the beat, the chords and the bass are written again where they stand.",

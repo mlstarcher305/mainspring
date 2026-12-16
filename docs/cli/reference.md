@@ -2461,6 +2461,20 @@ Example, a bossa nova in D:
 signalbox project stock-chart --style bossa --root 2
 ```
 
+### signalbox project styles
+
+The song styles, with what each one plays.
+
+```
+signalbox project styles
+```
+
+Example, the styles:
+
+```sh
+signalbox project styles
+```
+
 ### signalbox project restyle
 
 Play a song that already exists in another style: the beat, the chords and the bass are written again where they stand.

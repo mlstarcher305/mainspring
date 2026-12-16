@@ -341,6 +341,28 @@ std::vector<std::string> Session::songStyles() {
     return out;
 }
 
+std::vector<Session::SongStyleInfo> Session::songStyleList() {
+    std::vector<SongStyleInfo> out;
+    for (const auto& s : kSongStyles) {
+        SongStyleInfo i;
+        i.id = s.id;
+        i.beat = s.beat;
+        i.chords = s.chordsId;
+        i.bass = s.bassId;
+        i.swung = s.swung;
+        i.beats = s.beats;
+        i.meter = "4/4";
+        for (const auto& song : kStockSongs)
+            if (i.id == song.id) {
+                i.minor = song.minor;
+                i.bpm = song.bpm;
+                i.meter = song.meter;
+            }
+        out.push_back(std::move(i));
+    }
+    return out;
+}
+
 std::string Session::songStyleInUse(const std::string& clockId) const {
     for (const auto& t : state().tracks) {
         if (t.clock != clockId || !t.holdsType("midi")) continue;

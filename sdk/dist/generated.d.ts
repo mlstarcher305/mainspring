@@ -3497,6 +3497,28 @@ export type ProjectStockChartResult = {
     /** How many progressions the style has. */
     variations: number;
 };
+/** Result of project.styles. */
+export type ProjectStylesResult = {
+    styles: Array<{
+        id: "rock" | "ballad" | "disco" | "reggae" | "bossa" | "swing" | "house" | "hiphop" | "shuffle" | "motown" | "funk" | "reggaeton" | "trap" | "waltz" | "sixeight" | "twelveeight";
+        /** The stock drum beat's name. */
+        beat: string;
+        /** The part the chord player gets, as `clips.fromChords` names it. */
+        chords: string;
+        /** The bass part, as `clips.fromChords` names it. */
+        bass: string;
+        swung: boolean;
+        beats: 3 | 4 | 6 | 12;
+        /** The tempo of the style's stock chart. */
+        bpm: number;
+        /** The meter of the style's stock chart, like `4/4`. */
+        meter: string;
+        /** The stock chart is in a minor key. */
+        minor: boolean;
+        /** How many progressions `project.stockChart` has for the style. */
+        charts: number;
+    }>;
+};
 /** Parameters of project.restyle. */
 export interface ProjectRestyleParams {
     /** The style to play the song in, as on `clips.partsFromChords`. */
@@ -6577,6 +6599,10 @@ export interface Methods {
         params: ProjectStockChartParams;
         result: ProjectStockChartResult;
     };
+    "project.styles": {
+        params: Record<string, never>;
+        result: ProjectStylesResult;
+    };
     "project.restyle": {
         params: ProjectRestyleParams;
         result: ProjectRestyleResult;
@@ -8779,6 +8805,12 @@ export declare class GeneratedApi {
          * Errors: InvalidValue.
          */
         stockChart: (params?: ProjectStockChartParams) => Promise<ProjectStockChartResult>;
+        /**
+         * The song styles, with what each one plays.
+         * Lists the styles that `project.fromChart`, `clips.partsFromChords`, `project.restyle`, `project.stockChart` and `markers.addBridge` take, in the order of the app's menus. Each row names the stock drum beat the style plays (`beat`), the part the chord player gets (`chords`) and the bass (`bass`), whether its eighths swing, how many beats its bar has (`beats`: 3 only fits a clock in 3/4, 6 only 6/8, 12 only 12/8, and 4 fits any bar that is not three quarters long), and what the style's stock chart starts with: the tempo (`bpm`), the meter and whether it is in a minor key, with the number of progressions `project.stockChart` has for it (`charts`). Nothing in the project is read or changed.
+         * Errors: InvalidValue.
+         */
+        styles: () => Promise<ProjectStylesResult>;
         /**
          * Play a song that already exists in another style: the beat, the chords and the bass are written again where they stand.
          * A song sketched as a rock song can be heard as a swing tune or a bossa nova without starting over. On the clock's tracks, every drum clip named for a stock beat a style uses (Backbeat, Half-time, Disco, One drop, Bossa nova, Ride swing, Four on the floor, Boom bap, Shuffle, Motown, Funk, Dembow, Trap and the beats of the styles in three, 6/8 and 12/8) gets the new style's beat, every clip named Chords gets the style's chord part and every clip named Bass line its bass, each from the chords under it and in its own place, so the sections, the rests and the clips' lengths stay as they are. A drum clip that was thinned to its kick and snare, or had its hats moved to the ride, is thinned or moved the same way again. Everything else is left: the tune, a strum, an arpeggio, fills, crashes, and pitched clips that are looped, linked or written as a pattern. Notes changed by hand in a clip named Chords or Bass line are replaced, and so are their dynamics (`markers.dynamicsByName` puts those back). Going to `swing` or `shuffle` gives the clock's pitched MIDI tracks that play straight swung eighths, a third of the way; leaving them for a straight style straightens the tracks swung that way (those tracks then send `track.changed` as well). One undo step ("Song style"). `was` is the style the drums played before (null when no drum clip was named for a style's beat). Refused when the clock has no chords, when the style's meter is not the song's (`waltz` is for 3/4, `sixeight` for 6/8, `twelveeight` for 12/8, the rest for any other meter), when the song already plays in that style, or when it has nothing a style decides. The app has this on the timeline's menu as Play the song as.

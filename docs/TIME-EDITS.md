@@ -436,6 +436,11 @@ menu writes; without it the chart stops after the second chorus), which only ret
 signalbox call project.stockChart '{"style": "shuffle", "root": 4}'
 ```
 
+`project.styles {}` lists the styles for a script or an agent choosing one: each row has the style's `id`, its
+drum `beat`, the `chords` and `bass` parts it plays, whether it is `swung`, the `beats` of the bar it needs
+(4 fits any bar that is not three quarters long), and the `bpm`, `meter` and `minor` of its stock chart with
+the number of `charts` it has.
+
 A song that already plays can change its feel without starting over. **Play the song as** (right-click the
 timeline; it is there once the drums play one of the styles' beats, with a tick beside the feel the song has
 now) writes the beat, the chords and the bass again where they stand: every drum clip named for a style's

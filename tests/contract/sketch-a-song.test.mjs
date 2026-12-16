@@ -522,6 +522,24 @@ test('funk, reggaeton and trap: each has its beat, its parts and a minor chart',
     }
   }));
 
+test('the styles list says what each one plays and what its chart starts with', () =>
+  withServer([], async (s) => {
+    const { styles } = await ok(s, 'project.styles', {});
+    assert.equal(styles.length, 16);
+    assert.deepEqual(styles[0], { id: 'rock', beat: 'Backbeat', chords: 'chords', bass: 'bassFifths', swung: false, beats: 4, bpm: 120, meter: '4/4', minor: false, charts: 3 });
+    const by = Object.fromEntries(styles.map((x) => [x.id, x]));
+    assert.equal(by.waltz.beats, 3);
+    assert.equal(by.waltz.meter, '3/4');
+    assert.equal(by.twelveeight.meter, '12/8');
+    assert.ok(by.swing.swung && by.shuffle.swung && !by.funk.swung);
+    assert.ok(by.trap.minor && by.trap.bpm === 140);
+    // Every row agrees with the chart the style brings.
+    for (const x of styles) {
+      const stock = await ok(s, 'project.stockChart', { style: x.id });
+      assert.ok(stock.text.startsWith(`${x.minor ? 'A Minor' : 'C Major'}, ${x.bpm} BPM, ${x.meter}\n`), stock.text.split('\n')[0]);
+    }
+  }));
+
 test('a finished song is played in another style where it stands, and back in one undo', () =>
   withServer([], async (s) => {
     await ok(s, 'project.new', { template: 'band' });

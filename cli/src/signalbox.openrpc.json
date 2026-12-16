@@ -20487,6 +20487,319 @@
       ]
     },
     {
+      "name": "project.styles",
+      "summary": "The song styles, with what each one plays.",
+      "description": "Lists the styles that `project.fromChart`, `clips.partsFromChords`, `project.restyle`, `project.stockChart` and `markers.addBridge` take, in the order of the app's menus. Each row names the stock drum beat the style plays (`beat`), the part the chord player gets (`chords`) and the bass (`bass`), whether its eighths swing, how many beats its bar has (`beats`: 3 only fits a clock in 3/4, 6 only 6/8, 12 only 12/8, and 4 fits any bar that is not three quarters long), and what the style's stock chart starts with: the tempo (`bpm`), the meter and whether it is in a minor key, with the number of progressions `project.stockChart` has for it (`charts`). Nothing in the project is read or changed.",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "styles"
+          ],
+          "properties": {
+            "styles": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "beat",
+                  "chords",
+                  "bass",
+                  "swung",
+                  "beats",
+                  "bpm",
+                  "meter",
+                  "minor",
+                  "charts"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "enum": [
+                      "rock",
+                      "ballad",
+                      "disco",
+                      "reggae",
+                      "bossa",
+                      "swing",
+                      "house",
+                      "hiphop",
+                      "shuffle",
+                      "motown",
+                      "funk",
+                      "reggaeton",
+                      "trap",
+                      "waltz",
+                      "sixeight",
+                      "twelveeight"
+                    ]
+                  },
+                  "beat": {
+                    "type": "string",
+                    "description": "The stock drum beat's name."
+                  },
+                  "chords": {
+                    "type": "string",
+                    "description": "The part the chord player gets, as `clips.fromChords` names it."
+                  },
+                  "bass": {
+                    "type": "string",
+                    "description": "The bass part, as `clips.fromChords` names it."
+                  },
+                  "swung": {
+                    "type": "boolean"
+                  },
+                  "beats": {
+                    "type": "integer",
+                    "enum": [
+                      3,
+                      4,
+                      6,
+                      12
+                    ]
+                  },
+                  "bpm": {
+                    "type": "integer",
+                    "description": "The tempo of the style's stock chart."
+                  },
+                  "meter": {
+                    "type": "string",
+                    "description": "The meter of the style's stock chart, like `4/4`."
+                  },
+                  "minor": {
+                    "type": "boolean",
+                    "description": "The stock chart is in a minor key."
+                  },
+                  "charts": {
+                    "type": "integer",
+                    "description": "How many progressions `project.stockChart` has for the style."
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [],
+      "x-permission": "project",
+      "examples": [
+        {
+          "name": "The styles",
+          "params": [],
+          "result": {
+            "name": "result",
+            "value": {
+              "styles": [
+                {
+                  "bass": "bassFifths",
+                  "beat": "Backbeat",
+                  "beats": 4,
+                  "bpm": 120,
+                  "charts": 3,
+                  "chords": "chords",
+                  "id": "rock",
+                  "meter": "4/4",
+                  "minor": false,
+                  "swung": false
+                },
+                {
+                  "bass": "bass",
+                  "beat": "Half-time",
+                  "beats": 4,
+                  "bpm": 72,
+                  "charts": 3,
+                  "chords": "chords",
+                  "id": "ballad",
+                  "meter": "4/4",
+                  "minor": false,
+                  "swung": false
+                },
+                {
+                  "bass": "bassOctaves",
+                  "beat": "Disco",
+                  "beats": 4,
+                  "bpm": 118,
+                  "charts": 3,
+                  "chords": "offbeat",
+                  "id": "disco",
+                  "meter": "4/4",
+                  "minor": true,
+                  "swung": false
+                },
+                {
+                  "bass": "bass",
+                  "beat": "One drop",
+                  "beats": 4,
+                  "bpm": 76,
+                  "charts": 3,
+                  "chords": "offbeat",
+                  "id": "reggae",
+                  "meter": "4/4",
+                  "minor": false,
+                  "swung": false
+                },
+                {
+                  "bass": "bassFifths",
+                  "beat": "Bossa nova",
+                  "beats": 4,
+                  "bpm": 132,
+                  "charts": 3,
+                  "chords": "stabs",
+                  "id": "bossa",
+                  "meter": "4/4",
+                  "minor": false,
+                  "swung": false
+                },
+                {
+                  "bass": "bassWalk",
+                  "beat": "Ride swing",
+                  "beats": 4,
+                  "bpm": 140,
+                  "charts": 3,
+                  "chords": "stabs",
+                  "id": "swing",
+                  "meter": "4/4",
+                  "minor": false,
+                  "swung": true
+                },
+                {
+                  "bass": "bassOctaves",
+                  "beat": "Four on the floor",
+                  "beats": 4,
+                  "bpm": 124,
+                  "charts": 3,
+                  "chords": "offbeat",
+                  "id": "house",
+                  "meter": "4/4",
+                  "minor": true,
+                  "swung": false
+                },
+                {
+                  "bass": "bass",
+                  "beat": "Boom bap",
+                  "beats": 4,
+                  "bpm": 90,
+                  "charts": 3,
+                  "chords": "chords",
+                  "id": "hiphop",
+                  "meter": "4/4",
+                  "minor": true,
+                  "swung": false
+                },
+                {
+                  "bass": "bassWalk",
+                  "beat": "Shuffle",
+                  "beats": 4,
+                  "bpm": 100,
+                  "charts": 3,
+                  "chords": "stabs",
+                  "id": "shuffle",
+                  "meter": "4/4",
+                  "minor": false,
+                  "swung": true
+                },
+                {
+                  "bass": "bassFifths",
+                  "beat": "Motown",
+                  "beats": 4,
+                  "bpm": 112,
+                  "charts": 3,
+                  "chords": "stabs",
+                  "id": "motown",
+                  "meter": "4/4",
+                  "minor": false,
+                  "swung": false
+                },
+                {
+                  "bass": "bassOctaves",
+                  "beat": "Funk",
+                  "beats": 4,
+                  "bpm": 104,
+                  "charts": 3,
+                  "chords": "stabs",
+                  "id": "funk",
+                  "meter": "4/4",
+                  "minor": true,
+                  "swung": false
+                },
+                {
+                  "bass": "bass",
+                  "beat": "Dembow",
+                  "beats": 4,
+                  "bpm": 92,
+                  "charts": 3,
+                  "chords": "offbeat",
+                  "id": "reggaeton",
+                  "meter": "4/4",
+                  "minor": true,
+                  "swung": false
+                },
+                {
+                  "bass": "bass",
+                  "beat": "Trap",
+                  "beats": 4,
+                  "bpm": 140,
+                  "charts": 3,
+                  "chords": "chords",
+                  "id": "trap",
+                  "meter": "4/4",
+                  "minor": true,
+                  "swung": false
+                },
+                {
+                  "bass": "bass",
+                  "beat": "Waltz",
+                  "beats": 3,
+                  "bpm": 96,
+                  "charts": 3,
+                  "chords": "afterbeats",
+                  "id": "waltz",
+                  "meter": "3/4",
+                  "minor": false,
+                  "swung": false
+                },
+                {
+                  "bass": "bass",
+                  "beat": "Six eight",
+                  "beats": 6,
+                  "bpm": 84,
+                  "charts": 3,
+                  "chords": "arpeggio",
+                  "id": "sixeight",
+                  "meter": "6/8",
+                  "minor": false,
+                  "swung": false
+                },
+                {
+                  "bass": "bass",
+                  "beat": "Slow blues",
+                  "beats": 12,
+                  "bpm": 90,
+                  "charts": 3,
+                  "chords": "arpeggio",
+                  "id": "twelveeight",
+                  "meter": "12/8",
+                  "minor": false,
+                  "swung": false
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "project.restyle",
       "summary": "Play a song that already exists in another style: the beat, the chords and the bass are written again where they stand.",
       "description": "A song sketched as a rock song can be heard as a swing tune or a bossa nova without starting over. On the clock's tracks, every drum clip named for a stock beat a style uses (Backbeat, Half-time, Disco, One drop, Bossa nova, Ride swing, Four on the floor, Boom bap, Shuffle, Motown, Funk, Dembow, Trap and the beats of the styles in three, 6/8 and 12/8) gets the new style's beat, every clip named Chords gets the style's chord part and every clip named Bass line its bass, each from the chords under it and in its own place, so the sections, the rests and the clips' lengths stay as they are. A drum clip that was thinned to its kick and snare, or had its hats moved to the ride, is thinned or moved the same way again. Everything else is left: the tune, a strum, an arpeggio, fills, crashes, and pitched clips that are looped, linked or written as a pattern. Notes changed by hand in a clip named Chords or Bass line are replaced, and so are their dynamics (`markers.dynamicsByName` puts those back). Going to `swing` or `shuffle` gives the clock's pitched MIDI tracks that play straight swung eighths, a third of the way; leaving them for a straight style straightens the tracks swung that way (those tracks then send `track.changed` as well). One undo step (\"Song style\"). `was` is the style the drums played before (null when no drum clip was named for a style's beat). Refused when the clock has no chords, when the style's meter is not the song's (`waltz` is for 3/4, `sixeight` for 6/8, `twelveeight` for 12/8, the rest for any other meter), when the song already plays in that style, or when it has nothing a style decides. The app has this on the timeline's menu as Play the song as.",

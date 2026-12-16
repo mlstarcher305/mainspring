@@ -258,6 +258,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#project.finish">project.finish</a>
 <a href="#project.fromChart">project.fromChart</a>
 <a href="#project.stockChart">project.stockChart</a>
+<a href="#project.styles">project.styles</a>
 <a href="#project.restyle">project.restyle</a>
 <a href="#project.new">project.new</a>
 <a href="#project.templates">project.templates</a>
@@ -13400,6 +13401,216 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;text&quot;: &quot;D Major, 132 BPM, 4/4\nIntro:\nDmaj7 | Bm7 | Em7 | A7\nVerse:\nDmaj7 | Bm7 | Em7 | A7\nDmaj7 | Bm7 | Em7 | A7\nChorus:\nGmaj7 | F#m7 | Em7 | A7\nGmaj7 | F#m7 | Em7 | A7\nVerse:\nDmaj7 | Bm7 | Em7 | A7\nDmaj7 | Bm7 | Em7 | A7\nChorus:\nGmaj7 | F#m7 | Em7 | A7\nGmaj7 | F#m7 | Em7 | A7\nOutro:\nDmaj7 | Dmaj7\n&quot;,
   &quot;variation&quot;: 0,
   &quot;variations&quot;: 3
+}</pre></div></div>
+</section>
+<section class="m" id="project.styles"><h3>project.styles</h3><p class="sum">The song styles, with what each one plays.</p>
+<p class="desc">Lists the styles that `project.fromChart`, `clips.partsFromChords`, `project.restyle`, `project.stockChart` and `markers.addBridge` take, in the order of the app's menus. Each row names the stock drum beat the style plays (`beat`), the part the chord player gets (`chords`) and the bass (`bass`), whether its eighths swing, how many beats its bar has (`beats`: 3 only fits a clock in 3/4, 6 only 6/8, 12 only 12/8, and 4 fits any bar that is not three quarters long), and what the style's stock chart starts with: the tempo (`bpm`), the meter and whether it is in a minor key, with the number of progressions `project.stockChart` has for it (`charts`). Nothing in the project is read or changed.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<div>Result: <code>{ styles: Array&lt;{ id: &quot;rock&quot; | &quot;ballad&quot; | &quot;disco&quot; | &quot;reggae&quot; | &quot;bossa&quot; | &quot;swing&quot; | &quot;house&quot; | &quot;hiphop&quot; | &quot;shuffle&quot; | &quot;motown&quot; | &quot;funk&quot; | &quot;reggaeton&quot; | &quot;trap&quot; | &quot;waltz&quot; | &quot;sixeight&quot; | &quot;twelveeight&quot;; /** The stock drum beat's name. */ beat: string; /** The part the chord player gets, as `clips.fromChords` names it. */ chords: string; /** The bass part, as `clips.fromChords` names it. */ bass: string; swung: boolean; beats: 3 | 4 | 6 | 12; /** The tempo of the style's stock chart. */ bpm: number; /** The meter of the style's stock chart, like `4/4`. */ meter: string; /** The stock chart is in a minor key. */ minor: boolean; /** How many progressions `project.stockChart` has for the style. */ charts: number; }&gt;; }</code></div>
+<div style="margin-top:6px">Errors: <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">The styles</div>
+<pre>await ms.project.styles();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;project.styles&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;styles&quot;: [
+    {
+      &quot;bass&quot;: &quot;bassFifths&quot;,
+      &quot;beat&quot;: &quot;Backbeat&quot;,
+      &quot;beats&quot;: 4,
+      &quot;bpm&quot;: 120,
+      &quot;charts&quot;: 3,
+      &quot;chords&quot;: &quot;chords&quot;,
+      &quot;id&quot;: &quot;rock&quot;,
+      &quot;meter&quot;: &quot;4/4&quot;,
+      &quot;minor&quot;: false,
+      &quot;swung&quot;: false
+    },
+    {
+      &quot;bass&quot;: &quot;bass&quot;,
+      &quot;beat&quot;: &quot;Half-time&quot;,
+      &quot;beats&quot;: 4,
+      &quot;bpm&quot;: 72,
+      &quot;charts&quot;: 3,
+      &quot;chords&quot;: &quot;chords&quot;,
+      &quot;id&quot;: &quot;ballad&quot;,
+      &quot;meter&quot;: &quot;4/4&quot;,
+      &quot;minor&quot;: false,
+      &quot;swung&quot;: false
+    },
+    {
+      &quot;bass&quot;: &quot;bassOctaves&quot;,
+      &quot;beat&quot;: &quot;Disco&quot;,
+      &quot;beats&quot;: 4,
+      &quot;bpm&quot;: 118,
+      &quot;charts&quot;: 3,
+      &quot;chords&quot;: &quot;offbeat&quot;,
+      &quot;id&quot;: &quot;disco&quot;,
+      &quot;meter&quot;: &quot;4/4&quot;,
+      &quot;minor&quot;: true,
+      &quot;swung&quot;: false
+    },
+    {
+      &quot;bass&quot;: &quot;bass&quot;,
+      &quot;beat&quot;: &quot;One drop&quot;,
+      &quot;beats&quot;: 4,
+      &quot;bpm&quot;: 76,
+      &quot;charts&quot;: 3,
+      &quot;chords&quot;: &quot;offbeat&quot;,
+      &quot;id&quot;: &quot;reggae&quot;,
+      &quot;meter&quot;: &quot;4/4&quot;,
+      &quot;minor&quot;: false,
+      &quot;swung&quot;: false
+    },
+    {
+      &quot;bass&quot;: &quot;bassFifths&quot;,
+      &quot;beat&quot;: &quot;Bossa nova&quot;,
+      &quot;beats&quot;: 4,
+      &quot;bpm&quot;: 132,
+      &quot;charts&quot;: 3,
+      &quot;chords&quot;: &quot;stabs&quot;,
+      &quot;id&quot;: &quot;bossa&quot;,
+      &quot;meter&quot;: &quot;4/4&quot;,
+      &quot;minor&quot;: false,
+      &quot;swung&quot;: false
+    },
+    {
+      &quot;bass&quot;: &quot;bassWalk&quot;,
+      &quot;beat&quot;: &quot;Ride swing&quot;,
+      &quot;beats&quot;: 4,
+      &quot;bpm&quot;: 140,
+      &quot;charts&quot;: 3,
+      &quot;chords&quot;: &quot;stabs&quot;,
+      &quot;id&quot;: &quot;swing&quot;,
+      &quot;meter&quot;: &quot;4/4&quot;,
+      &quot;minor&quot;: false,
+      &quot;swung&quot;: true
+    },
+    {
+      &quot;bass&quot;: &quot;bassOctaves&quot;,
+      &quot;beat&quot;: &quot;Four on the floor&quot;,
+      &quot;beats&quot;: 4,
+      &quot;bpm&quot;: 124,
+      &quot;charts&quot;: 3,
+      &quot;chords&quot;: &quot;offbeat&quot;,
+      &quot;id&quot;: &quot;house&quot;,
+      &quot;meter&quot;: &quot;4/4&quot;,
+      &quot;minor&quot;: true,
+      &quot;swung&quot;: false
+    },
+    {
+      &quot;bass&quot;: &quot;bass&quot;,
+      &quot;beat&quot;: &quot;Boom bap&quot;,
+      &quot;beats&quot;: 4,
+      &quot;bpm&quot;: 90,
+      &quot;charts&quot;: 3,
+      &quot;chords&quot;: &quot;chords&quot;,
+      &quot;id&quot;: &quot;hiphop&quot;,
+      &quot;meter&quot;: &quot;4/4&quot;,
+      &quot;minor&quot;: true,
+      &quot;swung&quot;: false
+    },
+    {
+      &quot;bass&quot;: &quot;bassWalk&quot;,
+      &quot;beat&quot;: &quot;Shuffle&quot;,
+      &quot;beats&quot;: 4,
+      &quot;bpm&quot;: 100,
+      &quot;charts&quot;: 3,
+      &quot;chords&quot;: &quot;stabs&quot;,
+      &quot;id&quot;: &quot;shuffle&quot;,
+      &quot;meter&quot;: &quot;4/4&quot;,
+      &quot;minor&quot;: false,
+      &quot;swung&quot;: true
+    },
+    {
+      &quot;bass&quot;: &quot;bassFifths&quot;,
+      &quot;beat&quot;: &quot;Motown&quot;,
+      &quot;beats&quot;: 4,
+      &quot;bpm&quot;: 112,
+      &quot;charts&quot;: 3,
+      &quot;chords&quot;: &quot;stabs&quot;,
+      &quot;id&quot;: &quot;motown&quot;,
+      &quot;meter&quot;: &quot;4/4&quot;,
+      &quot;minor&quot;: false,
+      &quot;swung&quot;: false
+    },
+    {
+      &quot;bass&quot;: &quot;bassOctaves&quot;,
+      &quot;beat&quot;: &quot;Funk&quot;,
+      &quot;beats&quot;: 4,
+      &quot;bpm&quot;: 104,
+      &quot;charts&quot;: 3,
+      &quot;chords&quot;: &quot;stabs&quot;,
+      &quot;id&quot;: &quot;funk&quot;,
+      &quot;meter&quot;: &quot;4/4&quot;,
+      &quot;minor&quot;: true,
+      &quot;swung&quot;: false
+    },
+    {
+      &quot;bass&quot;: &quot;bass&quot;,
+      &quot;beat&quot;: &quot;Dembow&quot;,
+      &quot;beats&quot;: 4,
+      &quot;bpm&quot;: 92,
+      &quot;charts&quot;: 3,
+      &quot;chords&quot;: &quot;offbeat&quot;,
+      &quot;id&quot;: &quot;reggaeton&quot;,
+      &quot;meter&quot;: &quot;4/4&quot;,
+      &quot;minor&quot;: true,
+      &quot;swung&quot;: false
+    },
+    {
+      &quot;bass&quot;: &quot;bass&quot;,
+      &quot;beat&quot;: &quot;Trap&quot;,
+      &quot;beats&quot;: 4,
+      &quot;bpm&quot;: 140,
+      &quot;charts&quot;: 3,
+      &quot;chords&quot;: &quot;chords&quot;,
+      &quot;id&quot;: &quot;trap&quot;,
+      &quot;meter&quot;: &quot;4/4&quot;,
+      &quot;minor&quot;: true,
+      &quot;swung&quot;: false
+    },
+    {
+      &quot;bass&quot;: &quot;bass&quot;,
+      &quot;beat&quot;: &quot;Waltz&quot;,
+      &quot;beats&quot;: 3,
+      &quot;bpm&quot;: 96,
+      &quot;charts&quot;: 3,
+      &quot;chords&quot;: &quot;afterbeats&quot;,
+      &quot;id&quot;: &quot;waltz&quot;,
+      &quot;meter&quot;: &quot;3/4&quot;,
+      &quot;minor&quot;: false,
+      &quot;swung&quot;: false
+    },
+    {
+      &quot;bass&quot;: &quot;bass&quot;,
+      &quot;beat&quot;: &quot;Six eight&quot;,
+      &quot;beats&quot;: 6,
+      &quot;bpm&quot;: 84,
+      &quot;charts&quot;: 3,
+      &quot;chords&quot;: &quot;arpeggio&quot;,
+      &quot;id&quot;: &quot;sixeight&quot;,
+      &quot;meter&quot;: &quot;6/8&quot;,
+      &quot;minor&quot;: false,
+      &quot;swung&quot;: false
+    },
+    {
+      &quot;bass&quot;: &quot;bass&quot;,
+      &quot;beat&quot;: &quot;Slow blues&quot;,
+      &quot;beats&quot;: 12,
+      &quot;bpm&quot;: 90,
+      &quot;charts&quot;: 3,
+      &quot;chords&quot;: &quot;arpeggio&quot;,
+      &quot;id&quot;: &quot;twelveeight&quot;,
+      &quot;meter&quot;: &quot;12/8&quot;,
+      &quot;minor&quot;: false,
+      &quot;swung&quot;: false
+    }
+  ]
 }</pre></div></div>
 </section>
 <section class="m" id="project.restyle"><h3>project.restyle</h3><p class="sum">Play a song that already exists in another style: the beat, the chords and the bass are written again where they stand.</p>
