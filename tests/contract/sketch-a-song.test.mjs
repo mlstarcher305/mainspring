@@ -510,6 +510,50 @@ test('a slow blues: twelve bars in 12/8 from scratch', () =>
     for (const f of fills) assert.equal(f.pattern.text.split(',')[0].trim().split(' ').length, 12, f.pattern.text);
   }));
 
+test('a tune in 5/4 from scratch: the beat, the fills and every part are five beats to the bar', () =>
+  withServer([], async (s) => {
+    await ok(s, 'project.new', {});
+    const stock = await ok(s, 'project.stockChart', { style: 'fivefour' });
+    assert.ok(stock.text.startsWith('A Minor, 152 BPM, 5/4\nIntro:\nAm | Em7 | Am | Em7\n'), stock.text);
+    assert.equal(stock.variations, 3);
+    const song = await ok(s, 'project.fromChart', { text: stock.text, style: 'fivefour', band: true });
+    const clock = (await ok(s, 'clocks.list', {})).clocks.find((c) => c.id === song.clock);
+    assert.deepEqual(clock.meter, { numerator: 5, denominator: 4 });
+    assert.equal(song.end, (4 + 32 + 2) * 5);
+    assert.equal((await ok(s, 'markers.outline', {})).style, 'fivefour');
+    assert.equal((await s.rpc('project.restyle', { style: 'rock' })).error?.code, 1004);
+    const drums = song.parts.find((x) => x.part === 'beat').track;
+    const clips = (await ok(s, 'tracks.get', { track: drums })).clips;
+    assert.ok(clips.some((c) => c.name === 'Five four' && c.pattern.cycle === 5));
+    // The fills are the ones written for 5/4: the kick's line is one, five or ten steps, never four.
+    const fills = clips.filter((c) => c.length === 5 && c.pattern && /\[sn|ht|sn\*8/.test(c.pattern.text));
+    assert.ok(fills.length >= 2, String(fills.length));
+    for (const f of fills) assert.ok([1, 5, 10].includes(f.pattern.text.split(',')[0].trim().split(' ').length), f.pattern.text);
+    // A chart with no meter of its own is put in 5/4 by the style.
+    await ok(s, 'project.new', {});
+    const plain = await ok(s, 'project.fromChart', { text: 'Verse:\nAm | Em7 | Am | Em7', style: 'fivefour', band: true });
+    assert.deepEqual((await ok(s, 'clocks.list', {})).clocks.find((c) => c.id === plain.clock).meter, { numerator: 5, denominator: 4 });
+  }));
+
+test('a tune in 7/8 from scratch: seven eighths to the bar in the beat and the fills', () =>
+  withServer([], async (s) => {
+    await ok(s, 'project.new', {});
+    const stock = await ok(s, 'project.stockChart', { style: 'seveneight' });
+    assert.ok(stock.text.startsWith('C Major, 126 BPM, 7/8\nIntro:\nC | F | G | F\n'), stock.text);
+    const song = await ok(s, 'project.fromChart', { text: stock.text, style: 'seveneight', band: true });
+    const clock = (await ok(s, 'clocks.list', {})).clocks.find((c) => c.id === song.clock);
+    assert.deepEqual(clock.meter, { numerator: 7, denominator: 8 });
+    assert.equal(song.end, (4 + 32 + 2) * 3.5);
+    assert.equal((await ok(s, 'markers.outline', {})).style, 'seveneight');
+    assert.equal((await s.rpc('project.restyle', { style: 'rock' })).error?.code, 1004);
+    const drums = song.parts.find((x) => x.part === 'beat').track;
+    const clips = (await ok(s, 'tracks.get', { track: drums })).clips;
+    assert.ok(clips.some((c) => c.name === 'Seven eight' && c.pattern.cycle === 3.5));
+    const fills = clips.filter((c) => c.length === 3.5 && c.pattern && /ht|sn\*2/.test(c.pattern.text));
+    assert.ok(fills.length >= 2, String(fills.length));
+    for (const f of fills) assert.equal(f.pattern.text.split(',')[0].trim().split(' ').length, 7, f.pattern.text);
+  }));
+
 test('a tune in 6/8 and 12/8 moves on the dotted beats', () =>
   withServer([], async (s) => {
     for (const [style, bar] of [['sixeight', 3], ['twelveeight', 6]]) {
@@ -579,7 +623,7 @@ test('a song played in another style can take that style\'s tempo, in the same u
 
 test('a chart that names its meter and no style gets the style that plays in it', () =>
   withServer([], async (s) => {
-    const rows = [['3/4', 'waltz', 'Waltz'], ['6/8', 'sixeight', 'Six eight'], ['12/8', 'twelveeight', 'Slow blues'], ['4/4', 'rock', 'Backbeat'], ['5/4', 'rock', 'Backbeat']];
+    const rows = [['3/4', 'waltz', 'Waltz'], ['6/8', 'sixeight', 'Six eight'], ['12/8', 'twelveeight', 'Slow blues'], ['5/4', 'fivefour', 'Five four'], ['7/8', 'seveneight', 'Seven eight'], ['4/4', 'rock', 'Backbeat'], ['7/4', 'rock', 'Backbeat']];
     for (const [meter, style, beat] of rows) {
       await ok(s, 'project.new', {});
       const song = await ok(s, 'project.fromChart', { text: `C Major, 100 BPM, ${meter}\nVerse:\nC | Am | F | G\nChorus:\nF | G | C | C`, band: true });
@@ -598,12 +642,14 @@ test('a chart that names its meter and no style gets the style that plays in it'
 test('the styles list says what each one plays and what its chart starts with', () =>
   withServer([], async (s) => {
     const { styles } = await ok(s, 'project.styles', {});
-    assert.equal(styles.length, 16);
+    assert.equal(styles.length, 18);
     assert.deepEqual(styles[0], { id: 'rock', beat: 'Backbeat', chords: 'chords', bass: 'bassFifths', swung: false, beats: 4, bpm: 120, meter: '4/4', minor: false, charts: 3 });
     const by = Object.fromEntries(styles.map((x) => [x.id, x]));
     assert.equal(by.waltz.beats, 3);
     assert.equal(by.waltz.meter, '3/4');
     assert.equal(by.twelveeight.meter, '12/8');
+    assert.deepEqual([by.fivefour.meter, by.fivefour.beats, by.fivefour.beat, by.fivefour.chords], ['5/4', 5, 'Five four', 'stabs']);
+    assert.deepEqual([by.seveneight.meter, by.seveneight.beats, by.seveneight.beat, by.seveneight.chords], ['7/8', 7, 'Seven eight', 'arpeggio']);
     assert.ok(by.swing.swung && by.shuffle.swung && !by.funk.swung);
     assert.ok(by.trap.minor && by.trap.bpm === 140);
     // Every row agrees with the chart the style brings.

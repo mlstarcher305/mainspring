@@ -523,7 +523,7 @@ TEST_CASE("the stock beats keep their places: Backbeat second, fills last, names
         CHECK(std::find(names.begin(), names.end(), beat.name) == names.end());
         names.emplace_back(beat.name);
     }
-    CHECK(beats == 19);
+    CHECK(beats == 21);
     // Each beat is offered for the bars counted its way; a fill for every bar.
     const auto fits = [](int numerator, int denominator) {
         std::vector<std::string> out;
@@ -535,12 +535,14 @@ TEST_CASE("the stock beats keep their places: Backbeat second, fills last, names
     CHECK(fits(6, 8) == std::vector<std::string>{"Six eight"});
     CHECK(fits(12, 8) == std::vector<std::string>{"Twelve-eight", "Slow blues"});
     CHECK(fits(4, 4).size() == 15);
-    CHECK(fits(5, 4).size() == 15);
+    CHECK(fits(5, 4) == std::vector<std::string>{"Five four"});
+    CHECK(fits(7, 8) == std::vector<std::string>{"Seven eight"});
+    CHECK(fits(7, 4).size() == 15);
     for (const auto& beat : kStarterBeats)
         if (beat.fill) CHECK(beatFitsMeter(beat, 6, 8));
 }
 
-TEST_CASE("the fills for bars in three, 6/8 and 12/8 are a bar of drum notes that ends busy") {
+TEST_CASE("the fills for bars in three, 5/4, 6/8, 7/8 and 12/8 are a bar of drum notes that ends busy") {
     using namespace signalbox;
     for (const auto& m : kMeterFills) {
         const double bar = m.numerator * 4.0 / m.denominator;
@@ -570,7 +572,7 @@ TEST_CASE("the fills for bars in three, 6/8 and 12/8 are a bar of drum notes tha
     }
     // A bar in four, or in a meter with no fills of its own, gets the stock fill; there are four fills.
     CHECK(fillForMeter(0, 4, 4) == "bd ~ ~ ~, hh*4 ~ ~, ~ ~ sn*4 sn*8");
-    CHECK(fillForMeter(1, 5, 4).find("[ht ht mt mt]") != std::string::npos);
+    CHECK(fillForMeter(1, 7, 4).find("[ht ht mt mt]") != std::string::npos);
     CHECK(fillForMeter(4, 3, 4).empty());
     CHECK(fillForMeter(-1, 3, 4).empty());
 }

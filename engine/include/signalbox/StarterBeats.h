@@ -16,7 +16,7 @@ struct StarterBeat {
     const char* name;
     const char* pattern;  // one cycle is one bar
     bool fill = false;    // a bar that leads into the next section, not one to loop
-    int beats = 4;        // what the bar is counted in: 4, 3 (a bar of 3/4), 6 (6/8) or 12 (12/8)
+    int beats = 4;        // what the bar is counted in: 4, 3 (a bar of 3/4), 5 (5/4), 6 (6/8), 7 (7/8) or 12 (12/8)
 };
 
 inline constexpr StarterBeat kStarterBeats[] = {
@@ -39,6 +39,8 @@ inline constexpr StarterBeat kStarterBeats[] = {
     {"Waltz", "bd ~ ~, ~ rim rim, hh*3", false, 3},  // three beats to the bar: for a clock in 3/4
     {"Six eight", "bd ~ ~ sd ~ ~, hh*6", false, 6},  // six eighths to the bar: for a clock in 6/8
     {"Slow blues", "bd ~ ~ sd ~ ~ bd ~ bd sd ~ ~, hh*12", false, 12},  // twelve eighths to the bar: for a clock in 12/8
+    {"Five four", "bd ~ sn ~ sn ~ bd ~ sn ~, hh*10", false, 5},  // three beats and two: for a clock in 5/4
+    {"Seven eight", "bd ~ sn ~ bd ~ sn, hh*7", false, 7},  // two, two and three eighths: for a clock in 7/8
     {"Fill: snare roll", "bd ~ ~ ~, hh*4 ~ ~, ~ ~ sn*4 sn*8", true},
     {"Fill: tom run", "bd ~ ~ ~, hh*4 ~ ~, ~ ~ [ht ht mt mt] [lt lt lt lt]", true},
     {"Fill: build-up", "bd*4, sn*2 sn*4 sn*8 sn*8", true},
@@ -46,16 +48,20 @@ inline constexpr StarterBeat kStarterBeats[] = {
 };
 
 // Whether a stock beat is counted the way a bar in this meter is: the beat in
-// three for 3/4, the ones in six and twelve eighths for 6/8 and 12/8, and the
-// beats in four for every other bar. A fill fits any bar (see fillForMeter).
+// three for 3/4, the one in five for 5/4, the ones in six, seven and twelve
+// eighths for 6/8, 7/8 and 12/8, and the beats in four for every other bar. A fill fits any bar (see fillForMeter).
 inline bool beatFitsMeter(const StarterBeat& beat, int numerator, int denominator) {
     if (beat.fill) return true;
     const bool three = numerator * 4 == denominator * 3;  // a bar three quarters long
     const bool twelve = numerator == 12 && denominator == 8;
+    const bool five = numerator == 5 && denominator == 4;
     if (beat.beats == 3) return numerator == 3 && denominator == 4;
+    if (beat.beats == 5) return five;
+    const bool seven = numerator == 7 && denominator == 8;
+    if (beat.beats == 7) return seven;
     if (beat.beats == 6) return numerator == 6 && denominator == 8;
     if (beat.beats == 12) return twelve;
-    return !three && !twelve;
+    return !three && !twelve && !five && !seven;
 }
 
 // The fills again for the bars that are not in four, in the order of the
@@ -70,9 +76,15 @@ inline constexpr MeterFills kMeterFills[] = {
     {3, 4,
      {"bd ~ ~, hh*2 ~ ~, ~ sn*2 sn*4", "bd ~ ~, hh*2 ~ ~, ~ [ht mt] [lt lt]", "bd*3, sn*2 sn*4 sn*8",
       "bd ~ ~, ~ rim [sn sn sn sn], hh*2 hh*2 ~"}},
+    {5, 4,
+     {"bd ~ ~ ~ ~, hh*2 hh*2 hh*2 ~ ~, ~ ~ ~ sn*4 sn*8", "bd ~ ~ ~ ~, hh*2 hh*2 hh*2 ~ ~, ~ ~ ~ [ht ht mt mt] [lt lt lt lt]",
+      "bd*5, sn*2 sn*2 sn*4 sn*8 sn*8", "bd ~ sn ~ sn ~ bd ~ ~ ~, hh hh hh hh ~, ~ ~ ~ ~ [sn sn sn sn]"}},
     {6, 8,
      {"bd ~ ~ ~ ~ ~, hh hh hh ~ ~ ~, ~ ~ ~ sn sn sn*2", "bd ~ ~ ~ ~ ~, hh hh hh ~ ~ ~, ~ ~ ~ ht mt lt", "bd ~ ~ bd ~ ~, sn ~ sn sn sn sn*2",
       "bd ~ ~ sd ~ ~, hh hh hh hh ~ ~, ~ ~ ~ ~ sn sn*2"}},
+    {7, 8,
+     {"bd ~ ~ ~ ~ ~ ~, hh hh hh hh ~ ~ ~, ~ ~ ~ ~ sn sn*2 sn*2", "bd ~ ~ ~ ~ ~ ~, hh hh hh hh ~ ~ ~, ~ ~ ~ ~ ht mt lt",
+      "bd ~ bd ~ bd ~ ~, sn ~ sn ~ sn sn*2 sn*2", "bd ~ sn ~ bd ~ ~, hh hh hh hh ~ ~ ~, ~ ~ ~ ~ ~ sn sn*2"}},
     {12, 8,
      {"bd ~ ~ sd ~ ~ ~ ~ ~ ~ ~ ~, hh*6 ~, ~ ~ ~ ~ ~ ~ sn sn sn sn*2 sn*2 sn*2", "bd ~ ~ sd ~ ~ ~ ~ ~ ~ ~ ~, hh*6 ~, ~ ~ ~ ~ ~ ~ ht ht mt mt lt lt",
       "bd ~ ~ bd ~ ~ bd ~ ~ bd ~ ~, sn ~ ~ sn ~ sn sn sn sn sn*2 sn*2 sn*2",

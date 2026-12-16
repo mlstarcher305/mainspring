@@ -1023,7 +1023,7 @@ public:
     // Whether a style plays in a meter (a waltz only in 3/4, the styles in
     // four in any bar that is not three quarters long), and the style to
     // reach for when a chart names its meter and no style: waltz for 3/4,
-    // sixeight for 6/8, twelveeight for 12/8, rock for the rest.
+    // sixeight for 6/8, twelveeight for 12/8, fivefour for 5/4, seveneight for 7/8, rock for the rest.
     static bool songStyleFitsMeter(const std::string& style, int numerator, int denominator);
     static std::string songStyleForMeter(int numerator, int denominator);
     // A chord chart to start from when there is none: a first line with the

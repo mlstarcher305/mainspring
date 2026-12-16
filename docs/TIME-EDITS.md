@@ -109,7 +109,7 @@ Right-click a marker:
   do not start alike. A section with a break or a stop before it is passed over, so the silence stays (a
   fill chosen on that marker's own menu is still written). It is one undo step. Over the API both are `markers.fillBefore`: with a marker's `id`
   for one fill (and `fill`: `snareRoll`, `tomRun`, `buildUp` or `lastBeat`), without one for the whole song;
-  `track` names the drum track. It returns the pattern clips it wrote. A bar in 3/4, 6/8 or 12/8 gets the
+  `track` names the drum track. It returns the pattern clips it wrote. A bar in 3/4, 5/4, 6/8, 7/8 or 12/8 gets the
   fill written for that meter (the same four, counted in the bar's own beats), so a waltz's fill is three
   beats long and a slow blues rolls in triplets; any other bar gets the four-beat fill fitted to its length.
 - **A crash cymbal on** puts a crash on the first beat of this section, or of every section, on the same
@@ -409,7 +409,7 @@ from the chord chart on the clipboard** on the timeline's right-click menu, offe
 clip, and there it brings the players too. A chart whose first line names its meter is offered only the
 feels that play in it (a chart in 3/4 only the waltz; the others are greyed out), and over the API a call
 without `style` takes the one the meter asks for (`waltz` for 3/4, `sixeight` for 6/8, `twelveeight` for
-12/8, `rock` otherwise) and returns it as `style`. The guide [Sketch a song](guides/sketch-a-song.md) walks
+12/8, `fivefour` for 5/4, `seveneight` for 7/8, `rock` otherwise) and returns it as `style`. The guide [Sketch a song](guides/sketch-a-song.md) walks
 through the same steps one by one.
 
 With `band: true` the project needs no tracks of its own. When fewer than three tracks on the clock hold
@@ -419,12 +419,12 @@ first effect chain (`tracks.effectsByName`, listed in `effects`), inside the sam
 lists them. A project that has its players, such as a template, is left as it is.
 
 `style` picks the feel of the sketch: `rock` (the default), `ballad`, `disco`, `reggae`, `bossa`, `swing`,
-`house`, `hiphop`, `shuffle`, `motown`, `funk`, `reggaeton`, `trap`, `waltz` (in 3/4), `sixeight` (in 6/8) or `twelveeight` (a slow blues
-in 12/8; the clock is set to the style's meter when the chart names none).
+`house`, `hiphop`, `shuffle`, `motown`, `funk`, `reggaeton`, `trap`, `waltz` (in 3/4), `sixeight` (in 6/8), `twelveeight` (a slow blues
+in 12/8), `fivefour` (in 5/4) or `seveneight` (in 7/8; the clock is set to the style's meter when the chart names none).
 Each is a beat, a part for the chord player and a way for the bass to move (the table is in
 [CHORDS.md](CHORDS.md#a-part-on-every-empty-track)); `swing` and `shuffle` also give the pitched tracks
 swung eighths, a third of the way, as their beats play them. In the app the menu item is a submenu with the
-sixteen, from **As a rock song** and **As a ballad** to **As a 6/8 ballad** and **As a slow blues in 12/8**.
+eighteen, from **As a rock song** and **As a ballad** to **As a tune in 5/4** and **As a tune in 7/8**.
 
 With no chart to hand, **Sketch a song from scratch** on the same menu (a project without clips) brings one:
 pick a feel and Signalbox writes a chart the style is known for (rock is I V vi IV, a shuffle is a twelve-bar
@@ -446,9 +446,14 @@ played (its `peak` is the highest true peak since the meters were reset, in dBTP
 `tracks.levelByListening`, which sets the faders with room at the top. It is the one finding that needs the
 song to have been played.
 
+`beatOffMeter` names a drum `track` and the first `clip` on it that plays a stock beat counted another way
+than its bar: a beat in four in a bar of 6/8 or 3/4, or the Waltz in a bar of four. That happens when a
+clock's meter is changed under a song. `clips.setPattern` writes a beat that fits, and in the app **Change
+the beat to** on the clip offers the ones that do ([DRUMS.md](DRUMS.md)). A beat of your own is never judged.
+
 `project.styles {}` lists the styles for a script or an agent choosing one: each row has the style's `id`, its
 drum `beat`, the `chords` and `bass` parts it plays, whether it is `swung`, the `beats` of the bar it needs
-(4 fits any bar that is not three quarters long), and the `bpm`, `meter` and `minor` of its stock chart with
+(4 fits any bar but 3/4, 5/4, 6/8, 7/8 and 12/8), and the `bpm`, `meter` and `minor` of its stock chart with
 the number of `charts` it has.
 
 A song that already plays can change its feel without starting over. **Play the song as** (right-click the
@@ -458,7 +463,7 @@ beat gets the new beat, every clip named Chords the style's chord part and every
 bass, each from the chords under it. The sections, the rests, the fills, the crashes, the tune and the
 strummed guitar stay as they are, and a verse whose drums were thinned to the kick and snare is thinned the
 same way in the new beat. Going to a swing tune swings the pitched tracks, and leaving it straightens them.
-A waltz is three beats to the bar, a 6/8 ballad six eighths and a slow blues twelve, so a song in four
+A waltz is three beats to the bar, a 6/8 ballad six eighths, a slow blues twelve, a tune in 5/4 five and one in 7/8 seven eighths, so a song in four
 cannot become any of them and none of them can become anything else: those rows are greyed out.
 Notes changed by hand in a Chords or Bass line clip are replaced, so it is one to use before the detail
 work; it is one undo step. Over the API: `project.restyle {style, clock?}` returns the `style`, the one it
