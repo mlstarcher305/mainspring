@@ -6004,6 +6004,48 @@ TEST_CASE("a count-in is a bar of clicks before the song") {
     }
 }
 
+
+TEST_CASE("a count-in clicks on the meter's own beats") {
+    using namespace signalbox;
+    // meter, bars, where the clicks fall in quarters
+    struct Row {
+        int numerator, denominator, bars;
+        std::vector<double> at;
+    };
+    const std::vector<Row> rows = {
+        {3, 4, 1, {0, 1, 2}},
+        {6, 8, 1, {0, 0.5, 1, 1.5, 2, 2.5}},            // the six eighths, not three quarters across the bar
+        {6, 8, 2, {0, 1.5, 3, 3.5, 4, 4.5, 5, 5.5}},    // the two dotted beats, then the eighths
+        {12, 8, 1, {0, 1.5, 3, 4.5}},                   // the four dotted beats
+        {12, 8, 2, {0, 3, 6, 7.5, 9, 10.5}},
+        {9, 8, 1, {0, 1.5, 3}},
+        {7, 8, 1, {0, 0.5, 1, 1.5, 2, 2.5, 3}},
+        {5, 4, 1, {0, 1, 2, 3, 4}},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.numerator);
+        CAPTURE(row.bars);
+        Session s;
+        s.prepare(kRate, kBlock, 0, 2);
+        for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+        const std::string kit = s.addTrack("trigger", "Kit");
+        std::string clock, error, clip;
+        for (const auto& t : s.state().tracks)
+            if (t.id == kit) clock = t.clock;
+        REQUIRE(s.setMeter(clock, row.numerator, row.denominator));
+        REQUIRE_MESSAGE(s.addCountIn(clock, row.bars, clip, error) == kit, error);
+        for (const auto& t : s.state().tracks) {
+            if (t.id != kit) continue;
+            REQUIRE(t.clips.size() == 1);
+            std::vector<double> at;
+            for (const auto& note : t.clips[0].notes) at.push_back(note.start);
+            std::sort(at.begin(), at.end());
+            REQUIRE(at.size() == row.at.size());
+            for (size_t i = 0; i < at.size(); ++i) CHECK(at[i] == doctest::Approx(row.at[i]));
+        }
+    }
+}
+
 TEST_CASE("a turnaround writes the dominant of a section's first chord in the bar before") {
     using namespace signalbox;
     Session s;

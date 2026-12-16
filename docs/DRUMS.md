@@ -63,7 +63,9 @@ the song and writes a clip named Count-in on the first drum track: rim clicks on
 and for **Two bars** a click on every other beat and then on every beat ("one, two, one two three four").
 Everything else (clips, markers, chords, key changes, automation) moves later by that much, so nothing else
 changes. The clip is an
-ordinary pattern clip (`rim*4` in 4/4): edit its text, mute it or delete it. It is one undo step, and it is
+ordinary pattern clip (`rim*4` in 4/4): edit its text, mute it or delete it. The clicks are the meter's own
+beats: three in 3/4, seven eighths in 7/8, the four dotted beats of 12/8. In 6/8 one bar counts the six
+eighths, and two bars count the two dotted beats and then the eighths. It is one undo step, and it is
 refused when the clock has no drum track.
 
 ```js

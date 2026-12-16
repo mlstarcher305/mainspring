@@ -721,8 +721,12 @@ std::string Session::addCountIn(const std::string& clockId, int bars, std::strin
         error = "no drum track on this clock to count in on";
         return {};
     }
-    const double bar = clock->map ? clock->map->meterAt(0.0).quartersPerBar() : 4.0;
-    const int beats = std::max(1, static_cast<int>(std::lround(bar)));
+    // The clicks are the meter's own beats: three in 3/4, seven eighths in 7/8. A bar of dotted beats
+    // counts those (four in 12/8), except 6/8, where two clicks say too little and the six eighths are counted.
+    const Meter meter = clock->map ? clock->map->meterAt(0.0) : Meter{};
+    const double bar = meter.quartersPerBar();
+    const bool compound = meter.denominator == 8 && meter.numerator >= 6 && meter.numerator % 3 == 0;
+    const int beats = std::max(1, compound && meter.numerator >= 9 ? meter.numerator / 3 : meter.numerator);
     const double seconds = secondsAt(clockId, bar * bars) - secondsAt(clockId, 0.0);
     EditScope editScope(*this, "Add a count-in");
     if (!insertTime(0.0, seconds, error)) return {};
@@ -733,7 +737,9 @@ std::string Session::addCountIn(const std::string& clockId, int bars, std::strin
     }
     // Two bars count "one, two" and then "one two three four".
     const std::string every = "rim*" + std::to_string(beats);
-    const std::string text = bars == 2 && beats % 2 == 0 ? "<[rim ~]*" + std::to_string(beats / 2) + " " + every + ">" : every;
+    std::string text = every;
+    if (bars == 2 && compound && meter.numerator == 6) text = "<rim*2 " + every + ">";  // the two dotted beats, then the eighths
+    else if (bars == 2 && beats % 2 == 0) text = "<[rim ~]*" + std::to_string(beats / 2) + " " + every + ">";
     std::string patternError;
     if (!setClipPattern(drums, clip, text, bar, patternError)) {
         error = patternError;

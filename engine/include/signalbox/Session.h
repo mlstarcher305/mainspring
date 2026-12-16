@@ -1078,8 +1078,9 @@ public:
     // at the start of the song (insertTime, so clips, markers, chords and
     // automation everywhere move later) and the first drum track on the
     // clock (as partsFromChords tells it) gets a pattern clip "Count-in" there:
-    // rim clicks on every beat, or over two bars on every other beat and then
-    // on every beat. Returns the drum track with its clip in `clip`; empty
+    // rim clicks on every beat of the meter (the dotted beats of 9/8 and 12/8,
+    // the six eighths of 6/8), or over two bars on every other beat and then
+    // on every beat (in 6/8 the two dotted beats, then the six eighths). Returns the drum track with its clip in `clip`; empty
     // with `error` when there is no such clock, `bars` is not 1 or 2, or the
     // clock has no drum track. One undo step, "Add a count-in".
     std::string addCountIn(const std::string& clockId, int bars, std::string& clip, std::string& error);
