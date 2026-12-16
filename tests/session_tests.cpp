@@ -7068,7 +7068,8 @@ TEST_CASE("a solo opens before the last chorus over the first verse's chords, th
     CHECK(tune(0.0, 16.0) == verseTune);
     // The verse's second bar is A minor, and so is the solo's.
     bool minor = false;
-    for (const auto& c : s.state().clocks.front().chords)
+    const auto clocksNow = s.state().clocks;
+    for (const auto& c : clocksNow.front().chords)
         if (std::abs(c.quarter - 36.0) < 1e-6) minor = c.root == 9 && c.type == "min";
     CHECK(minor);
     s.undo();
