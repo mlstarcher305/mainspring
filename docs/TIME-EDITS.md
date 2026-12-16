@@ -436,6 +436,11 @@ menu writes; without it the chart stops after the second chorus), which only ret
 signalbox call project.stockChart '{"style": "shuffle", "root": 4}'
 ```
 
+`project.review` also looks at the mix meter: `mixOver` says the mix went over full scale the last time the song
+played (its `peak` is the highest true peak since the meters were reset, in dBTP), and names
+`tracks.levelByListening`, which sets the faders with room at the top. It is the one finding that needs the
+song to have been played.
+
 `project.styles {}` lists the styles for a script or an agent choosing one: each row has the style's `id`, its
 drum `beat`, the `chords` and `bass` parts it plays, whether it is `swung`, the `beats` of the bar it needs
 (4 fits any bar that is not three quarters long), and the `bpm`, `meter` and `minor` of its stock chart with

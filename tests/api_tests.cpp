@@ -824,3 +824,56 @@ TEST_CASE("built-in templates: bundled sounds are found in the bundled modules f
     CHECK(builtinTemplateText("not json", dir.string()) == "not json");
     fs::remove_all(dir);
 }
+
+TEST_CASE("the review notices a mix that went over full scale when it played") {
+    Session session;
+    session.prepare(48000.0, 256, 0, 2);
+    Api api;
+    SessionApi sessionApi(api, session, "test");
+    CallContext local{1, false, true, "127.0.0.1"};
+    const auto kinds = [&] {
+        std::vector<std::string> out;
+        const json review = api.call("project.review", json::object(), local);
+        for (const auto& f : review["findings"]) out.push_back(f["kind"].get<std::string>());
+        return out;
+    };
+    const auto has = [&](const char* kind) {
+        const auto k = kinds();
+        return std::find(k.begin(), k.end(), kind) != k.end();
+    };
+    // Four tracks, each holding a full chord at full velocity with its fader all the way up.
+    std::vector<std::string> ids;
+    for (const auto& t : session.state().tracks)
+        if (t.holdsType("midi")) ids.push_back(t.id);
+    while (ids.size() < 4) ids.push_back(session.addTrack(TrackKind::Midi, "Pad " + std::to_string(ids.size())));
+    for (const auto& id : ids) {
+        session.addMidiClip(id, 0.0, 16.0, {{0.0, 16.0, 48, 1.0f}, {0.0, 16.0, 55, 1.0f}, {0.0, 16.0, 60, 1.0f}, {0.0, 16.0, 64, 1.0f}});
+        session.setGain(id, 2.0f);
+    }
+    CHECK_FALSE(has("mixOver"));  // nothing has played yet
+    std::vector<std::vector<float>> block(2, std::vector<float>(256));
+    float* ptrs[2] = {block[0].data(), block[1].data()};
+    session.play();
+    for (int done = 0; done < 48000 * 2; done += 256) {
+        session.process(nullptr, 0, ptrs, 2, 256);
+        session.idle();
+    }
+    session.stop();
+    LoudnessInfo loud;
+    REQUIRE(session.loudness("mix", loud));
+    REQUIRE_MESSAGE(loud.maxTruePeak > 0.05f, loud.maxTruePeak);
+    json found;
+    const json review = api.call("project.review", json::object(), local);
+    for (const auto& f : review["findings"])
+        if (f["kind"] == "mixOver") found = f;
+    REQUIRE_FALSE(found.is_null());
+    CHECK(found["method"] == "tracks.levelByListening");
+    CHECK(found["peak"].get<double>() > 0.0);
+    CHECK(found["text"].get<std::string>().find("over full scale") != std::string::npos);
+    // The reading goes with a reset of the meters.
+    for (int done = 0; done < 48000 * 3; done += 256) session.process(nullptr, 0, ptrs, 2, 256);  // the notes ring out
+    api.call("mixer.resetMeters", json::object(), local);
+    session.process(nullptr, 0, ptrs, 2, 256);  // the meter clears on the audio thread
+    session.idle();
+    CHECK_FALSE(has("mixOver"));
+}

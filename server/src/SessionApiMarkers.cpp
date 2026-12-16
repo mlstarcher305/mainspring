@@ -7,6 +7,8 @@
 #include <array>
 #include <cctype>
 #include <cmath>
+#include <iomanip>
+#include <sstream>
 #include <utility>
 
 #include "signalbox/api/Api.h"
@@ -561,6 +563,14 @@ void SessionApi::bindMarkers() {
             ignored.clear();
             if (playing >= 4 && centred && !session_.spreadPans({}, 0.6, ignored, false).empty())
                 add("allCentre", "Every track is panned to the middle.", json::object(), "tracks.spreadPans");
+        }
+        // What the meter saw the last time the song played: a mix over full scale clips in an export.
+        if (LoudnessInfo loud; withClips > 0 && session_.loudness("mix", loud) && loud.maxTruePeak > 0.05f) {
+            const double peak = std::round(static_cast<double>(loud.maxTruePeak) * 10.0) / 10.0;
+            std::ostringstream over;
+            over << std::fixed << std::setprecision(1) << peak;
+            add("mixOver", "The mix went over full scale when it last played (+" + over.str() + " dBTP).", json{{"peak", peak}},
+                "tracks.levelByListening");
         }
         if (findings.empty()) text = withClips == 0 ? "Nothing is on the timeline yet." : "Nothing stands out.";
         return json{{"findings", findings}, {"text", text}};
