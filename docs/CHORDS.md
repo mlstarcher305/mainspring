@@ -81,6 +81,11 @@ signalbox clips from-chords keys --part chords
 signalbox clips from-chords bass --part bass
 ```
 
+In 6/8, 9/8 and 12/8 the beat is a dotted quarter, and the rhythm parts count in those beats: `stabs`
+plays on each beat and `offbeat` on the two eighths after it, `bassFifths` and `bassWalk` move on the beats,
+`bassOctaves` plays low on the beat and an octave up on the two eighths after it, and `strum` goes down on
+each beat and up on its last eighth.
+
 `bassKick` locks the bass to the drums: it plays the chord's bass note on every kick that the drum tracks
 on the same clock play in the stretch (note 36, the `bd` of a pattern), each held until the next kick or
 for a quarter. Change the beat and write it again to get the new rhythm. It needs a kick to follow, so it

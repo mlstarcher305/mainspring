@@ -201,3 +201,23 @@ test('strummed chords play down and up strokes from the bar line', () =>
     assert.deepEqual(first, [...first].sort((a, b) => a - b));
     assert.deepEqual([...new Set(first.map((p) => p % 12))].sort((a, b) => a - b), [0, 4, 7]);
   }));
+
+test('in 6/8 the rhythm parts count in dotted beats', () =>
+  withServer([], async (s) => {
+    const keys = await ok(s, 'tracks.add', { kind: 'midi', name: 'Keys' });
+    await ok(s, 'clocks.setMeter', { clock: keys.clock, numerator: 6, denominator: 8 });
+    await ok(s, 'clocks.writeChords', { clock: keys.clock, text: 'C | F' });
+    const starts = async (part) => {
+      const clip = await ok(s, 'clips.fromChords', { track: keys.id, part });
+      await ok(s, 'project.undo', {});
+      return [...new Set(clip.notes.map((n) => Math.round(n.start * 2) / 2))];
+    };
+    assert.deepEqual(await starts('stabs'), [0, 1.5, 3, 4.5]);
+    assert.deepEqual(await starts('offbeat'), [0.5, 1, 2, 2.5, 3.5, 4, 5, 5.5]);
+    assert.deepEqual(await starts('bassFifths'), [0, 1.5, 3, 4.5]);
+    assert.deepEqual(await starts('bassWalk'), [0, 1.5, 3, 4.5]);
+    assert.deepEqual(await starts('strum'), [0, 1, 1.5, 2.5, 3, 4, 4.5, 5.5]);
+    // In 3/4 the same parts stay on the quarters.
+    await ok(s, 'clocks.setMeter', { clock: keys.clock, numerator: 3, denominator: 4 });
+    assert.deepEqual(await starts('stabs'), [0, 1, 2, 3, 4, 5]);
+  }));

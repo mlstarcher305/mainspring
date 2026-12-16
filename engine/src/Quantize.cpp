@@ -707,6 +707,8 @@ std::vector<ClipNote> notesFromChords(const std::vector<ChordPoint>& chords, dou
     // The lowest pitch at or above `low` with this pitch class.
     auto above = [](int low, int pitchClass) { return low + (((pitchClass - low) % 12) + 12) % 12; };
     int pedal = keyMask != 0 ? keyRoot : -1;
+    // A beat of a dotted quarter (6/8, 9/8, 12/8): the rhythm parts count in those beats and their three eighths.
+    const bool dotted = std::abs(beat - 1.5) < 1e-9;
     for (size_t i = 0; i < chords.size(); ++i) {
         const ChordPoint& c = chords[i];
         const double start = std::max(c.quarter, from);
@@ -764,16 +766,22 @@ std::vector<ClipNote> notesFromChords(const std::vector<ChordPoint>& chords, dou
         }
         if (part == ChordPart::Strum) {
             // Down, down up, up down up over each four quarters, counted from the bar line.
-            static constexpr struct {
+            // In dotted beats: down on each beat, up on its last eighth, over each two beats.
+            struct Stroke {
                 double at;
                 bool down;
-            } kStrokes[] = {{0.0, true}, {1.0, true}, {1.5, false}, {2.5, false}, {3.0, true}, {3.5, false}};
+            };
+            static constexpr Stroke kFour[] = {{0.0, true}, {1.0, true}, {1.5, false}, {2.5, false}, {3.0, true}, {3.5, false}};
+            static constexpr Stroke kSix[] = {{0.0, true}, {1.0, false}, {1.5, true}, {2.5, false}};
+            const Stroke* kStrokes = dotted ? kSix : kFour;
+            const size_t strokes = dotted ? 4 : 6;
+            const double span = dotted ? 3.0 : 4.0;
             for (double b = std::floor(start / bar + 1e-9) * bar; b < end - 1e-9; b += bar)
-                for (double group = 0.0; group < bar - 1e-9; group += 4.0)
-                    for (size_t k = 0; k < 6; ++k) {
+                for (double group = 0.0; group < bar - 1e-9; group += span)
+                    for (size_t k = 0; k < strokes; ++k) {
                         const double at = b + group + kStrokes[k].at;
                         if (at >= b + bar - 1e-9 || at < start - 1e-9 || at >= end - 1e-9) continue;
-                        const double next = b + group + (k + 1 < 6 ? kStrokes[k + 1].at : 4.0);
+                        const double next = b + group + (k + 1 < strokes ? kStrokes[k + 1].at : span);
                         const double room = std::min({next, b + bar, end}) - at;
                         // An up stroke catches the top strings only, highest first.
                         std::vector<int> now = pitches;
@@ -849,14 +857,14 @@ std::vector<ClipNote> notesFromChords(const std::vector<ChordPoint>& chords, dou
             }
             const double chordEnd = i + 1 < chords.size() ? chords[i + 1].quarter : to;
             int step = 0, last = root;
-            for (double at = c.quarter; at < end - 1e-9; at += 1.0, ++step) {
+            for (double at = c.quarter; at < end - 1e-9; at += beat, ++step) {
                 int pitch = walk[static_cast<size_t>(step) % walk.size()];
-                if (step > 0 && next >= 0 && at + 1.0 >= chordEnd - 1e-9) pitch = last < next ? next - 1 : next + 1;
+                if (step > 0 && next >= 0 && at + beat >= chordEnd - 1e-9) pitch = last < next ? next - 1 : next + 1;
                 last = pitch;
                 if (at < start - 1e-9) continue;
                 ClipNote n;
                 n.start = at - from;
-                n.length = std::min(0.9375, end - at);
+                n.length = std::min(beat - 0.0625, end - at);
                 n.pitch = pitch;
                 n.velocity = step % 2 == 0 ? 0.8f : 0.72f;
                 out.push_back(n);
@@ -867,12 +875,18 @@ std::vector<ClipNote> notesFromChords(const std::vector<ChordPoint>& chords, dou
             part == ChordPart::BassOctaves || part == ChordPart::Afterbeats) {
             // A short note (or the chord) at each step from where the chord starts.
             const bool eighths = part == ChordPart::BassEighths || part == ChordPart::BassOctaves;
-            const double every = eighths ? 0.5 : 1.0;
-            const double into = part == ChordPart::Offbeat ? 0.5 : 0.0;
-            const double sounds = part == ChordPart::Offbeat ? 0.25 : eighths ? 0.4375 : part == ChordPart::BassFifths ? 0.875 : 0.5;
+            // In dotted beats the stabs and the bass with its fifth land on the beats, and the offbeat chords
+            // are the two eighths after each beat.
+            const bool offEighths = dotted && part == ChordPart::Offbeat;
+            const double every = eighths || offEighths ? 0.5 : part == ChordPart::Afterbeats ? 1.0 : beat;
+            const double into = part == ChordPart::Offbeat && !dotted ? 0.5 : 0.0;
+            const double sounds = part == ChordPart::Offbeat ? 0.25 : eighths ? 0.4375 : part == ChordPart::BassFifths ? beat - 0.125 : 0.5;
+            // Which steps are the weak ones: every second, or in dotted beats the two eighths after a beat.
+            const auto weak = [&](int at) { return dotted && every < 1.0 ? at % 3 != 0 : at % 2 == 1; };
             int step = 0;
             for (double at = c.quarter + into; at < end - 1e-9; at += every, ++step) {
                 if (at < start - 1e-9) continue;
+                if (offEighths && !weak(step)) continue;
                 // The bar's first beat is the bass's.
                 if (part == ChordPart::Afterbeats && bar > 0.0 && std::abs(at / bar - std::round(at / bar)) * bar < 1e-6) continue;
                 std::vector<int> now = pitches;
@@ -884,13 +898,13 @@ std::vector<ClipNote> notesFromChords(const std::vector<ChordPoint>& chords, dou
                     now = {above(pitches[0] + 1, slash ? c.root : c.root + fifth)};
                 }
                 // The octave above on the eighth between two beats.
-                if (part == ChordPart::BassOctaves && step % 2 == 1) now = {pitches[0] + 12};
+                if (part == ChordPart::BassOctaves && weak(step)) now = {pitches[0] + 12};
                 for (int pitch : now) {
                     ClipNote n;
                     n.start = at - from;
                     n.length = std::min(sounds, end - at);
                     n.pitch = pitch;
-                    n.velocity = low ? (step % 2 == 0 ? 0.8f : 0.7f) : 0.7f;
+                    n.velocity = low ? (weak(step) ? 0.7f : 0.8f) : 0.7f;
                     out.push_back(n);
                 }
             }

@@ -2594,6 +2594,33 @@ TEST_CASE("chords to a clip: the chord lane as block chords or a bass line or an
         CHECK(slow.back().start == doctest::Approx(21.0));
         CHECK(slow.back().length == doctest::Approx(3.0 - 0.0625));
         CHECK(slow.back().pitch % 12 == 0);
+        // The rhythm parts in dotted beats: stabs and the bass with its fifth on the beats, the offbeat
+        // chords and the bass's upper octave on the two eighths after each, a walk that steps on the beats.
+        const std::vector<ChordPoint> two = {{0.0, 0, "maj", -1}, {3.0, 5, "maj", -1}};
+        const auto on = [](const std::vector<ClipNote>& notes) {
+            std::vector<int> at;
+            for (const auto& n : notes) {
+                const int eighth = static_cast<int>(std::lround(n.start * 2.0));
+                if (at.empty() || at.back() != eighth) at.push_back(eighth);
+            }
+            return at;
+        };
+        CHECK(on(notesFromChords(two, 0.0, 6.0, ChordPart::Stabs, 3.0, 0, 0, 0, 1.5)) == std::vector<int>{0, 3, 6, 9});
+        CHECK(on(notesFromChords(two, 0.0, 6.0, ChordPart::Offbeat, 3.0, 0, 0, 0, 1.5)) == std::vector<int>{1, 2, 4, 5, 7, 8, 10, 11});
+        const auto fifths = notesFromChords(two, 0.0, 6.0, ChordPart::BassFifths, 3.0, 0, 0, 0, 1.5);
+        REQUIRE(fifths.size() == 4);
+        CHECK(fifths[1].start == doctest::Approx(1.5));
+        CHECK((fifths[1].pitch - fifths[0].pitch) == 7);
+        const auto octaves = notesFromChords(two, 0.0, 3.0, ChordPart::BassOctaves, 3.0, 0, 0, 0, 1.5);
+        REQUIRE(octaves.size() == 6);
+        for (size_t k = 0; k < 6; ++k) CHECK(octaves[k].pitch - octaves[0].pitch == (k % 3 == 0 ? 0 : 12));
+        const auto steps = notesFromChords(two, 0.0, 6.0, ChordPart::BassWalk, 3.0, 0, 0, 0, 1.5);
+        REQUIRE(steps.size() == 4);
+        CHECK(steps[1].start == doctest::Approx(1.5));
+        CHECK(std::abs(steps[1].pitch - steps[2].pitch) == 1);  // a semitone from the F that follows
+        CHECK(on(notesFromChords(two, 0.0, 3.0, ChordPart::Strum, 3.0, 0, 0, 0, 1.5)) == std::vector<int>{0, 2, 3, 5});
+        // In four nothing changes.
+        CHECK(on(notesFromChords(two, 0.0, 3.0, ChordPart::Stabs, 3.0)) == std::vector<int>{0, 2, 4});
         // A bar of five quarters is filled past its fourth.
         bool fifth = false;
         for (const auto& n : notesFromChords(song, 0.0, 10.0, ChordPart::Melody, 5.0, 0, major)) fifth = fifth || std::fmod(n.start, 5.0) >= 4.0 - 1e-9;
