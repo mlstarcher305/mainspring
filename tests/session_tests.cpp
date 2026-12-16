@@ -6923,6 +6923,19 @@ TEST_CASE("every style has a chart to start from, in any key, that the chart rea
     CHECK(keyName(3, "major") == "Eb Major");
     CHECK(chordName(10, "m7", 1, true) == "Bbm7/Db");
     CHECK(chordName(10, "m7", 1) == "A#m7/C#");
+    // The longer form: a bridge and a third chorus before the outro; a blues stays as it is.
+    CHECK(Session::stockChart("rock", -1, error, 0, true).find("Chorus:\nF | C | G | G\nF | C | G | G\nBridge:\nAm | F | Dm | G\nAm | F | Dm | G\nChorus:\nF | C | G | G\nF | C | G | G\nOutro:\nC | C\n") != std::string::npos);
+    CHECK(Session::stockChart("house", -1, error, 0, true).find("Bridge:\nF | G | Dm | E\n") != std::string::npos);
+    CHECK(Session::stockChart("shuffle", -1, error, 0, true) == Session::stockChart("shuffle", -1, error));
+    {
+        Session s;
+        s.prepare(kRate, kBlock, 0, 2);
+        std::vector<std::string> markers;
+        double end = 0.0;
+        REQUIRE(s.writeChordChart(s.state().tracks.front().clock, Session::stockChart("waltz", 10, error, 1, true), 0.0, markers, end, error, true, true));
+        CHECK(markers.size() == 8);
+        CHECK(end == doctest::Approx((4 + 48 + 2) * 3.0));
+    }
     // Three progressions a style: different songs, and past the last the first comes round again.
     CHECK(Session::stockChart("rock", -1, error, 1).rfind("C Major, 120 BPM, 4/4\nIntro:\nC | F | G | F\n", 0) == 0);
     CHECK(Session::stockChartCount("polka") == 0);

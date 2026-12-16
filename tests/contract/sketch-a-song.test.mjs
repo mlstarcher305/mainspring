@@ -461,6 +461,13 @@ test('a style has three charts to start from, and each sketches a whole song', (
       assert.ok(song.parts.length >= 3);
     }
     assert.equal(new Set(texts).size, 3);
+    // With a bridge: eight bars somewhere else and a third chorus.
+    const long = await ok(s, 'project.stockChart', { style: 'ballad', bridge: true });
+    assert.match(long.text, /Bridge:\nAm \| F \| Dm \| G\nAm \| F \| Dm \| G\nChorus:\n/);
+    await ok(s, 'project.new', {});
+    const whole = await ok(s, 'project.fromChart', { text: long.text, style: 'ballad', band: true });
+    assert.equal(whole.end, (4 + 48 + 2) * 4);
+    assert.deepEqual((await ok(s, 'markers.outline', {})).sections.map((x) => x.name), ['Intro', 'Verse', 'Chorus', 'Verse', 'Chorus', 'Bridge', 'Chorus', 'Outro']);
     // Past the last it starts over.
     const again = await ok(s, 'project.stockChart', { style: 'ballad', variation: 3 });
     assert.equal(again.variation, 0);

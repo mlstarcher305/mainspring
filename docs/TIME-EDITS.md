@@ -422,11 +422,13 @@ thirteen, from **As a rock song** and **As a ballad** to **As a 6/8 ballad** and
 
 With no chart to hand, **Sketch a song from scratch** on the same menu (a project without clips) brings one:
 pick a feel and Signalbox writes a chart the style is known for (rock is I V vi IV, a shuffle is a twelve-bar
-blues, house and hip-hop are in a minor key) with an intro, two verses, two choruses and an outro, at a
+blues, house and hip-hop are in a minor key) with an intro, two verses and choruses, a bridge, a last
+chorus and an outro (a blues has no bridge), at a
 tempo that suits it, in the key the clock has or the style's own, and sketches the song from it as above.
 It is one undo step, and the chords are there on the chord lane to change. Each feel has three progressions:
 undo the sketch and pick the feel again, and the next one comes, the first again after the third. Over the
-API the chart is `project.stockChart {style?, root?, variation?}`, which only returns text (with the
+API the chart is `project.stockChart {style?, root?, variation?, bridge?}` (`bridge: true` for the form the
+menu writes; without it the chart stops after the second chorus), which only returns text (with the
 `variation` given and how many `variations` the style has) to pass to `project.fromChart`:
 
 ```sh

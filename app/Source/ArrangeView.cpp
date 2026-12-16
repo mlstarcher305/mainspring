@@ -5360,7 +5360,7 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
                                         std::string error;
                                         // Each pick of a feel brings its next progression, so a sketch undone and asked for again is another song.
                                         static std::map<std::string, int> turns;
-                                        const std::string chart = Session::stockChart(style, root, error, turns[style]++);
+                                        const std::string chart = Session::stockChart(style, root, error, turns[style]++, true);
                                         if (chart.empty()) safe->host_.log("Sketch: " + juce::String(error));
                                         else safe->host_.songFromChart(chart, style);
                                         safe->repaint();

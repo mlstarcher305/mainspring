@@ -1020,7 +1020,9 @@ public:
     // for an unknown style or root.
     // `variation` picks among the style's progressions (stockChartCount of
     // them, 0 = the one the style is known for); past the last it wraps.
-    static std::string stockChart(const std::string& style, int root, std::string& error, int variation = 0);
+    // With `bridge` an eight-bar Bridge (vi IV ii V, or VI VII iv V in a
+    // minor key) and a third Chorus follow the second; a blues has none.
+    static std::string stockChart(const std::string& style, int root, std::string& error, int variation = 0, bool bridge = false);
     static int stockChartCount(const std::string& style);
     // The style a song on this clock is played in, told by its drums: the
     // style whose stock beat names a clip on one of the clock's MIDI tracks
