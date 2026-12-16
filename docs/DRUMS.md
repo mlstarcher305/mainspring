@@ -56,6 +56,10 @@ start, so start the clip on the first bar of a section and the fill lands on the
 another beat under **Change the beat to** keeps the fill and how often it plays. From the
 API, send the same text with `clips.setPattern`.
 
+The four fills are written again for bars that are not in four. On a clock in 3/4, 6/8 or 12/8 every menu
+that writes a fill (**Add a beat here**, **Change the beat to**, **A fill every**, and **Add a drum fill**
+on a marker) writes the one for that meter: three beats long in a waltz, in triplets in a slow blues.
+
 ## A count-in
 
 **Start the song with a count-in**, on the timeline's right-click menu, puts one bar or two in front of

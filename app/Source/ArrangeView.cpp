@@ -2865,6 +2865,9 @@ private:
                 // A fill in every 2nd, 4th or 8th bar of a clip written as a pattern (ids 1500 + 10 per length + the fill; 1499 takes it out).
                 if (!c.pattern.empty()) {
                     const std::string plain = beatWithoutFill(c.pattern);
+                    // The fill written for the clip's meter: a waltz gets one of three beats.
+                    Meter fillMeter;
+                    if (const ClockInfo* ci = findClock(owner_.state_, info_.clock); ci && ci->map) fillMeter = ci->map->meterAt(c.start);
                     juce::PopupMenu every;
                     const int lengths[] = {2, 4, 8};
                     for (int e = 0; e < 3; ++e) {
@@ -2874,7 +2877,7 @@ private:
                             if (!beat.fill) continue;
                             const juce::String name = juce::String(beat.name).fromFirstOccurrenceOf("Fill: ", false, false);
                             which.addItem(1500 + e * 10 + f, name.substring(0, 1).toUpperCase() + name.substring(1), true,
-                                          c.pattern == beatWithFill(plain, beat.pattern, lengths[e]));
+                                          c.pattern == beatWithFill(plain, fillForMeter(f, fillMeter.numerator, fillMeter.denominator), lengths[e]));
                             ++f;
                         }
                         every.addSubMenu(juce::String(lengths[e]) + " bars", which);
@@ -3050,7 +3053,15 @@ private:
                 // A clip that plays a fill every few bars keeps it under the new beat (a fill itself is written alone).
                 const BeatAndFill now = beatAndFill(clip.pattern);
                 const StarterBeat& chosen = kStarterBeats[r - 1400];
-                const std::string text = now.every > 0 && !chosen.fill ? beatWithFill(chosen.pattern, now.fill, now.every) : std::string(chosen.pattern);
+                std::string text = now.every > 0 && !chosen.fill ? beatWithFill(chosen.pattern, now.fill, now.every) : std::string(chosen.pattern);
+                if (chosen.fill) {
+                    // A fill picked as the beat: the one written for the clip's meter.
+                    int index = 0;
+                    for (int b = 0; b < r - 1400; ++b) index += kStarterBeats[b].fill ? 1 : 0;
+                    Meter fillMeter;
+                    if (const ClockInfo* ci = findClock(safe->owner_.state_, safe->info_.clock); ci && ci->map) fillMeter = ci->map->meterAt(clip.start);
+                    text = fillForMeter(index, fillMeter.numerator, fillMeter.denominator);
+                }
                 if (!s.setClipPattern(t, clip.id, text, cycle, error)) safe->owner_.host_.log("Beat: " + juce::String(error));
                 else s.renameClip(t, clip.id, kStarterBeats[r - 1400].name);
                 s.endEdit();
@@ -3060,9 +3071,10 @@ private:
                 std::string text = plain;
                 if (r >= 1500) {
                     const int lengths[] = {2, 4, 8};
-                    int f = (r - 1500) % 10;
-                    for (const auto& beat : kStarterBeats)
-                        if (beat.fill && f-- == 0) text = beatWithFill(plain, beat.pattern, lengths[(r - 1500) / 10]);
+                    Meter fillMeter;
+                    if (const ClockInfo* ci = findClock(safe->owner_.state_, safe->info_.clock); ci && ci->map) fillMeter = ci->map->meterAt(clip.start);
+                    const std::string fill = fillForMeter((r - 1500) % 10, fillMeter.numerator, fillMeter.denominator);
+                    if (!fill.empty()) text = beatWithFill(plain, fill, lengths[(r - 1500) / 10]);
                 }
                 std::string error;
                 s.beginEdit(r >= 1500 ? "A fill every few bars" : "No fills");
@@ -5528,16 +5540,20 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
             if (!host_.session().transposesWithSong(track->id)) {
                 juce::PopupMenu beats;
                 bool fills = false;
+                int fillCount = 0;
                 for (const auto& beat : kStarterBeats) {
                     if (beat.fill && !fills) beats.addSeparator();
                     fills = fills || beat.fill;
-                    beats.addItem(beat.name, [safe, seconds, id = track->id, clock = track->clock, text = std::string(beat.pattern)] {
+                    beats.addItem(beat.name, [safe, seconds, id = track->id, clock = track->clock, stock = std::string(beat.pattern), fillIndex = beat.fill ? fillCount++ : -1] {
                         if (!safe) return;
                         auto& s = safe->host_.session();
                         const ClockInfo* c = findClock(safe->state_, clock);
                         if (!c || !c->map) return;
                         const bool selection = safe->hasTimeSelection();
                         const double start = std::max(0.0, c->map->barStartAtOrBefore(s.quarterAt(clock, selection ? safe->selStart_ : seconds)));
+                        // A fill is the one written for the bar's meter.
+                        const Meter meter = c->map->meterAt(start);
+                        const std::string text = fillIndex >= 0 ? fillForMeter(fillIndex, meter.numerator, meter.denominator) : stock;
                         const double bar = c->map->nextBarAtOrAfter(start + 1e-6) - start;
                         const double end = selection ? std::max(start + bar, s.quarterAt(clock, safe->selEnd_)) : start + bar;
                         s.beginEdit("Add a beat");
