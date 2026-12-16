@@ -1569,14 +1569,25 @@ private:
                 menu.addSubMenu("Other chords for this section", chords, open && keyed);
             }
             // The lead takes a solo here: what it played in the section makes way for another tune over the chords.
-            menu.addItem("A solo in this section", open && section, false, [safe, marker] {
-                if (!safe) return;
-                static int turn = 5;  // asked again, another tune
-                std::string on, error;
-                if (safe->owner_.host_.session().soloInSection(marker.id, {}, on, error, turn).empty()) safe->owner_.host_.log("Solo: " + juce::String(error));
-                else turn = (turn + 1) % 8;
-                safe->owner_.repaint();
-            });
+            // Which track takes it: the one the engine would pick (the lead by name, else the highest part), or any that plays notes.
+            {
+                juce::PopupMenu solos;
+                const auto take = [safe, marker](const std::string& track) {
+                    if (!safe) return;
+                    static int turn = 5;  // asked again, another tune
+                    std::string on, error;
+                    if (safe->owner_.host_.session().soloInSection(marker.id, track, on, error, turn).empty()) safe->owner_.host_.log("Solo: " + juce::String(error));
+                    else turn = (turn + 1) % 8;
+                    safe->owner_.repaint();
+                };
+                solos.addItem("On the lead", [take] { take({}); });
+                solos.addSeparator();
+                for (const auto& t : owner_.state_.tracks) {
+                    if (t.kind != "midi" || !owner_.host_.session().transposesWithSong(t.id)) continue;
+                    solos.addItem("On " + juce::String(t.name), [take, id = t.id] { take(id); });
+                }
+                menu.addSubMenu("A solo in this section", solos, open && section);
+            }
             // And one player's: three notes that walk up into the first note a track plays here.
             juce::PopupMenu pickups;
             for (const auto& t : owner_.state_.tracks) {
