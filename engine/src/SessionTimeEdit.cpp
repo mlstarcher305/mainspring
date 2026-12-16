@@ -1254,7 +1254,10 @@ int Session::fillBeforeSections(const std::string& markerId, const std::string& 
         const std::string clip = addMidiClip(drums, bar.start, bar.end - bar.start);
         if (clip.empty()) continue;
         std::string ignored;
-        setClipPattern(drums, clip, fills[fill >= 0 ? static_cast<size_t>(fill) : turn % fills.size()], bar.length, ignored);
+        // A bar in three, in 6/8 or in 12/8 gets the fill written for it.
+        const Meter meter = map->meterAt(bar.start);
+        const int which = fill >= 0 ? fill : static_cast<int>(turn % fills.size());
+        setClipPattern(drums, clip, fillForMeter(which, meter.numerator, meter.denominator), bar.length, ignored);
         out.push_back({drums, clip});
         ++turn;
     }

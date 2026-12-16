@@ -4665,6 +4665,16 @@ TEST_CASE("a style picks the beat, the chord player's part and the bass's togeth
     CHECK(error.find("bossa") != std::string::npos);
     CHECK(s.history().undo.size() == steps);
     CHECK(Session::songStyles().size() == 16);
+    CHECK(Session::songStyleForMeter(3, 4) == "waltz");
+    CHECK(Session::songStyleForMeter(6, 8) == "sixeight");
+    CHECK(Session::songStyleForMeter(12, 8) == "twelveeight");
+    CHECK(Session::songStyleForMeter(4, 4) == "rock");
+    CHECK(Session::songStyleForMeter(0, 0) == "rock");
+    CHECK(Session::songStyleFitsMeter("waltz", 3, 4));
+    CHECK_FALSE(Session::songStyleFitsMeter("waltz", 4, 4));
+    CHECK_FALSE(Session::songStyleFitsMeter("rock", 3, 4));
+    CHECK(Session::songStyleFitsMeter("funk", 5, 4));
+    CHECK_FALSE(Session::songStyleFitsMeter("polka", 4, 4));
     const auto styleRows = Session::songStyleList();
     REQUIRE(styleRows.size() == 16);
     CHECK(styleRows.front().id == "rock");

@@ -18636,7 +18636,7 @@
             },
             {
               "name": "length",
-              "value": 1e-07
+              "value": 1e-7
             }
           ],
           "x-setup": [
@@ -19921,7 +19921,7 @@
               "twelveeight"
             ]
           },
-          "description": "The feel of the sketch: the beat, what the chord player does and how the bass moves (`clips.partsFromChords` takes the same). `rock` (the default) is a backbeat, held chords and a bass on roots and fifths; `ballad` a half-time beat, held chords and held roots (`bass`); `disco` the disco beat, chords on the offbeats (`offbeat`) and a bass in octaves (`bassOctaves`); `reggae` a one drop, offbeat chords and held roots; `bossa` a bossa nova beat, a chord on every beat (`stabs`) and roots and fifths; `swing` the ride swing beat, a chord on every beat and a walking bass (`bassWalk`). Four more pair a beat that was already there with parts that suit it: `house` (four on the floor, offbeat chords, a bass in octaves), `hiphop` (boom bap, held chords, held roots), `shuffle` (the shuffle beat, a chord on every beat, a walking bass) and `motown` (the Motown beat, a chord on every beat, roots and fifths). Three more: `funk` (a Funk beat with sixteenth hats, a chord on every beat, a bass in octaves), `reggaeton` (the Dembow beat, offbeat chords, held roots) and `trap` (the Trap beat, held chords, held roots). `waltz` is the one style in three (the Waltz beat, the chord on beats two and three, the root on one): a chart whose first line names no meter is read in 3/4, which the clock is set to. `sixeight` is the same for 6/8: the Six eight beat, the chord rolled in eighths and the root on one; `twelveeight` (the Slow blues beat) is the same for 12/8. With `swing` and `shuffle` the pitched tracks also get swung eighths (`project.swing`, a third of the way), since those beats already play them that way."
+          "description": "The feel of the sketch: the beat, what the chord player does and how the bass moves (`clips.partsFromChords` takes the same). Left out, it is the style the chart's meter asks for: `waltz` when its first line says 3/4, `sixeight` for 6/8, `twelveeight` for 12/8, and `rock` for any other meter or none (the result's `style` says which). `rock` is a backbeat, held chords and a bass on roots and fifths; `ballad` a half-time beat, held chords and held roots (`bass`); `disco` the disco beat, chords on the offbeats (`offbeat`) and a bass in octaves (`bassOctaves`); `reggae` a one drop, offbeat chords and held roots; `bossa` a bossa nova beat, a chord on every beat (`stabs`) and roots and fifths; `swing` the ride swing beat, a chord on every beat and a walking bass (`bassWalk`). Four more pair a beat that was already there with parts that suit it: `house` (four on the floor, offbeat chords, a bass in octaves), `hiphop` (boom bap, held chords, held roots), `shuffle` (the shuffle beat, a chord on every beat, a walking bass) and `motown` (the Motown beat, a chord on every beat, roots and fifths). Three more: `funk` (a Funk beat with sixteenth hats, a chord on every beat, a bass in octaves), `reggaeton` (the Dembow beat, offbeat chords, held roots) and `trap` (the Trap beat, held chords, held roots). `waltz` is the one style in three (the Waltz beat, the chord on beats two and three, the root on one): a chart whose first line names no meter is read in 3/4, which the clock is set to. `sixeight` is the same for 6/8: the Six eight beat, the chord rolled in eighths and the root on one; `twelveeight` (the Slow blues beat) is the same for 12/8. With `swing` and `shuffle` the pitched tracks also get swung eighths (`project.swing`, a third of the way), since those beats already play them that way."
         }
       ],
       "result": {
@@ -19937,7 +19937,8 @@
             "steps",
             "findings",
             "text",
-            "listening"
+            "listening",
+            "style"
           ],
           "properties": {
             "clock": {
@@ -20144,6 +20145,28 @@
                   }
                 }
               }
+            },
+            "style": {
+              "type": "string",
+              "enum": [
+                "rock",
+                "ballad",
+                "disco",
+                "reggae",
+                "bossa",
+                "swing",
+                "house",
+                "hiphop",
+                "shuffle",
+                "motown",
+                "funk",
+                "reggaeton",
+                "trap",
+                "waltz",
+                "sixeight",
+                "twelveeight"
+              ],
+              "description": "The style the song was sketched in: the one given, or the one the chart's meter asked for."
             }
           }
         }
@@ -20196,7 +20219,9 @@
           "result": {
             "name": "result",
             "value": {
+              "added": [],
               "clock": "A",
+              "effects": [],
               "end": 80,
               "findings": [
                 {
@@ -20212,6 +20237,12 @@
                   "kind": "noTune",
                   "method": "clips.fromChords",
                   "text": "No part on clock A carries a tune: the parts above the bass play chords or long notes."
+                },
+                {
+                  "kind": "noBridge",
+                  "marker": "m5",
+                  "method": "markers.addBridge",
+                  "text": "The song has 2 verses and 2 choruses and no bridge, break or solo between them."
                 }
               ],
               "listening": false,
@@ -20318,7 +20349,8 @@
                   "step": "levels"
                 }
               ],
-              "text": "- Vocal has no clips.\n- No part on clock A carries a tune: the parts above the bass play chords or long notes."
+              "style": "rock",
+              "text": "- Vocal has no clips.\n- No part on clock A carries a tune: the parts above the bass play chords or long notes.\n- The song has 2 verses and 2 choruses and no bridge, break or solo between them."
             }
           },
           "x-check": [

@@ -109,7 +109,9 @@ Right-click a marker:
   do not start alike. A section with a break or a stop before it is passed over, so the silence stays (a
   fill chosen on that marker's own menu is still written). It is one undo step. Over the API both are `markers.fillBefore`: with a marker's `id`
   for one fill (and `fill`: `snareRoll`, `tomRun`, `buildUp` or `lastBeat`), without one for the whole song;
-  `track` names the drum track. It returns the pattern clips it wrote.
+  `track` names the drum track. It returns the pattern clips it wrote. A bar in 3/4, 6/8 or 12/8 gets the
+  fill written for that meter (the same four, counted in the bar's own beats), so a waltz's fill is three
+  beats long and a slow blues rolls in triplets; any other bar gets the four-beat fill fitted to its length.
 - **A crash cymbal on** puts a crash on the first beat of this section, or of every section, on the same
   drum track the fills use. What the drums already played in that beat stays under the crash; the two are
   written together as a one-beat clip named Crash, so it is easy to find and to delete. **Every section's
@@ -404,7 +406,10 @@ project whose tracks are still empty (a template just opened): the chart and its
 gives it. It is refused
 when a track on the clock already has a clip or the chart cannot be read. In the app it is **Sketch a song
 from the chord chart on the clipboard** on the timeline's right-click menu, offered while no track has a
-clip, and there it brings the players too. The guide [Sketch a song](guides/sketch-a-song.md) walks
+clip, and there it brings the players too. A chart whose first line names its meter is offered only the
+feels that play in it (a chart in 3/4 only the waltz; the others are greyed out), and over the API a call
+without `style` takes the one the meter asks for (`waltz` for 3/4, `sixeight` for 6/8, `twelveeight` for
+12/8, `rock` otherwise) and returns it as `style`. The guide [Sketch a song](guides/sketch-a-song.md) walks
 through the same steps one by one.
 
 With `band: true` the project needs no tracks of its own. When fewer than three tracks on the clock hold

@@ -44,6 +44,41 @@ inline constexpr StarterBeat kStarterBeats[] = {
     {"Fill: last beat", "bd ~ [bd bd] ~, ~ sn ~ [sn sn sn sn], hh*6 ~ ~", true},
 };
 
+// The fills again for the bars that are not in four, in the order of the
+// fills above: a four-beat fill squeezed into a bar of three or stretched
+// over one of twelve eighths lands off the beat.
+struct MeterFills {
+    int numerator, denominator;
+    const char* patterns[4];
+};
+
+inline constexpr MeterFills kMeterFills[] = {
+    {3, 4,
+     {"bd ~ ~, hh*2 ~ ~, ~ sn*2 sn*4", "bd ~ ~, hh*2 ~ ~, ~ [ht mt] [lt lt]", "bd*3, sn*2 sn*4 sn*8",
+      "bd ~ ~, ~ rim [sn sn sn sn], hh*2 hh*2 ~"}},
+    {6, 8,
+     {"bd ~ ~ ~ ~ ~, hh hh hh ~ ~ ~, ~ ~ ~ sn sn sn*2", "bd ~ ~ ~ ~ ~, hh hh hh ~ ~ ~, ~ ~ ~ ht mt lt", "bd ~ ~ bd ~ ~, sn ~ sn sn sn sn*2",
+      "bd ~ ~ sd ~ ~, hh hh hh hh ~ ~, ~ ~ ~ ~ sn sn*2"}},
+    {12, 8,
+     {"bd ~ ~ sd ~ ~ ~ ~ ~ ~ ~ ~, hh*6 ~, ~ ~ ~ ~ ~ ~ sn sn sn sn*2 sn*2 sn*2", "bd ~ ~ sd ~ ~ ~ ~ ~ ~ ~ ~, hh*6 ~, ~ ~ ~ ~ ~ ~ ht ht mt mt lt lt",
+      "bd ~ ~ bd ~ ~ bd ~ ~ bd ~ ~, sn ~ ~ sn ~ sn sn sn sn sn*2 sn*2 sn*2",
+      "bd ~ ~ sd ~ ~ bd ~ bd ~ ~ ~, hh hh hh hh hh hh hh hh hh ~ ~ ~, ~ ~ ~ ~ ~ ~ ~ ~ ~ sn sn sn"}},
+};
+
+// The pattern of stock fill number `fill` (counted among the fills above)
+// for a bar in this meter: the one written for the meter when there is
+// one, else the stock fill. Empty for a number past the last fill.
+inline std::string fillForMeter(int fill, int numerator, int denominator) {
+    if (fill < 0) return {};
+    if (fill < 4)
+        for (const auto& m : kMeterFills)
+            if (m.numerator == numerator && m.denominator == denominator) return m.patterns[fill];
+    int n = 0;
+    for (const auto& beat : kStarterBeats)
+        if (beat.fill && n++ == fill) return beat.pattern;
+    return {};
+}
+
 // A beat that plays `fill` in place of itself every `every`th bar (2 to 16):
 // "<[beat] [beat] [beat] [fill]>", one of the turns each cycle. Both are
 // pattern text of one bar.

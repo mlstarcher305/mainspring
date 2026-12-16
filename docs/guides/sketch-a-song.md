@@ -178,6 +178,9 @@ In the app: copy the chart and open **Sketch a song from the chord chart on the 
 the timeline; it is offered while no track has a clip), then pick the feel, from **As a rock song** to
 **As a swing tune**. On a new project it adds the band; on a template it uses the tracks that are there.
 
+Leave `style` out and a chart whose first line names 3/4, 6/8 or 12/8 is sketched as a waltz, a 6/8 ballad or
+a slow blues, and any other chart as a rock song; the result's `style` says which.
+
 Not sure which style? `project.styles` lists them with the beat and parts each one plays and the tempo its
 chart starts at.
 
