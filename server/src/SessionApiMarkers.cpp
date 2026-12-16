@@ -580,7 +580,7 @@ void SessionApi::bindMarkers() {
                 const std::string plain = beatWithoutFill(c.pattern);
                 for (const auto& beat : kStarterBeats) {
                     if (beat.fill || plain != beat.pattern || beatFitsMeter(beat, meter.numerator, meter.denominator)) continue;
-                    const std::string counted = beat.beats == 3 ? "three" : beat.beats == 5 ? "five" : beat.beats == 6 ? "six eighths" : beat.beats == 12 ? "twelve eighths" : "four";
+                    const std::string counted = beat.beats == 3 ? "three" : beat.beats == 5 ? "five" : beat.beats == 6 ? "six eighths" : beat.beats == 7 ? "seven eighths" : beat.beats == 12 ? "twelve eighths" : "four";
                     add("beatOffMeter",
                         t.name + " plays " + beat.name + ", a beat counted in " + counted + ", in a bar of " + std::to_string(meter.numerator) + "/" +
                             std::to_string(meter.denominator) + ".",

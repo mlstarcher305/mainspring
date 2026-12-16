@@ -165,9 +165,9 @@ console.log(song.added);   // the tracks it made, e.g. ['t3', 't4', 't5', 't6', 
 
 The same chart can come out in another feel. `style` is `rock` (the default), `ballad`, `disco`, `reggae`,
 `bossa`, `swing`, `house`, `hiphop`, `shuffle`, `motown`, `funk`, `reggaeton`, `trap`, `waltz`, `sixeight`,
-`twelveeight` or `fivefour`: each brings its own beat,
+`twelveeight`, `fivefour` or `seveneight`: each brings its own beat,
 its own way of playing the chords and its own bass line, `swing` and `shuffle` swing the eighths as well,
-`waltz` puts the song in 3/4, `sixeight` in 6/8, `twelveeight` (a slow blues) in 12/8 and `fivefour` in 5/4.
+`waltz` puts the song in 3/4, `sixeight` in 6/8, `twelveeight` (a slow blues) in 12/8, `fivefour` in 5/4 and `seveneight` in 7/8.
 
 ```js
 const tune = await sb.project.fromChart({ text: chart, band: true, style: 'swing' });
@@ -178,8 +178,8 @@ In the app: copy the chart and open **Sketch a song from the chord chart on the 
 the timeline; it is offered while no track has a clip), then pick the feel, from **As a rock song** to
 **As a swing tune**. On a new project it adds the band; on a template it uses the tracks that are there.
 
-Leave `style` out and a chart whose first line names 3/4, 6/8, 12/8 or 5/4 is sketched as a waltz, a 6/8 ballad,
-a slow blues or a tune in 5/4, and any other chart as a rock song; the result's `style` says which.
+Leave `style` out and a chart whose first line names 3/4, 6/8, 12/8, 5/4 or 7/8 is sketched as a waltz, a 6/8 ballad,
+a slow blues or a tune in 5/4 or 7/8, and any other chart as a rock song; the result's `style` says which.
 
 Not sure which style? `project.styles` lists them with the beat and parts each one plays and the tempo its
 chart starts at.

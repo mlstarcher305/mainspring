@@ -5350,13 +5350,13 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
         bool blank = !state_.tracks.empty();
         for (const auto& t : state_.tracks) blank = blank && t.clips.empty();
         if (blank) {
-            // The same chart in seventeen feels: the beat, what the chord player does and how the bass moves.
+            // The same chart in eighteen feels: the beat, what the chord player does and how the bass moves.
             juce::PopupMenu styles;
             const std::pair<const char*, const char*> kStyles[] = {{"As a rock song", "rock"},   {"As a ballad", "ballad"}, {"As a disco track", "disco"},
                                                                    {"As a reggae tune", "reggae"}, {"As a bossa nova", "bossa"}, {"As a swing tune", "swing"},
                                                                    {"As a house track", "house"}, {"As a hip-hop beat", "hiphop"}, {"As a shuffle", "shuffle"},
                                                                    {"As a Motown song", "motown"}, {"As a funk tune", "funk"}, {"As a reggaeton track", "reggaeton"}, {"As a trap beat", "trap"},
-                                                                   {"As a waltz", "waltz"}, {"As a 6/8 ballad", "sixeight"}, {"As a slow blues in 12/8", "twelveeight"}, {"As a tune in 5/4", "fivefour"}};
+                                                                   {"As a waltz", "waltz"}, {"As a 6/8 ballad", "sixeight"}, {"As a slow blues in 12/8", "twelveeight"}, {"As a tune in 5/4", "fivefour"}, {"As a tune in 7/8", "seveneight"}};
             // A chart whose first line names its meter is offered only the feels that play in it.
             int chartRoot = -1, chartNum = 0, chartDen = 0;
             std::string chartScale;
@@ -5400,7 +5400,7 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
                                                                        {"A reggae tune", "reggae"}, {"A bossa nova", "bossa"}, {"A swing tune", "swing"},
                                                                        {"A house track", "house"},   {"A hip-hop beat", "hiphop"}, {"A shuffle", "shuffle"},
                                                                        {"A Motown song", "motown"},  {"A funk tune", "funk"}, {"A reggaeton track", "reggaeton"}, {"A trap beat", "trap"},
-                                                                       {"A waltz", "waltz"}, {"A 6/8 ballad", "sixeight"}, {"A slow blues in 12/8", "twelveeight"}, {"A tune in 5/4", "fivefour"}};
+                                                                       {"A waltz", "waltz"}, {"A 6/8 ballad", "sixeight"}, {"A slow blues in 12/8", "twelveeight"}, {"A tune in 5/4", "fivefour"}, {"A tune in 7/8", "seveneight"}};
                 for (const auto& [label, id] : kStyles)
                     styles.addItem(label, now != id && Session::songStyleBeats(id) == Session::songStyleBeats(now), now == id, [safe, clock, style = std::string(id)] {
                         if (!safe) return;
