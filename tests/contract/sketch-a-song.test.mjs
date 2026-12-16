@@ -446,6 +446,23 @@ test('a waltz: the chart is read in 3/4 and the band plays the one and the two b
     assert.equal((await s.rpc('clips.partsFromChords', { clock: song.clock, style: 'waltz' })).error?.code, 1004);
   }));
 
+test('a 6/8 ballad: the chart is read in 6/8 and the keys roll the chord in eighths', () =>
+  withServer([], async (s) => {
+    await ok(s, 'project.new', { template: 'band' });
+    const stock = await ok(s, 'project.stockChart', { style: 'sixeight' });
+    assert.ok(stock.text.startsWith('C Major, 84 BPM, 6/8\nIntro:\nC | Em | F | G\n'), stock.text);
+    const song = await ok(s, 'project.fromChart', { text: 'Verse:\nC | Em | F | G\nChorus:\nAm | F | C | G', style: 'sixeight' });
+    const clock = (await ok(s, 'clocks.list', {})).clocks.find((c) => c.id === song.clock);
+    assert.deepEqual(clock.meter, { numerator: 6, denominator: 8 });
+    assert.equal(song.end, 8 * 3);
+    const parts = song.parts.map((x) => x.part);
+    assert.ok(parts.includes('beat') && parts.includes('arpeggio') && parts.includes('bass'), parts.join(' '));
+    assert.equal((await ok(s, 'markers.outline', {})).style, 'sixeight');
+    // A waltz is for 3/4, so it is refused here, and so is a style in four.
+    assert.equal((await s.rpc('project.restyle', { style: 'waltz' })).error?.code, 1004);
+    assert.equal((await s.rpc('project.restyle', { style: 'rock' })).error?.code, 1004);
+  }));
+
 test('a finished song is played in another style where it stands, and back in one undo', () =>
   withServer([], async (s) => {
     await ok(s, 'project.new', { template: 'band' });

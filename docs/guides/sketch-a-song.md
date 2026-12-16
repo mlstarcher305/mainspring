@@ -164,9 +164,9 @@ console.log(song.added);   // the tracks it made, e.g. ['t3', 't4', 't5', 't6', 
 ```
 
 The same chart can come out in another feel. `style` is `rock` (the default), `ballad`, `disco`, `reggae`,
-`bossa`, `swing`, `house`, `hiphop`, `shuffle`, `motown` or `waltz`: each brings its own beat, its own way
-of playing the chords and its own bass line, `swing` and `shuffle` swing the eighths as well, and `waltz`
-puts the song in 3/4.
+`bossa`, `swing`, `house`, `hiphop`, `shuffle`, `motown`, `waltz` or `sixeight`: each brings its own beat,
+its own way of playing the chords and its own bass line, `swing` and `shuffle` swing the eighths as well,
+`waltz` puts the song in 3/4 and `sixeight` in 6/8.
 
 ```js
 const tune = await sb.project.fromChart({ text: chart, band: true, style: 'swing' });

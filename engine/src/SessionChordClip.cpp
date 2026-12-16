@@ -138,7 +138,7 @@ struct SongStyle {
     ChordPart bass;
     const char* bassId;
     bool swung = false;  // the beat plays its eighths long-short, so the pitched tracks do too
-    bool three = false;  // three beats to the bar: only for a clock whose bars are three quarters long
+    int beats = 4;  // 3: only for a clock in 3/4. 6: only for one in 6/8. 4: any bar that is not three quarters long
 };
 const SongStyle kSongStyles[] = {
     {"rock", "Backbeat", ChordPart::Chords, "chords", ChordPart::BassFifths, "bassFifths"},
@@ -151,10 +151,23 @@ const SongStyle kSongStyles[] = {
     {"hiphop", "Boom bap", ChordPart::Chords, "chords", ChordPart::Bass, "bass"},
     {"shuffle", "Shuffle", ChordPart::Stabs, "stabs", ChordPart::BassWalk, "bassWalk", true},
     {"motown", "Motown", ChordPart::Stabs, "stabs", ChordPart::BassFifths, "bassFifths"},
-    {"waltz", "Waltz", ChordPart::Afterbeats, "afterbeats", ChordPart::Bass, "bass", false, true},
+    {"waltz", "Waltz", ChordPart::Afterbeats, "afterbeats", ChordPart::Bass, "bass", false, 3},
+    {"sixeight", "Six eight", ChordPart::Arpeggio, "arpeggio", ChordPart::Bass, "bass", false, 6},
 };
-// A style in three belongs on bars of three quarters, and no other does.
-bool styleFitsBar(const SongStyle& style, double bar) { return style.three == (std::abs(bar - 3.0) < 1e-6); }
+// A waltz belongs in 3/4 and the six eight style in 6/8; the styles in four go on any bar that is not
+// three quarters long.
+bool styleFitsBar(const SongStyle& style, const Meter& meter) {
+    const bool threeQuarters = std::abs(meter.quartersPerBar() - 3.0) < 1e-6;
+    if (style.beats == 3) return threeQuarters && meter.denominator == 4;
+    if (style.beats == 6) return threeQuarters && meter.denominator == 8;
+    return !threeQuarters;
+}
+// What to say when a style does not fit the bar.
+std::string styleMeterError(const SongStyle& style) {
+    if (style.beats == 3) return "A waltz is three beats to the bar: set the meter to 3/4 first";
+    if (style.beats == 6) return "The six eight style is six eighths to the bar: set the meter to 6/8 first";
+    return std::string("The ") + style.id + " style is four beats to the bar, and this song's bars are three quarters long";
+}
 }  // namespace
 
 namespace {
@@ -179,6 +192,7 @@ const StockSong kStockSongs[] = {
     {"shuffle", false, 100, "0:7 0:7 0:7 0:7 5:7 5:7 0:7 0:7 7:7 5:7 0:7 7:7", "0:7 0:7 0:7 0:7 5:7 5:7 0:7 0:7 7:7 5:7 0:7 7:7"},
     {"motown", false, 112, "0: 9:m 5: 7:", "0: 5: 7: 5:"},
     {"waltz", false, 96, "0: 9:m 5: 7:", "5: 7: 0: 0:", "3/4"},
+    {"sixeight", false, 84, "0: 4:m 5: 7:", "9:m 5: 0: 7:", "6/8"},
 };
 }  // namespace
 
@@ -240,7 +254,7 @@ std::string Session::stockChart(const std::string& style, int root, std::string&
 
 int Session::songStyleBeats(const std::string& style) {
     for (const auto& s : kSongStyles)
-        if (style == s.id) return s.three ? 3 : 4;
+        if (style == s.id) return s.beats;
     return 4;
 }
 
@@ -293,10 +307,8 @@ int Session::restyleSong(const std::string& clockId, const std::string& style, s
         return -1;
     }
     {
-        const double bar = clock->map ? clock->map->meterAt(clock->chords.front().quarter).quartersPerBar() : 4.0;
-        if (!styleFitsBar(*how, bar)) {
-            error = how->three ? "A waltz is three beats to the bar, and this song is not in 3/4"
-                               : std::string("The ") + how->id + " style is four beats to the bar, and this song has three";
+        if (!styleFitsBar(*how, clock->map ? clock->map->meterAt(clock->chords.front().quarter) : Meter{})) {
+            error = styleMeterError(*how);
             return -1;
         }
     }
@@ -480,8 +492,8 @@ std::vector<Session::ChordPartClip> Session::partsFromChords(const std::string& 
         const double last = std::max(from, clock->chords.back().quarter);
         to = clock->map ? clock->map->nextBarAtOrAfter(last + 1e-6) : last + bar;
     }
-    if (how->three && !styleFitsBar(*how, bar)) {
-        error = "A waltz is three beats to the bar: set the meter to 3/4 first";
+    if (how->beats != 4 && !styleFitsBar(*how, clock->map ? clock->map->meterAt(from) : Meter{})) {
+        error = styleMeterError(*how);
         return written;
     }
     // The empty tracks, in order, sorted into drums, a bass and the rest.
@@ -522,7 +534,9 @@ std::vector<Session::ChordPartClip> Session::partsFromChords(const std::string& 
     };
     Role roles[] = {
         {how->chords, how->chordsId, {"keys", "piano", "chord", "rhodes"}, {"pad", "organ", "string", "choir"}},
-        {ChordPart::Arpeggio, "arpeggio", {"arp", "pluck", "harp", "kalimba"}, {}},
+        // When the style's own chord part is the arpeggio, the arpeggio player holds the chords instead.
+        {how->chords == ChordPart::Arpeggio ? ChordPart::Chords : ChordPart::Arpeggio, how->chords == ChordPart::Arpeggio ? "chords" : "arpeggio",
+         {"arp", "pluck", "harp", "kalimba"}, {}},
         {ChordPart::Melody, "melody", {"lead", "melody", "flute", "vocal", "voice"}, {}},
         {ChordPart::Strum, "strum", {"guitar", "strum", "ukulele", "banjo"}, {}, true},
         {ChordPart::Line, "line", {}, {"pad", "organ", "string", "choir"}, true},

@@ -4664,7 +4664,7 @@ TEST_CASE("a style picks the beat, the chord player's part and the bass's togeth
     CHECK(s.partsFromChords(clock, -1.0, -1.0, error, {}, "polka").empty());
     CHECK(error.find("bossa") != std::string::npos);
     CHECK(s.history().undo.size() == steps);
-    CHECK(Session::songStyles().size() == 11);
+    CHECK(Session::songStyles().size() == 12);
 }
 
 TEST_CASE("parts from the chords fill every empty track of the clock") {
@@ -6935,7 +6935,7 @@ TEST_CASE("every style has a chart to start from, in any key, that the chart rea
             REQUIRE_MESSAGE(s.writeChordChart(clock, chart, 0.0, markers, end, error, true, true), style << " " << root << ": " << error);
             CHECK(markers.size() == 6);
             // Intro 4, two verses and two choruses of 8 (12 in a blues), outro 2.
-            CHECK(end == doctest::Approx(style == "shuffle" ? (4 + 48 + 2) * 4.0 : (4 + 32 + 2) * (style == "waltz" ? 3.0 : 4.0)));
+            CHECK(end == doctest::Approx(style == "shuffle" ? (4 + 48 + 2) * 4.0 : (4 + 32 + 2) * (style == "waltz" || style == "sixeight" ? 3.0 : 4.0)));
         }
 }
 
@@ -6995,6 +6995,59 @@ TEST_CASE("a waltz is the style in three: the chord after the beat, and only on 
     std::vector<Session::ChordPartClip> changed;
     CHECK(s.restyleSong(clock, "rock", changed, error) == -1);
     CHECK(error.find("three") != std::string::npos);
+    // Six eight is not a waltz: a bar of three quarters counted in eighths.
+    CHECK(s.restyleSong(clock, "sixeight", changed, error) == -1);
+    CHECK(error.find("6/8") != std::string::npos);
+}
+
+TEST_CASE("the six eight style rolls the chord in eighths over a kick on one and a snare on four, only in 6/8") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string harp = s.addTrack(TrackKind::Midi, "Harp");
+    const std::string bass = s.addTrack(TrackKind::Midi, "Bass");
+    const std::string kit = s.addTrack("trigger", "Kit");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == keys) clock = t.clock;
+    std::string error;
+    double end = 0.0;
+    CHECK(Session::songStyleBeats("sixeight") == 6);
+    // Refused in 4/4 and in 3/4.
+    REQUIRE(s.writeChords(clock, "C | Em | F | G", 0.0, end, error));
+    CHECK(s.partsFromChords(clock, -1.0, -1.0, error, {}, "sixeight").empty());
+    CHECK(error.find("6/8") != std::string::npos);
+    REQUIRE(s.setMeter(clock, 3, 4));
+    CHECK(s.partsFromChords(clock, -1.0, -1.0, error, {}, "sixeight").empty());
+    REQUIRE(s.setMeter(clock, 6, 8));
+    CHECK(s.partsFromChords(clock, -1.0, -1.0, error, {}, "waltz").empty());
+    REQUIRE(s.writeChords(clock, "C | Em | F | G", 0.0, end, error));
+    CHECK(end == doctest::Approx(12.0));
+    const auto written = s.partsFromChords(clock, 0.0, 12.0, error, {}, "sixeight");
+    REQUIRE_MESSAGE(written.size() == 4, error);
+    for (const auto& w : written) {
+        if (w.track == keys) CHECK(w.part == "arpeggio");
+        if (w.track == harp) CHECK(w.part == "chords");  // the arpeggio player holds the chords when the keys roll them
+        if (w.track == bass) CHECK(w.part == "bass");
+        if (w.track == kit) CHECK(w.part == "beat");
+    }
+    for (const auto& t : s.state().tracks) {
+        REQUIRE(t.clips.size() == 1);
+        const auto& c = t.clips.front();
+        if (t.id == kit) {
+            CHECK(c.name == "Six eight");
+            CHECK(c.patternCycle == doctest::Approx(3.0));
+        }
+        if (t.id == keys) {
+            // Six eighths to each of the four bars.
+            std::set<double> starts;
+            for (const auto& n : c.notes) starts.insert(n.start);
+            CHECK(starts.size() == 24);
+        }
+    }
+    CHECK(s.songStyleInUse(clock) == "sixeight");
 }
 
 TEST_CASE("a song that already plays is played in another style where it stands") {

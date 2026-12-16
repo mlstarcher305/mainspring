@@ -1006,7 +1006,9 @@ public:
     // "waltz" (the Waltz beat, the chord on beats two and three, the root
     // on one) is the style in three: it is refused unless the clock's bars
     // are three quarters long, and restyleSong refuses the other styles on
-    // such a clock. songStyleBeats gives 3 for it and 4 for the rest.
+    // such a clock. "sixeight" (the Six eight beat, the chord rolled in
+    // eighths) belongs in 6/8 the same way. songStyleBeats gives 3 for
+    // the waltz, 6 for six eight and 4 for the rest.
     static int songStyleBeats(const std::string& style);
     // A chord chart to start from when there is none: a first line with the
     // key, a tempo that suits the style and 4/4, then Intro, Verse, Chorus,
