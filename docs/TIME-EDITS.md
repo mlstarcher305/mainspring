@@ -446,6 +446,11 @@ played (its `peak` is the highest true peak since the meters were reset, in dBTP
 `tracks.levelByListening`, which sets the faders with room at the top. It is the one finding that needs the
 song to have been played.
 
+`beatOffMeter` names a drum `track` and the first `clip` on it that plays a stock beat counted another way
+than its bar: a beat in four in a bar of 6/8 or 3/4, or the Waltz in a bar of four. That happens when a
+clock's meter is changed under a song. `clips.setPattern` writes a beat that fits, and in the app **Change
+the beat to** on the clip offers the ones that do ([DRUMS.md](DRUMS.md)). A beat of your own is never judged.
+
 `project.styles {}` lists the styles for a script or an agent choosing one: each row has the style's `id`, its
 drum `beat`, the `chords` and `bass` parts it plays, whether it is `swung`, the `beats` of the bar it needs
 (4 fits any bar that is not three quarters long), and the `bpm`, `meter` and `minor` of its stock chart with

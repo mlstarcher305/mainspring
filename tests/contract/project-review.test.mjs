@@ -354,3 +354,29 @@ test('three parts on the default instrument are named, and instruments by name d
       assert.equal((await ok(s, 'project.review', {})).findings.find((f) => f.kind === 'sameSound'), undefined);
     }
   }));
+
+test('a stock beat under a bar counted another way is noticed', () =>
+  withServer([], async (s) => {
+    const kit = await ok(s, 'tracks.add', { kind: 'trigger', name: 'Kit', clock: 'a' });
+    const beat = await ok(s, 'clips.addMidi', { track: kit.id, start: 0, length: 16 });
+    await ok(s, 'clips.setPattern', { track: kit.id, clip: beat.id, pattern: 'bd ~ [bd bd] ~, ~ sn ~ sn, hh*8', cycle: 4 });
+    assert.ok(!kinds(await ok(s, 'project.review', {})).includes('beatOffMeter'));
+
+    // The meter changes under the song: the Backbeat is now squeezed into bars of 6/8.
+    await ok(s, 'clocks.setMeter', { clock: 'a', numerator: 6, denominator: 8 });
+    let r = await ok(s, 'project.review', {});
+    const found = r.findings.find((f) => f.kind === 'beatOffMeter');
+    assert.equal(found.track, kit.id);
+    assert.equal(found.clip, beat.id);
+    assert.equal(found.method, 'clips.setPattern');
+    assert.equal(found.text, 'Kit plays Backbeat, a beat counted in four, in a bar of 6/8.');
+
+    // The beat written for 6/8 settles it; a beat of one's own is never judged.
+    await ok(s, 'clips.setPattern', { track: kit.id, clip: beat.id, pattern: 'bd ~ ~ sd ~ ~, hh*6', cycle: 3 });
+    assert.ok(!kinds(await ok(s, 'project.review', {})).includes('beatOffMeter'));
+    await ok(s, 'clocks.setMeter', { clock: 'a', numerator: 4, denominator: 4 });
+    r = await ok(s, 'project.review', {});
+    assert.equal(r.findings.find((f) => f.kind === 'beatOffMeter').text, 'Kit plays Six eight, a beat counted in six eighths, in a bar of 4/4.');
+    await ok(s, 'clips.setPattern', { track: kit.id, clip: beat.id, pattern: 'bd*3 sn', cycle: 4 });
+    assert.ok(!kinds(await ok(s, 'project.review', {})).includes('beatOffMeter'));
+  }));

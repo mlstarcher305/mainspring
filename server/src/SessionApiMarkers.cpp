@@ -13,6 +13,7 @@
 
 #include "signalbox/api/Api.h"
 #include "signalbox/Scales.h"
+#include "signalbox/StarterBeats.h"
 #include "signalbox/api/SessionApi.h"
 
 namespace signalbox::api {
@@ -563,6 +564,32 @@ void SessionApi::bindMarkers() {
             ignored.clear();
             if (playing >= 4 && centred && !session_.spreadPans({}, 0.6, ignored, false).empty())
                 add("allCentre", "Every track is panned to the middle.", json::object(), "tracks.spreadPans");
+        }
+        // A stock beat under a bar it was not written for: one in four squeezed into 6/8, a waltz in a bar of four.
+        // The first such clip of the first such track is named.
+        for (const auto& t : state.tracks) {
+            if (t.kind != "trigger" && (t.kind != "midi" || session_.transposesWithSong(t.id))) continue;
+            const ClockInfo* clock = nullptr;
+            for (const auto& c : state.clocks)
+                if (c.id == t.clock) clock = &c;
+            if (!clock) continue;
+            bool said = false;
+            for (const auto& c : t.clips) {
+                if (said || c.muted || c.type != Clip::Type::Midi || c.pattern.empty()) continue;
+                const Meter meter = clock->map ? clock->map->meterAt(c.start) : Meter{clock->numerator, clock->denominator};
+                const std::string plain = beatWithoutFill(c.pattern);
+                for (const auto& beat : kStarterBeats) {
+                    if (beat.fill || plain != beat.pattern || beatFitsMeter(beat, meter.numerator, meter.denominator)) continue;
+                    const std::string counted = beat.beats == 3 ? "three" : beat.beats == 6 ? "six eighths" : beat.beats == 12 ? "twelve eighths" : "four";
+                    add("beatOffMeter",
+                        t.name + " plays " + beat.name + ", a beat counted in " + counted + ", in a bar of " + std::to_string(meter.numerator) + "/" +
+                            std::to_string(meter.denominator) + ".",
+                        json{{"track", t.id}, {"clip", c.id}}, "clips.setPattern");
+                    said = true;
+                    break;
+                }
+            }
+            if (said) break;
         }
         // What the meter saw the last time the song played: a mix over full scale clips in an export.
         if (LoudnessInfo loud; withClips > 0 && session_.loudness("mix", loud) && loud.maxTruePeak > 0.05f) {
