@@ -110,7 +110,10 @@ std::string Session::clipFromChords(const std::string& trackId, ChordPart part, 
             }
         }
     } else {
-        notes = notesFromChords(chords, from, to, part, bar, keyRoot, key ? key->mask : 0, variation);
+        // In 6/8, 9/8 and 12/8 the beat is a dotted quarter, and a tune moves on those beats.
+        const Meter meter = clock->map ? clock->map->meterAt(from) : Meter{};
+        const bool dotted = meter.denominator == 8 && meter.numerator >= 6 && meter.numerator % 3 == 0;
+        notes = notesFromChords(chords, from, to, part, bar, keyRoot, key ? key->mask : 0, variation, dotted ? 1.5 : 1.0);
     }
     if (notes.empty()) {
         error = "no chord sounds in that stretch";

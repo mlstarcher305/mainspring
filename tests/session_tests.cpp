@@ -2565,6 +2565,39 @@ TEST_CASE("chords to a clip: the chord lane as block chords or a bass line or an
         const auto late = notesFromChords(song, 2.0, 8.0, ChordPart::Melody, 4.0, 0, major);
         REQUIRE(!late.empty());
         CHECK(late[0].start == 0.0);
+        // In dotted beats (6/8: a bar of three quarters, a beat of one and a half) no note is held
+        // across a beat it did not start on, a strong note lands on every beat that has one, and the
+        // phrase still rests on the root.
+        const std::vector<ChordPoint> six = {{0.0, 0, "maj", -1}, {3.0, 5, "maj", -1}, {6.0, 7, "maj", -1}, {9.0, 0, "maj", -1}};
+        for (int v = 0; v < 8; ++v) {
+            CAPTURE(v);
+            const auto jig = notesFromChords(six, 0.0, 12.0, ChordPart::Melody, 3.0, 0, major, v, 1.5);
+            REQUIRE(jig.size() >= 11);
+            int onBeats = 0;
+            for (const auto& n : jig) {
+                const double beatAt = std::floor(n.start / 1.5 + 1e-9) * 1.5;
+                CHECK(n.start + n.length <= beatAt + (n.start - beatAt < 1e-9 ? 3.0 : 1.5) + 1e-9);
+                if (n.start - beatAt < 1e-9) ++onBeats;
+                CHECK((major & (1u << (n.pitch % 12))) != 0);
+            }
+            CHECK(onBeats == 8);
+            CHECK(jig.back().pitch % 12 == 0);
+            CHECK(jig.back().start == doctest::Approx(10.5));
+        }
+        // 12/8: the bar's second half is written too, and the phrase ends on one long note.
+        const std::vector<ChordPoint> blues = {{0.0, 0, "maj", -1}, {6.0, 5, "maj", -1}, {12.0, 7, "maj", -1}, {18.0, 0, "maj", -1}};
+        const auto slow = notesFromChords(blues, 0.0, 24.0, ChordPart::Melody, 6.0, 0, major, 0, 1.5);
+        int second = 0;
+        for (const auto& n : slow)
+            if (std::fmod(n.start, 6.0) >= 3.0 - 1e-9) ++second;
+        CHECK(second >= 7);
+        CHECK(slow.back().start == doctest::Approx(21.0));
+        CHECK(slow.back().length == doctest::Approx(3.0 - 0.0625));
+        CHECK(slow.back().pitch % 12 == 0);
+        // A bar of five quarters is filled past its fourth.
+        bool fifth = false;
+        for (const auto& n : notesFromChords(song, 0.0, 10.0, ChordPart::Melody, 5.0, 0, major)) fifth = fifth || std::fmod(n.start, 5.0) >= 4.0 - 1e-9;
+        CHECK(fifth);
     }
 
     // An arpeggio from the middle of the first chord: starts are counted from `from`.
