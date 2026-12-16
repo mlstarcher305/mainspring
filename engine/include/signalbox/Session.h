@@ -1253,6 +1253,19 @@ public:
     // unknown style is an error.
     std::string addBridge(const std::string& beforeMarkerId, int bars, std::vector<ChordPartClip>& parts, std::string& chords,
                           std::string& error, const std::string& style = {});
+    // A pre-chorus before every chorus: an empty section of `bars` bars (2
+    // or 4) named Pre-chorus opens before each marker named Chorus, Refrain
+    // or Hook that has something before it other than a chorus or a
+    // pre-chorus, gets chords of the key that climb to the dominant
+    // ("ii | IV | V | V" in a major key, "iv | VI | VII | V" in a minor one;
+    // "IV | V" and "VI | V" for two bars) and a part on every track, in
+    // `style` or the style the song's drums already play (see addBridge).
+    // One undo step, "Add pre-choruses". Returns the new markers in song
+    // order, with the chords as written in `chords` and the clips in
+    // `parts`; empty with `error` when no chorus can take one, the first
+    // clock has no key there, or its scale has no such chords.
+    std::vector<std::string> addPreChoruses(int bars, std::vector<ChordPartClip>& parts, std::string& chords, std::string& error,
+                                            const std::string& style = {});
     int muteSectionTrack(const std::string& markerId, const std::string& trackId, bool muted, std::string& error);
     // A section thinned to some of its parts in one step, each of the others
     // muted there as muteSectionTrack does and the kept ones brought back:

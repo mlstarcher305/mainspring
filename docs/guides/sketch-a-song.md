@@ -222,6 +222,15 @@ drums and the highest part rest through it once `arrangeByName` has run. Everyth
 chorus moves up with it, so the outro above ends in A Major. In the app these are **Add a bridge before
 the last chorus** and **Repeat the last chorus** (right-click the timeline).
 
+A third call gives each chorus something to arrive from: `markers.addPreChorus` opens four bars (or two,
+with `bars: 2`) before every chorus a verse leads into and writes chords that climb to it (ii | IV | V | V
+in a major key), with a part on every track in the song's feel. In the app it is **Add a pre-chorus before
+each chorus** on the same menu.
+
+```js
+const pre = await sb.markers.addPreChorus({});    // { markers: [...], chords: 'ii | IV | V | V', clips: [...] }
+```
+
 ## A tune and its answer
 
 The parts so far are a band without a singer. A track for the tune, a sketch of one from the chords, and

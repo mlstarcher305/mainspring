@@ -448,6 +448,103 @@ std::string Session::addBridge(const std::string& beforeMarkerId, int bars, std:
     return marker;
 }
 
+std::vector<std::string> Session::addPreChoruses(int bars, std::vector<ChordPartClip>& parts, std::string& chords, std::string& error,
+                                                 const std::string& style) {
+    parts.clear();
+    chords.clear();
+    if (!style.empty()) {
+        const auto styles = songStyles();
+        std::string lower;
+        for (char ch : style) lower += static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+        if (std::find(styles.begin(), styles.end(), lower) == styles.end()) {
+            std::string names;
+            for (const auto& s : styles) names += (names.empty() ? "" : ", ") + s;
+            error = "No style '" + style + "': the styles are " + names;
+            return {};
+        }
+    }
+    if (bars != 2 && bars != 4) {
+        error = "A pre-chorus is 2 or 4 bars";
+        return {};
+    }
+    const auto clocks = state().clocks;
+    if (clocks.empty()) {
+        error = "The project has no clock";
+        return {};
+    }
+    const ClockInfo& info = clocks.front();
+    auto sorted = markers_;
+    std::stable_sort(sorted.begin(), sorted.end(), [](const MarkerInfo& x, const MarkerInfo& y) { return x.seconds < y.seconds; });
+    const auto startsWith = [](const std::string& name, std::initializer_list<const char*> words) {
+        std::string lower;
+        for (char ch : name) lower += static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+        for (const char* word : words)
+            if (lower.rfind(word, 0) == 0) return true;
+        return false;
+    };
+    // The choruses that something other than a chorus or a pre-chorus leads into.
+    struct Place {
+        std::string marker;
+        double at;
+        std::string chords;
+    };
+    std::vector<Place> places;
+    int choruses = 0;
+    for (size_t i = 0; i < sorted.size(); ++i) {
+        if (!startsWith(sorted[i].name, {"chorus", "refrain", "hook"})) continue;
+        ++choruses;
+        if (sorted[i].seconds < 1e-3) continue;
+        if (i > 0 && startsWith(sorted[i - 1].name, {"chorus", "refrain", "hook", "pre"})) continue;
+        double at = quarterAt(info.id, sorted[i].seconds);
+        if (info.map) {
+            const double line = info.map->nextBarAtOrAfter(at - 1e-6);
+            if (std::abs(line - at) < 1e-6) at = line;
+        }
+        const auto key = info.keyAt(at);
+        const ScaleDef* scale = findScale(key.second);
+        if (key.second.empty() || !scale) {
+            error = "A pre-chorus's chords are written in the song's key: set one first";
+            return {};
+        }
+        // Up the key to the chord that leads into the chorus.
+        const bool minor = (scale->mask & (1u << 3)) != 0 && (scale->mask & (1u << 4)) == 0;
+        const std::vector<std::string> steps = bars == 2 ? (minor ? std::vector<std::string>{"VI", "V"} : std::vector<std::string>{"IV", "V"})
+                                                         : (minor ? std::vector<std::string>{"iv", "VI", "VII", "V"} : std::vector<std::string>{"ii", "IV", "V", "V"});
+        std::string text;
+        for (const auto& step : steps) {
+            int root = 0;
+            std::string type;
+            if (!parseChordNumeral(step, key.first, scale->mask, root, type)) {
+                error = std::string("The key's scale (") + scale->name + ") has no chord on " + step + " for a pre-chorus";
+                return {};
+            }
+            text += (text.empty() ? "" : " | ") + step;
+        }
+        places.push_back({sorted[i].id, at, text});
+    }
+    if (places.empty()) {
+        error = choruses == 0 ? "No section is called Chorus: name the sections first" : "Every chorus already has a pre-chorus, or nothing before it";
+        return {};
+    }
+    chords = places.front().chords;
+    const std::string how = style.empty() ? songStyleInUse(info.id) : style;
+    EditScope editScope(*this, places.size() == 1 ? "Add a pre-chorus" : "Add pre-choruses");
+    std::vector<std::string> made;
+    std::vector<std::vector<ChordPartClip>> written;
+    // From the last chorus back, so the bars opened for one do not move the places of the others.
+    for (size_t i = places.size(); i-- > 0;) {
+        const std::string marker = insertSection(places[i].marker, bars, "Pre-chorus", error);
+        if (marker.empty()) break;
+        made.insert(made.begin(), marker);
+        double end = places[i].at;
+        std::string ignored;  // a song with no free track there still gets the section and its chords
+        written.emplace(written.begin());
+        if (writeChords(info.id, places[i].chords, places[i].at, end, ignored)) written.front() = partsFromChords(info.id, places[i].at, end, ignored, {}, how);
+    }
+    for (const auto& group : written) parts.insert(parts.end(), group.begin(), group.end());
+    return made;
+}
+
 namespace {
 // Which parts a section's name sends out, by the word the name starts with.
 struct SitOutRule {

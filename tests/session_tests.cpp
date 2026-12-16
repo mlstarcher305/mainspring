@@ -6925,6 +6925,75 @@ TEST_CASE("a bridge opens before the last chorus with chords of the key and a pa
     CHECK(s.markers().size() == 2);
 }
 
+TEST_CASE("a pre-chorus opens before every chorus that a verse leads into, with chords that climb") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string clock = s.state().tracks.front().clock;
+    std::string error, chords;
+    std::vector<Session::ChordPartClip> parts;
+    s.addMidiClip(keys, 0.0, 80.0, {ClipNote{0.0, 1.0, 60, 0.8f}, ClipNote{16.0, 1.0, 64, 0.8f}, ClipNote{48.0, 1.0, 67, 0.8f}});
+    s.addMarker(0.0, "Verse");
+    REQUIRE(s.setClockKey(clock, 0, "major", error));
+    CHECK(s.addPreChoruses(4, parts, chords, error).empty());  // no chorus by name
+    const std::string first = s.addMarker(s.secondsAt(clock, 16.0), "Chorus");
+    s.addMarker(s.secondsAt(clock, 32.0), "Verse 2");
+    const std::string second = s.addMarker(s.secondsAt(clock, 48.0), "Chorus");
+    const std::string third = s.addMarker(s.secondsAt(clock, 64.0), "Chorus out");  // follows a chorus: left alone
+    CHECK(s.addPreChoruses(3, parts, chords, error).empty());  // 2 or 4 bars
+    CHECK(s.addPreChoruses(4, parts, chords, error, "polka").empty());
+    const size_t steps = s.history().undo.size();
+
+    const auto made = s.addPreChoruses(4, parts, chords, error);
+    REQUIRE_MESSAGE(made.size() == 2, error);
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(s.history().undo.back() == "Add pre-choruses");
+    CHECK(chords == "ii | IV | V | V");
+    REQUIRE(parts.size() == 2);
+    CHECK(s.markers().size() == 7);
+    const auto at = [&](const std::string& id) {
+        for (const auto& m : s.markers())
+            if (m.id == id) return s.quarterAt(clock, m.seconds);
+        return -1.0;
+    };
+    // Sixteen quarters of verse, a pre-chorus, the chorus; the second verse, its pre-chorus, two choruses.
+    CHECK(at(made[0]) == doctest::Approx(16.0));
+    CHECK(at(first) == doctest::Approx(32.0));
+    CHECK(at(made[1]) == doctest::Approx(64.0));
+    CHECK(at(second) == doctest::Approx(80.0));
+    CHECK(at(third) == doctest::Approx(96.0));
+    for (const auto& m : s.markers())
+        if (m.id == made[0] || m.id == made[1]) CHECK(m.name == "Pre-chorus");
+    for (size_t k = 0; k < 2; ++k)
+        for (const auto& c : s.state().tracks.front().clips)
+            if (c.id == parts[k].clip) {
+                CHECK(c.start == doctest::Approx(k == 0 ? 16.0 : 64.0));
+                CHECK(c.length == doctest::Approx(16.0));
+            }
+    // The chords: D minor, F, G, G where each pre-chorus is.
+    const auto info = s.state().clocks.front();
+    int found = 0;
+    for (const auto& c : info.chords)
+        if (std::abs(c.quarter - 16.0) < 1e-6 || std::abs(c.quarter - 64.0) < 1e-6) {
+            ++found;
+            CHECK(c.root == 2);
+            CHECK(c.type == "min");
+        }
+    CHECK(found == 2);
+    // Asked again, every chorus has one already.
+    CHECK(s.addPreChoruses(4, parts, chords, error).empty());
+    CHECK(error.find("already") != std::string::npos);
+    s.undo();
+    CHECK(s.markers().size() == 5);
+    // Two bars in a minor key.
+    REQUIRE(s.setClockKey(clock, 9, "minor", error));
+    REQUIRE(s.addPreChoruses(2, parts, chords, error).size() == 2);
+    CHECK(chords == "VI | V");
+    CHECK(at(first) == doctest::Approx(24.0));
+}
+
 TEST_CASE("a section takes other chords, repeated to fill it, and its parts move onto them") {
     using namespace signalbox;
     Session s;
