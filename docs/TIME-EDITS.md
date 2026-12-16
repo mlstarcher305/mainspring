@@ -370,7 +370,8 @@ sections have names such as Intro and Verse to go by), drums that play straight 
 no fill (`markers.fillBefore`), a song that just stops with its parts still playing (`clips.addEnding`,
 or `markers.fadeOutEnding` for a fade), a song that opens with every part at once and no intro
 (`markers.addIntro`), a verse that comes round note for note as it was the first time
-(`markers.varyByName`), three or more sections that all play equally hard although
+(`markers.varyByName`), a chorus that has the verse's chords bar for bar (`sameChords`; `markers.setChords`
+gives it its own), three or more sections that all play equally hard although
 their names tell a verse from a chorus (`markers.dynamicsByName`), and a mix nobody has started: four or
 more tracks with every fader at one level (`tracks.roughLevels`) or every pan in the middle
 (`tracks.spreadPans`). Each finding names the track, clock or marker
@@ -412,11 +413,12 @@ first effect chain (`tracks.effectsByName`, listed in `effects`), inside the sam
 lists them. A project that has its players, such as a template, is left as it is.
 
 `style` picks the feel of the sketch: `rock` (the default), `ballad`, `disco`, `reggae`, `bossa`, `swing`,
-`house`, `hiphop`, `shuffle` or `motown`.
+`house`, `hiphop`, `shuffle`, `motown` or `waltz` (in 3/4, which the clock is set to when the chart names
+no meter).
 Each is a beat, a part for the chord player and a way for the bass to move (the table is in
 [CHORDS.md](CHORDS.md#a-part-on-every-empty-track)); `swing` and `shuffle` also give the pitched tracks
 swung eighths, a third of the way, as their beats play them. In the app the menu item is a submenu with the
-ten, from **As a rock song** and **As a ballad** to **As a shuffle** and **As a Motown song**.
+eleven, from **As a rock song** and **As a ballad** to **As a Motown song** and **As a waltz**.
 
 With no chart to hand, **Sketch a song from scratch** on the same menu (a project without clips) brings one:
 pick a feel and Signalbox writes a chart the style is known for (rock is I V vi IV, a shuffle is a twelve-bar
@@ -436,6 +438,8 @@ beat gets the new beat, every clip named Chords the style's chord part and every
 bass, each from the chords under it. The sections, the rests, the fills, the crashes, the tune and the
 strummed guitar stay as they are, and a verse whose drums were thinned to the kick and snare is thinned the
 same way in the new beat. Going to a swing tune swings the pitched tracks, and leaving it straightens them.
+A waltz is three beats to the bar, so a song in four cannot become one and a waltz cannot become anything
+else: those rows are greyed out.
 Notes changed by hand in a Chords or Bass line clip are replaced, so it is one to use before the detail
 work; it is one undo step. Over the API: `project.restyle {style, clock?}` returns the `style`, the one it
 `was` and the `clips` written, and refuses a song already in that style or one with nothing a style decides.

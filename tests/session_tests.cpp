@@ -4664,7 +4664,7 @@ TEST_CASE("a style picks the beat, the chord player's part and the bass's togeth
     CHECK(s.partsFromChords(clock, -1.0, -1.0, error, {}, "polka").empty());
     CHECK(error.find("bossa") != std::string::npos);
     CHECK(s.history().undo.size() == steps);
-    CHECK(Session::songStyles().size() == 10);
+    CHECK(Session::songStyles().size() == 11);
 }
 
 TEST_CASE("parts from the chords fill every empty track of the clock") {
@@ -6912,8 +6912,19 @@ TEST_CASE("every style has a chart to start from, in any key, that the chart rea
           "Verse:\nC | G | Am | F\nC | G | Am | F\nChorus:\nF | C | G | G\nF | C | G | G\nOutro:\nC | C\n");
     CHECK(Session::stockChart("House", -1, error).rfind("A Minor, 124 BPM, 4/4\nIntro:\nAm | F | C | G\n", 0) == 0);
     CHECK(Session::stockChart("shuffle", 4, error).rfind("E Major, 100 BPM, 4/4\nIntro:\nB7 | A7 | E7 | B7\nVerse:\nE7 | E7 | E7 | E7\nA7 | A7 | E7 | E7\nB7 | A7 | E7 | B7\nChorus:", 0) == 0);
+    // A flat key's chart is written with flats, and the chart reader takes those too.
+    CHECK(Session::stockChart("rock", 5, error).rfind("F Major, 120 BPM, 4/4\nIntro:\nF | C | Dm | Bb\n", 0) == 0);
+    CHECK(Session::stockChart("house", 7, error).rfind("G Minor, 124 BPM, 4/4\nIntro:\nGm | Eb | Bb | F\n", 0) == 0);
+    CHECK(Session::stockChart("rock", 6, error).rfind("F# Major, 120 BPM, 4/4\nIntro:\nF# | C# | D#m | B\n", 0) == 0);
+    CHECK(keySpellsFlat(10, "major"));
+    CHECK(keySpellsFlat(10, "dorian"));
+    CHECK(!keySpellsFlat(9, "minor"));
+    CHECK(!keySpellsFlat(5, ""));
+    CHECK(keyName(3, "major") == "Eb Major");
+    CHECK(chordName(10, "m7", 1, true) == "Bbm7/Db");
+    CHECK(chordName(10, "m7", 1) == "A#m7/C#");
     for (const auto& style : Session::songStyles())
-        for (const int root : {-1, 1, 6, 11}) {
+        for (const int root : {-1, 1, 3, 6, 10, 11}) {
             Session s;
             s.prepare(kRate, kBlock, 0, 2);
             const std::string clock = s.state().tracks.front().clock;
@@ -6924,8 +6935,66 @@ TEST_CASE("every style has a chart to start from, in any key, that the chart rea
             REQUIRE_MESSAGE(s.writeChordChart(clock, chart, 0.0, markers, end, error, true, true), style << " " << root << ": " << error);
             CHECK(markers.size() == 6);
             // Intro 4, two verses and two choruses of 8 (12 in a blues), outro 2.
-            CHECK(end == doctest::Approx(style == "shuffle" ? (4 + 48 + 2) * 4.0 : (4 + 32 + 2) * 4.0));
+            CHECK(end == doctest::Approx(style == "shuffle" ? (4 + 48 + 2) * 4.0 : (4 + 32 + 2) * (style == "waltz" ? 3.0 : 4.0)));
         }
+}
+
+TEST_CASE("a waltz is the style in three: the chord after the beat, and only on bars of three quarters") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string bass = s.addTrack(TrackKind::Midi, "Bass");
+    const std::string kit = s.addTrack("trigger", "Kit");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == keys) clock = t.clock;
+    std::string error;
+    double end = 0.0;
+    CHECK(Session::songStyleBeats("waltz") == 3);
+    CHECK(Session::songStyleBeats("rock") == 4);
+    REQUIRE(s.writeChords(clock, "C | Am | F | G", 0.0, end, error));
+    // In 4/4 it is refused, and nothing is written.
+    CHECK(s.partsFromChords(clock, -1.0, -1.0, error, {}, "waltz").empty());
+    CHECK(error.find("3/4") != std::string::npos);
+    for (const auto& t : s.state().tracks) CHECK(t.clips.empty());
+    REQUIRE(s.setMeter(clock, 3, 4));
+    REQUIRE(s.writeChords(clock, "C | Am | F | G", 0.0, end, error));
+    CHECK(end == doctest::Approx(12.0));
+    const auto written = s.partsFromChords(clock, 0.0, 12.0, error, {}, "waltz");
+    REQUIRE_MESSAGE(written.size() == 3, error);
+    for (const auto& w : written) {
+        if (w.track == keys) CHECK(w.part == "afterbeats");
+        if (w.track == bass) CHECK(w.part == "bass");
+        if (w.track == kit) CHECK(w.part == "beat");
+    }
+    for (const auto& t : s.state().tracks) {
+        REQUIRE(t.clips.size() == 1);
+        const auto& c = t.clips.front();
+        if (t.id == kit) {
+            CHECK(c.name == "Waltz");
+            CHECK(c.patternCycle == doctest::Approx(3.0));
+        }
+        if (t.id == keys) {
+            // Beats two and three of each of the four bars, never the one.
+            std::set<double> starts;
+            for (const auto& n : c.notes) {
+                starts.insert(n.start);
+                CHECK(std::fmod(n.start, 3.0) > 0.5);
+            }
+            CHECK(starts.size() == 8);
+        }
+        if (t.id == bass) {
+            REQUIRE(c.notes.size() == 4);
+            for (const auto& n : c.notes) CHECK(std::fmod(n.start, 3.0) == doctest::Approx(0.0));
+        }
+    }
+    CHECK(s.songStyleInUse(clock) == "waltz");
+    // A song in three takes no style in four, and a song in four no waltz (checked in the test below).
+    std::vector<Session::ChordPartClip> changed;
+    CHECK(s.restyleSong(clock, "rock", changed, error) == -1);
+    CHECK(error.find("three") != std::string::npos);
 }
 
 TEST_CASE("a song that already plays is played in another style where it stands") {
@@ -6959,6 +7028,7 @@ TEST_CASE("a song that already plays is played in another style where it stands"
     const auto held = clipsOf(keys).front().notes;
     CHECK(s.restyleSong(clock, "polka", changed, error) == -1);
     CHECK(s.restyleSong(clock, "rock", changed, error) == -1);  // already
+    CHECK(s.restyleSong(clock, "waltz", changed, error) == -1);  // the song is in four
     const size_t steps = s.history().undo.size();
 
     REQUIRE_MESSAGE(s.restyleSong(clock, "Swing", changed, error) == 4, error);

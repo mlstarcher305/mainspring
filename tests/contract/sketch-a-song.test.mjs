@@ -407,7 +407,7 @@ test('a song from scratch: a stock chart in a style and a key, sketched on a new
     const before = JSON.stringify(await ok(s, 'tracks.list', {}));
     const { text, style } = await ok(s, 'project.stockChart', { style: 'house', root: 2 });
     assert.equal(style, 'house');
-    assert.ok(text.startsWith('D Minor, 124 BPM, 4/4\nIntro:\nDm | A# | F | C\nVerse:\n'), text);
+    assert.ok(text.startsWith('D Minor, 124 BPM, 4/4\nIntro:\nDm | Bb | F | C\nVerse:\n'), text);
     assert.equal(JSON.stringify(await ok(s, 'tracks.list', {})), before);   // only text comes back
     assert.ok((await ok(s, 'project.stockChart', {})).text.startsWith('C Major, 120 BPM, 4/4'));
     assert.equal((await s.rpc('project.stockChart', { style: 'polka' })).error?.code, -32602);
@@ -421,6 +421,29 @@ test('a song from scratch: a stock chart in a style and a key, sketched on a new
     assert.equal(outline.style, 'house');
     const clock = (await ok(s, 'clocks.list', {})).clocks.find((c) => c.id === song.clock);
     assert.equal(clock.bpm, 124);
+  }));
+
+test('a waltz: the chart is read in 3/4 and the band plays the one and the two beats after it', () =>
+  withServer([], async (s) => {
+    await ok(s, 'project.new', { template: 'band' });
+    const stock = await ok(s, 'project.stockChart', { style: 'waltz' });
+    assert.ok(stock.text.startsWith('C Major, 96 BPM, 3/4\nIntro:\nC | Am | F | G\n'), stock.text);
+    // A chart that names no meter: the style brings it.
+    const song = await ok(s, 'project.fromChart', { text: 'Verse:\nC | Am | F | G\nChorus:\nF | G | C | C', style: 'waltz' });
+    const clock = (await ok(s, 'clocks.list', {})).clocks.find((c) => c.id === song.clock);
+    assert.deepEqual(clock.meter, { numerator: 3, denominator: 4 });
+    assert.equal(song.end, 8 * 3);
+    const parts = song.parts.map((x) => x.part);
+    assert.ok(parts.includes('beat') && parts.includes('afterbeats') && parts.includes('bass'), parts.join(' '));
+    assert.equal((await ok(s, 'markers.outline', {})).style, 'waltz');
+    // The song is in three, so the styles in four are refused, and one undo takes the meter back.
+    assert.equal((await s.rpc('project.restyle', { style: 'rock' })).error?.code, 1004);
+    await ok(s, 'project.undo', {});
+    const back = (await ok(s, 'clocks.list', {})).clocks.find((c) => c.id === song.clock);
+    assert.deepEqual(back.meter, { numerator: 4, denominator: 4 });
+    // In four a waltz writes nothing.
+    await ok(s, 'clocks.writeChords', { clock: song.clock, text: 'C | F' });
+    assert.equal((await s.rpc('clips.partsFromChords', { clock: song.clock, style: 'waltz' })).error?.code, 1004);
   }));
 
 test('a finished song is played in another style where it stands, and back in one undo', () =>

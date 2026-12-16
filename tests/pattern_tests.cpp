@@ -523,7 +523,7 @@ TEST_CASE("the stock beats keep their places: Backbeat second, fills last, names
         CHECK(std::find(names.begin(), names.end(), beat.name) == names.end());
         names.emplace_back(beat.name);
     }
-    CHECK(beats == 15);
+    CHECK(beats == 16);
 }
 
 TEST_CASE("every stock beat reads as one bar of drum notes with a kick or a rim in it") {

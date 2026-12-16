@@ -137,7 +137,7 @@ public:
         // The button shows the key in force where the playhead is.
         const auto [nowRoot, nowScale] = c.keyAt(std::max(0.0, c.quarter));
         const ScaleDef* def = findScale(nowScale);
-        juce::String keyText = def ? juce::String(kNoteNames[static_cast<size_t>(nowRoot)]) + " " + def->name : juce::String("No key");
+        juce::String keyText = def ? juce::String(signalbox::keyName(nowRoot, def->id)) : juce::String("No key");
         // A clock in a tuning says so with a mark; the tooltip names it.
         if (tuning_.active()) keyText += juce::String::fromUTF8(" \xe2\x89\x88");
         if (key_.getButtonText() != keyText) key_.setButtonText(keyText);
@@ -217,10 +217,16 @@ private:
             owner_.log("Can't link " + juce::String(id_) + " to " + juce::String(parent) + ": that would make a loop of links");
     }
 
+    // A root in the key menus: a black key under both its names, "A# / Bb".
+    static juce::String rootName(int root) {
+        const juce::String sharp = noteName(root), flat = noteName(root, true);
+        return sharp == flat ? sharp : sharp + " / " + flat;
+    }
+
     void showKeyMenu() {
         juce::PopupMenu m, roots, scales;
         const bool has = !keyScale_.empty();
-        for (int i = 0; i < 12; ++i) roots.addItem(100 + i, kNoteNames[static_cast<size_t>(i)], true, has && keyRoot_ == i);
+        for (int i = 0; i < 12; ++i) roots.addItem(100 + i, rootName(i), true, has && keyRoot_ == i);
         for (size_t i = 0; i < kScales.size(); ++i)
             scales.addItem(200 + static_cast<int>(i), kScales[i].name, true, keyScale_ == kScales[i].id);
         m.addSubMenu("Root", roots);
@@ -243,7 +249,7 @@ private:
         const auto [hereRoot, hereScale] = shape.keyAt(barStart_);
         juce::PopupMenu here, hereRoots, hereScales;
         for (int i = 0; i < 12; ++i)
-            hereRoots.addItem(300 + i, kNoteNames[static_cast<size_t>(i)], true, !hereScale.empty() && hereRoot == i);
+            hereRoots.addItem(300 + i, rootName(i), true, !hereScale.empty() && hereRoot == i);
         for (size_t i = 0; i < kScales.size(); ++i)
             hereScales.addItem(400 + static_cast<int>(i), kScales[i].name, true, hereScale == kScales[i].id);
         here.addSubMenu("Root", hereRoots);

@@ -138,6 +138,7 @@ struct SongStyle {
     ChordPart bass;
     const char* bassId;
     bool swung = false;  // the beat plays its eighths long-short, so the pitched tracks do too
+    bool three = false;  // three beats to the bar: only for a clock whose bars are three quarters long
 };
 const SongStyle kSongStyles[] = {
     {"rock", "Backbeat", ChordPart::Chords, "chords", ChordPart::BassFifths, "bassFifths"},
@@ -150,7 +151,10 @@ const SongStyle kSongStyles[] = {
     {"hiphop", "Boom bap", ChordPart::Chords, "chords", ChordPart::Bass, "bass"},
     {"shuffle", "Shuffle", ChordPart::Stabs, "stabs", ChordPart::BassWalk, "bassWalk", true},
     {"motown", "Motown", ChordPart::Stabs, "stabs", ChordPart::BassFifths, "bassFifths"},
+    {"waltz", "Waltz", ChordPart::Afterbeats, "afterbeats", ChordPart::Bass, "bass", false, true},
 };
+// A style in three belongs on bars of three quarters, and no other does.
+bool styleFitsBar(const SongStyle& style, double bar) { return style.three == (std::abs(bar - 3.0) < 1e-6); }
 }  // namespace
 
 namespace {
@@ -161,6 +165,7 @@ struct StockSong {
     int bpm;
     const char* verse;
     const char* chorus;
+    const char* meter = "4/4";
 };
 const StockSong kStockSongs[] = {
     {"rock", false, 120, "0: 7: 9:m 5:", "5: 0: 7: 7:"},
@@ -173,6 +178,7 @@ const StockSong kStockSongs[] = {
     {"hiphop", true, 90, "0:m 0:m 8: 10:", "5:m 0:m 8: 7:"},
     {"shuffle", false, 100, "0:7 0:7 0:7 0:7 5:7 5:7 0:7 0:7 7:7 5:7 0:7 7:7", "0:7 0:7 0:7 0:7 5:7 5:7 0:7 0:7 7:7 5:7 0:7 7:7"},
     {"motown", false, 112, "0: 9:m 5: 7:", "0: 5: 7: 5:"},
+    {"waltz", false, 96, "0: 9:m 5: 7:", "5: 7: 0: 0:", "3/4"},
 };
 }  // namespace
 
@@ -195,7 +201,9 @@ std::string Session::stockChart(const std::string& style, int root, std::string&
         return {};
     }
     if (root < 0) root = song->minor ? 9 : 0;
-    const auto named = [root](const char* tokens) {
+    // A chart in a flat key is written with flats.
+    const bool flats = keySpellsFlat(root, song->minor ? "minor" : "major");
+    const auto named = [root, flats](const char* tokens) {
         std::vector<std::string> out;
         std::string word;
         for (const char* at = tokens;; ++at) {
@@ -205,7 +213,7 @@ std::string Session::stockChart(const std::string& style, int root, std::string&
             }
             const auto colon = word.find(':');
             if (colon != std::string::npos)
-                out.push_back(std::string(kNoteNames[static_cast<size_t>((root + std::stoi(word.substr(0, colon))) % 12)]) + word.substr(colon + 1));
+                out.push_back(std::string(noteName(root + std::stoi(word.substr(0, colon)), flats)) + word.substr(colon + 1));
             word.clear();
             if (!*at) break;
         }
@@ -223,11 +231,17 @@ std::string Session::stockChart(const std::string& style, int root, std::string&
     };
     const auto verse = named(song->verse), chorus = named(song->chorus);
     const std::string home = verse.front();
-    std::string text = std::string(kNoteNames[static_cast<size_t>(root)]) + (song->minor ? " Minor, " : " Major, ") + std::to_string(song->bpm) + " BPM, 4/4\n";
+    std::string text = std::string(noteName(root, flats)) + (song->minor ? " Minor, " : " Major, ") + std::to_string(song->bpm) + " BPM, " + song->meter + "\n";
     text += "Intro:\n" + rows(verse, verse.size() - 4, false);
     for (int round = 0; round < 2; ++round) text += "Verse:\n" + rows(verse) + "Chorus:\n" + rows(chorus);
     text += "Outro:\n" + home + " | " + home + "\n";
     return text;
+}
+
+int Session::songStyleBeats(const std::string& style) {
+    for (const auto& s : kSongStyles)
+        if (style == s.id) return s.three ? 3 : 4;
+    return 4;
 }
 
 bool Session::songStyleSwings(const std::string& style) {
@@ -277,6 +291,14 @@ int Session::restyleSong(const std::string& clockId, const std::string& style, s
     if (clock->chords.empty()) {
         error = "The clock has no chords to play a style from";
         return -1;
+    }
+    {
+        const double bar = clock->map ? clock->map->meterAt(clock->chords.front().quarter).quartersPerBar() : 4.0;
+        if (!styleFitsBar(*how, bar)) {
+            error = how->three ? "A waltz is three beats to the bar, and this song is not in 3/4"
+                               : std::string("The ") + how->id + " style is four beats to the bar, and this song has three";
+            return -1;
+        }
     }
     const std::string was = songStyleInUse(clockId);
     if (was == how->id) {
@@ -457,6 +479,10 @@ std::vector<Session::ChordPartClip> Session::partsFromChords(const std::string& 
     if (!(to > from)) {
         const double last = std::max(from, clock->chords.back().quarter);
         to = clock->map ? clock->map->nextBarAtOrAfter(last + 1e-6) : last + bar;
+    }
+    if (how->three && !styleFitsBar(*how, bar)) {
+        error = "A waltz is three beats to the bar: set the meter to 3/4 first";
+        return written;
     }
     // The empty tracks, in order, sorted into drums, a bass and the rest.
     const auto named = [](const std::string& name, const std::vector<const char*>& words) {

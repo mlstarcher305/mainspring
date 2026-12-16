@@ -220,6 +220,11 @@ struct ClockInfo {
             if (k.quarter <= q + 1e-9) key = {k.root, k.scale};
         return key;
     }
+    // Whether names at a quarter are written with flats (see keySpellsFlat).
+    bool flatsAt(double q) const {
+        const auto key = keyAt(q);
+        return keySpellsFlat(key.first, key.second);
+    }
 };
 
 struct TransportInfo {
@@ -998,6 +1003,11 @@ public:
                                                const std::string& beat = {}, const std::string& style = {});
     static std::vector<std::string> songStyles();
     static bool songStyleSwings(const std::string& style);
+    // "waltz" (the Waltz beat, the chord on beats two and three, the root
+    // on one) is the style in three: it is refused unless the clock's bars
+    // are three quarters long, and restyleSong refuses the other styles on
+    // such a clock. songStyleBeats gives 3 for it and 4 for the rest.
+    static int songStyleBeats(const std::string& style);
     // A chord chart to start from when there is none: a first line with the
     // key, a tempo that suits the style and 4/4, then Intro, Verse, Chorus,
     // Verse, Chorus and Outro with a progression the style is known for
@@ -2249,6 +2259,14 @@ private:
         int keyRoot = 0;
         std::string keyScale;  // a scale id; empty = no key
         std::vector<KeyChange> keyChanges;  // sorted, quarter > 0
+        // Whether names at a quarter are written with flats (see keySpellsFlat).
+        bool flatsAt(double q) const {
+            int root = keyRoot;
+            std::string_view scale = keyScale;
+            for (const auto& k : keyChanges)
+                if (k.quarter <= q + 1e-9) root = k.root, scale = k.scale;
+            return keySpellsFlat(root, scale);
+        }
         Tuning tuning;
         std::vector<ChordPoint> chords;  // sorted by quarter
         void rebuildMap();

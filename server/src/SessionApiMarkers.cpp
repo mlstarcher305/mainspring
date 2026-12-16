@@ -165,7 +165,7 @@ void SessionApi::bindMarkers() {
             const auto key = c.keyAt(0.0);
             const ScaleDef* scale = findScale(key.second);
             text += "Clock " + c.id + ": " + number(c.bpm) + " BPM, " + std::to_string(c.numerator) + "/" + std::to_string(c.denominator) +
-                    (scale ? std::string(", ") + kNoteNames[static_cast<size_t>(((key.first % 12) + 12) % 12)] + " " + scale->name : ", no key") +
+                    (scale ? ", " + keyName(key.first, scale->id) : std::string(", no key")) +
                     (c.chords.empty() ? "" : ", " + std::to_string(c.chords.size()) + (c.chords.size() == 1 ? " chord" : " chords")) + ".\n";
         }
         int clips = 0;
@@ -348,7 +348,7 @@ void SessionApi::bindMarkers() {
                 add("noChords", "Clock " + c.id + " has no chords written, though its parts play notes.", json{{"clock", c.id}},
                     "clocks.chordsFromParts");
             if (scale && c.keyChanges.empty()) {
-                const std::string keyName = std::string(kNoteNames[static_cast<size_t>(((key.first % 12) + 12) % 12)]) + " " + scale->name;
+                const std::string keyName = signalbox::keyName(key.first, scale->id);
                 for (const auto& [t, held] : parts) {
                     double in = 0.0, all = 0.0;
                     for (int pc = 0; pc < 12; ++pc) {
@@ -409,6 +409,42 @@ void SessionApi::bindMarkers() {
                 if (most >= 3 && sections.front().tracks.size() == most && lower.rfind("intro", 0) != 0)
                     add("abruptStart", "The song starts with all " + std::to_string(most) + " parts at once: nothing leads into it.", json::object(),
                         "markers.addIntro");
+            }
+            // A chorus over the very chords the verse has: the first of each by name, bar for bar.
+            {
+                const auto firstNamed = [&](std::initializer_list<const char*> words) -> const Session::SectionOutline* {
+                    for (const auto& s : sections) {
+                        std::string lower;
+                        for (char ch : s.name) lower += static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+                        for (const char* w : words)
+                            if (lower.rfind(w, 0) == 0 && !s.chords.empty()) return &s;
+                    }
+                    return nullptr;
+                };
+                const auto barsOf = [](const std::string& chords) {
+                    std::vector<std::string> out;
+                    for (size_t from = 0; from <= chords.size();) {
+                        size_t to = chords.find(" | ", from);
+                        if (to == std::string::npos) to = chords.size();
+                        out.push_back(chords.substr(from, to - from));
+                        from = to + 3;
+                    }
+                    return out;
+                };
+                const auto* verse = firstNamed({"verse"});
+                const auto* chorus = firstNamed({"chorus", "refrain", "hook"});
+                if (verse && chorus && !chorus->marker.empty()) {
+                    const auto a = barsOf(verse->chords), b = barsOf(chorus->chords);
+                    const size_t n = std::min(a.size(), b.size());
+                    bool same = n >= 2, moves = false;
+                    for (size_t i = 0; i < n; ++i) {
+                        same = same && a[i] == b[i];
+                        moves = moves || a[i] != a[0];
+                    }
+                    if (same && moves)
+                        add("sameChords", chorus->name + " has the same chords as " + verse->name + ", bar for bar.", json{{"marker", chorus->marker}},
+                            "markers.setChords");
+                }
             }
             // A verse that comes round again exactly as it was the first time.
             {
@@ -630,6 +666,14 @@ void SessionApi::bindMarkers() {
                 } catch (const std::exception&) {
                 }
             }
+        }
+        // A waltz is in three: a chart whose first line names no meter gets 3/4 before its bars are counted.
+        if (Session::songStyleBeats(style) == 3) {
+            int root = -1, numerator = 0, denominator = 0;
+            std::string scale;
+            double bpm = 0.0;
+            Session::chartHeader(text, root, scale, bpm, numerator, denominator);
+            if (numerator == 0) session_.setMeter(clockId, 3, 4);
         }
         const bool written = session_.writeChordChart(clockId, text, 0.0, ids, end, error, true, true);
         json parts = json::array();

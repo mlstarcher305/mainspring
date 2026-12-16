@@ -358,7 +358,7 @@ std::vector<Session::SectionOutline> Session::songOutline(const std::string& clo
             const int shown = std::min(section.bars, 64);
             std::string held;
             for (const auto& chord : c->chords)
-                if (chord.quarter <= barQuarter(first) + 1e-6) held = chordName(chord.root, chord.type, chord.bass);
+                if (chord.quarter <= barQuarter(first) + 1e-6) held = chordName(chord.root, chord.type, chord.bass, c->flatsAt(chord.quarter));
             for (int b = first; b < first + shown; ++b) {
                 const double a = barQuarter(b), z = barQuarter(b + 1);
                 std::string text;
@@ -366,7 +366,7 @@ std::vector<Session::SectionOutline> Session::songOutline(const std::string& clo
                     if (chord.quarter < a - 1e-6 || chord.quarter >= z - 1e-6) continue;
                     // A chord that starts after the bar line follows the one held into the bar.
                     if (text.empty() && chord.quarter > a + 1e-6 && !held.empty()) text = held;
-                    held = chordName(chord.root, chord.type, chord.bass);
+                    held = chordName(chord.root, chord.type, chord.bass, c->flatsAt(chord.quarter));
                     text += (text.empty() ? "" : " ") + held;
                 }
                 if (text.empty()) text = held;
@@ -416,7 +416,7 @@ std::string Session::chordChart(const std::string& clock, bool numerals) const {
             const auto key = info.keyAt(chord.quarter);
             if (const ScaleDef* scale = key.second.empty() ? nullptr : findScale(key.second)) name = chordNumeral(chord, key.first, scale->mask);
         }
-        return name.empty() ? chordName(chord.root, chord.type, chord.bass) : name;
+        return name.empty() ? chordName(chord.root, chord.type, chord.bass, info.flatsAt(chord.quarter)) : name;
     };
     // First bar and bar count of each section; the whole chord lane when the song has none.
     struct Part {
@@ -435,7 +435,7 @@ std::string Session::chordChart(const std::string& clock, bool numerals) const {
         std::string bpm = std::to_string(std::round(info.bpm * 100.0) / 100.0);
         bpm.erase(bpm.find_last_not_of('0') + 1);
         if (!bpm.empty() && bpm.back() == '.') bpm.pop_back();
-        if (scale) text += std::string(kNoteNames[static_cast<size_t>(((key.first % 12) + 12) % 12)]) + " " + scale->name + ", ";
+        if (scale) text += keyName(key.first, scale->id) + ", ";
         text += bpm + " BPM, " + std::to_string(info.numerator) + "/" + std::to_string(info.denominator) + "\n";
     }
     for (const auto& part : parts) {

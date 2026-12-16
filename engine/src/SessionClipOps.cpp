@@ -508,7 +508,7 @@ bool Session::describeClip(const std::string& trackId, const std::string& clipId
             }
             if (all > 0.0) {
                 out.outside = static_cast<int>(std::lround(100.0 * (all - in) / all));
-                const std::string keyName = std::string(kNoteNames[static_cast<size_t>(((keyRoot % 12) + 12) % 12)]) + " " + key->name;
+                const std::string keyName = signalbox::keyName(keyRoot, key->id);
                 out.text += out.outside == 0 ? " Every note is in " + keyName + "."
                                              : " " + std::to_string(out.outside) + " percent of its note time is outside " + keyName + ".";
             }

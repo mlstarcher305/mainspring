@@ -46,6 +46,22 @@ inline constexpr std::array<ScaleDef, 14> kScales = {{
 
 
 inline constexpr std::array<const char*, 12> kNoteNames = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+inline constexpr std::array<const char*, 12> kFlatNoteNames = {"C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"};
+
+// Whether a key is written with flats: F, Bb, Eb, Ab and Db when its scale has a major third, D, G, C, F,
+// Bb and Eb when it has a minor one. Every other key, and no key (mask 0), is written with sharps.
+inline constexpr bool keySpellsFlat(int root, uint16_t mask) {
+    if (mask == 0 || mask == 0x0FFF) return false;
+    const int r = ((root % 12) + 12) % 12;
+    const bool minor = (mask & (1u << 3)) != 0 && (mask & (1u << 4)) == 0;
+    return minor ? (r == 2 || r == 7 || r == 0 || r == 5 || r == 10 || r == 3) : (r == 5 || r == 10 || r == 3 || r == 8 || r == 1);
+}
+
+// A note's name, 0-11 or any pitch, with a flat or a sharp.
+inline constexpr const char* noteName(int pitch, bool flats = false) {
+    const auto at = static_cast<size_t>(((pitch % 12) + 12) % 12);
+    return flats ? kFlatNoteNames[at] : kNoteNames[at];
+}
 
 // Chords by name, for the chords along a clock.
 struct ChordDef {
@@ -106,12 +122,13 @@ struct ChordPoint {
 };
 
 // As written on a chart: "F#m7", "C/E", "N.C.".
-inline std::string chordName(int root, std::string_view type, int bass = -1) {
+// With `flats` the black keys are written as flats ("Bbm7"), as a flat key's chart has them.
+inline std::string chordName(int root, std::string_view type, int bass = -1, bool flats = false) {
     const ChordDef* def = findChord(type);
     if (!def) return {};
     if (def->mask == 0) return def->suffix;
-    std::string name = std::string(kNoteNames[static_cast<size_t>(((root % 12) + 12) % 12)]) + def->suffix;
-    if (bass >= 0 && bass % 12 != ((root % 12) + 12) % 12) name += std::string("/") + kNoteNames[static_cast<size_t>(bass % 12)];
+    std::string name = std::string(noteName(root, flats)) + def->suffix;
+    if (bass >= 0 && bass % 12 != ((root % 12) + 12) % 12) name += std::string("/") + noteName(bass, flats);
     return name;
 }
 
@@ -161,6 +178,18 @@ inline const ScaleDef* findScale(std::string_view id) {
     for (const auto& s : kScales)
         if (id == s.id) return &s;
     return nullptr;
+}
+
+// The same for a scale by its id; an id that is not a scale is "no key".
+inline bool keySpellsFlat(int root, std::string_view scale) {
+    const ScaleDef* def = findScale(scale);
+    return def && keySpellsFlat(root, def->mask);
+}
+
+// A key as written: "Bb Major", "F# Minor". Empty for an id that is not a scale.
+inline std::string keyName(int root, std::string_view scale) {
+    const ScaleDef* def = findScale(scale);
+    return def ? std::string(noteName(root, keySpellsFlat(root, def->mask))) + " " + def->name : std::string();
 }
 
 // Is `pitch` one of the notes of the scale `mask` on `root`? A mask of 0

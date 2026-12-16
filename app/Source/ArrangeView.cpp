@@ -318,7 +318,7 @@ public:
                 g.fillRoundedRectangle(box, 3.0f);
             }
             g.setColour(rest ? t.textDim : t.text);
-            if (box.getWidth() > 14) g.drawText(juce::String(chordName(c.root, c.type, c.bass)), box.reduced(5, 0), juce::Justification::centredLeft, true);
+            if (box.getWidth() > 14) g.drawText(juce::String(chordName(c.root, c.type, c.bass, clock->flatsAt(c.quarter))), box.reduced(5, 0), juce::Justification::centredLeft, true);
         }
         // Key changes: a line where each takes over and its name, when no chord's name is in the way.
         g.setFont(t.font(t.smallFontSize - 1.0f, false));
@@ -329,7 +329,7 @@ public:
             g.setColour(t.accent);
             g.fillRect(x - 1.0f, 0.0f, 2.0f, static_cast<float>(getHeight()) - 1.0f);
             const ScaleDef* scale = findScale(k.scale);
-            const juce::String name = scale ? juce::String(kNoteNames[static_cast<size_t>(k.root)]) + " " + scale->name : juce::String("No key");
+            const juce::String name = scale ? juce::String(signalbox::keyName(k.root, scale->id)) : juce::String("No key");
             const float width = juce::GlyphArrangement::getStringWidth(g.getCurrentFont(), "Key: " + name) + 8.0f;
             // The name goes after the line, past the name of a chord that starts there, if it fits before the next chord.
             float left = x + 5.0f, nextStart = static_cast<float>(getWidth()) + width;
@@ -340,7 +340,7 @@ public:
                     continue;
                 }
                 const float nameEnd = cx + 12.0f + juce::GlyphArrangement::getStringWidth(t.font(t.smallFontSize, true),
-                                                                                         juce::String(chordName(c.root, c.type, c.bass)));
+                                                                                         juce::String(chordName(c.root, c.type, c.bass, clock->flatsAt(c.quarter))));
                 left = std::max(left, nameEnd);
             }
             if (left + width > nextStart) continue;
@@ -509,8 +509,8 @@ public:
                 bool inKey = true;
                 const std::string numeral = chordNumeral(c, key.first, scale->mask, &inKey);
                 if (!numeral.empty())
-                    return juce::String(chordName(c.root, c.type, c.bass)) + " is " + juce::String::fromUTF8(numeral.c_str()) + " in " +
-                           juce::String(kNoteNames[static_cast<size_t>(key.first)]) + " " + scale->name +
+                    return juce::String(chordName(c.root, c.type, c.bass, keySpellsFlat(key.first, scale->mask))) + " is " + juce::String::fromUTF8(numeral.c_str()) + " in " +
+                           juce::String(signalbox::keyName(key.first, scale->id)) +
                            (inKey ? "" : ", with notes from outside the key");
             }
         }
@@ -569,17 +569,17 @@ private:
                 if (!triads.empty()) {
                     juce::PopupMenu keyMenu;
                     for (const auto& c : triads) {
-                        keyMenu.addItem(700 + static_cast<int>(inKey.size()), chordName(c.root, c.type), true,
+                        keyMenu.addItem(700 + static_cast<int>(inKey.size()), chordName(c.root, c.type, -1, keySpellsFlat(key.first, scale->mask)), true,
                                         !adding && now.root == c.root && now.type == c.type);
                         inKey.push_back(c);
                     }
                     keyMenu.addSeparator();
                     for (const auto& c : sevenths) {
-                        keyMenu.addItem(700 + static_cast<int>(inKey.size()), chordName(c.root, c.type), true,
+                        keyMenu.addItem(700 + static_cast<int>(inKey.size()), chordName(c.root, c.type, -1, keySpellsFlat(key.first, scale->mask)), true,
                                         !adding && now.root == c.root && now.type == c.type);
                         inKey.push_back(c);
                     }
-                    m.addSubMenu("In " + juce::String(kNoteNames[static_cast<size_t>(key.first)]) + " " + scale->name, keyMenu);
+                    m.addSubMenu("In " + juce::String(signalbox::keyName(key.first, scale->id)), keyMenu);
                     // Stock progressions in that key, a bar a chord from this chord on (ids 800 and up).
                     juce::PopupMenu stock;
                     for (const auto& progression : progressions()) {
@@ -599,16 +599,16 @@ private:
         for (int r = 0; r < 12; ++r) {
             juce::PopupMenu types;
             for (size_t k = 0; k + 1 < kChords.size(); ++k)
-                types.addItem(1000 + r * 100 + static_cast<int>(k), juce::String(chordName(r, kChords[k].id)) + "   " + kChords[k].name, true,
+                types.addItem(1000 + r * 100 + static_cast<int>(k), juce::String(chordName(r, kChords[k].id, -1, clock->flatsAt(now.quarter))) + "   " + kChords[k].name, true,
                               !adding && now.root == r && now.type == kChords[k].id);
-            m.addSubMenu(kNoteNames[static_cast<size_t>(r)], types, true, nullptr, !adding && now.root == r && now.type != "none");
+            m.addSubMenu(noteName(r, clock->flatsAt(now.quarter)), types, true, nullptr, !adding && now.root == r && now.type != "none");
         }
         if (!adding && now.type != "none") {
             // A slash chord: another note underneath ("C/E").
             juce::PopupMenu bass;
             bass.addItem(500, "The root", true, now.bass < 0);
             for (int n = 0; n < 12; ++n)
-                if (n != now.root) bass.addItem(501 + n, kNoteNames[static_cast<size_t>(n)], true, now.bass == n);
+                if (n != now.root) bass.addItem(501 + n, noteName(n, clock->flatsAt(now.quarter)), true, now.bass == n);
             m.addSubMenu("Bass note", bass, true, nullptr, now.bass >= 0);
         }
         std::vector<ChordSwap> swaps;
@@ -617,12 +617,12 @@ private:
             swaps = chordSwaps(now);
             juce::PopupMenu swap;
             for (size_t k = 0; k < swaps.size(); ++k)
-                swap.addItem(900 + static_cast<int>(k), juce::String(chordName(swaps[k].root, swaps[k].type)) + "   " + swaps[k].what);
+                swap.addItem(900 + static_cast<int>(k), juce::String(chordName(swaps[k].root, swaps[k].type, -1, clock->flatsAt(now.quarter))) + "   " + swaps[k].what);
             m.addSubMenu("Swap for", swap, !swaps.empty() && !owner_.locked_);
             auto tried = chords;
             const int lead = leadIntoNext(tried, static_cast<size_t>(index));
             m.addItem(860, lead < 0 ? juce::String("Lead into the next chord")
-                                    : "Lead into the next chord with " + juce::String(chordName(tried[static_cast<size_t>(lead)].root, "7")),
+                                    : "Lead into the next chord with " + juce::String(chordName(tried[static_cast<size_t>(lead)].root, "7", -1, clock->flatsAt(now.quarter))),
                       lead >= 0 && !owner_.locked_);
         }
         m.addSeparator();
@@ -5330,12 +5330,12 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
         bool blank = !state_.tracks.empty();
         for (const auto& t : state_.tracks) blank = blank && t.clips.empty();
         if (blank) {
-            // The same chart in ten feels: the beat, what the chord player does and how the bass moves.
+            // The same chart in eleven feels: the beat, what the chord player does and how the bass moves.
             juce::PopupMenu styles;
             const std::pair<const char*, const char*> kStyles[] = {{"As a rock song", "rock"},   {"As a ballad", "ballad"}, {"As a disco track", "disco"},
                                                                    {"As a reggae tune", "reggae"}, {"As a bossa nova", "bossa"}, {"As a swing tune", "swing"},
                                                                    {"As a house track", "house"}, {"As a hip-hop beat", "hiphop"}, {"As a shuffle", "shuffle"},
-                                                                   {"As a Motown song", "motown"}};
+                                                                   {"As a Motown song", "motown"}, {"As a waltz", "waltz"}};
             for (const auto& [label, id] : kStyles)
                 styles.addItem(label, [safe, style = juce::String(id)] {
                     if (!safe) return;
@@ -5370,9 +5370,9 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
                 const std::pair<const char*, const char*> kStyles[] = {{"A rock song", "rock"},   {"A ballad", "ballad"}, {"A disco track", "disco"},
                                                                        {"A reggae tune", "reggae"}, {"A bossa nova", "bossa"}, {"A swing tune", "swing"},
                                                                        {"A house track", "house"},   {"A hip-hop beat", "hiphop"}, {"A shuffle", "shuffle"},
-                                                                       {"A Motown song", "motown"}};
+                                                                       {"A Motown song", "motown"},  {"A waltz", "waltz"}};
                 for (const auto& [label, id] : kStyles)
-                    styles.addItem(label, now != id, now == id, [safe, clock, style = std::string(id)] {
+                    styles.addItem(label, now != id && Session::songStyleBeats(id) == Session::songStyleBeats(now), now == id, [safe, clock, style = std::string(id)] {
                         if (!safe) return;
                         std::vector<Session::ChordPartClip> changed;
                         std::string error;
