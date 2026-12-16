@@ -662,7 +662,15 @@ void SessionApi::bindMarkers() {
         const bool band = p.value("band", false) && players < 3;
         if (!canPlay && !band) throw ApiError(errc::InvalidValue, "No track on clock " + clockId + " holds MIDI clips: add tracks, or start from a template", json{{"clock", clockId}});
         const std::string text = p["text"].get<std::string>();
-        const std::string style = p.value("style", std::string("rock"));
+        // No style named: the one the chart's meter asks for (a chart in 3/4 is a waltz), else rock.
+        std::string style = p.value("style", std::string());
+        if (style.empty()) {
+            int root = -1, numerator = 0, denominator = 0;
+            std::string scale;
+            double bpm = 0.0;
+            Session::chartHeader(text, root, scale, bpm, numerator, denominator);
+            style = Session::songStyleForMeter(numerator, denominator);
+        }
         std::string error;
         std::vector<std::string> ids;
         double end = 0.0;
@@ -735,6 +743,7 @@ void SessionApi::bindMarkers() {
         done["clock"] = clockId;
         done["markers"] = made;
         done["parts"] = parts;
+        done["style"] = style;
         done["end"] = end;
         done["added"] = added;
         done["effects"] = effects;

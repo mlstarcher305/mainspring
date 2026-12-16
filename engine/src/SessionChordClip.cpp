@@ -329,6 +329,19 @@ int Session::songStyleBeats(const std::string& style) {
     return 4;
 }
 
+bool Session::songStyleFitsMeter(const std::string& style, int numerator, int denominator) {
+    for (const auto& s : kSongStyles)
+        if (style == s.id) return numerator > 0 && denominator > 0 && styleFitsBar(s, Meter{numerator, denominator});
+    return false;
+}
+
+std::string Session::songStyleForMeter(int numerator, int denominator) {
+    if (numerator > 0 && denominator > 0)
+        for (const auto& s : kSongStyles)
+            if (s.beats != 4 && styleFitsBar(s, Meter{numerator, denominator})) return s.id;
+    return "rock";
+}
+
 bool Session::songStyleSwings(const std::string& style) {
     for (const auto& s : kSongStyles)
         if (style == s.id) return s.swung;

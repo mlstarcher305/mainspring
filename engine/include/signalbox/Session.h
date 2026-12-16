@@ -1020,6 +1020,12 @@ public:
     // eighths) belongs in 6/8 the same way. songStyleBeats gives 3 for
     // the waltz, 6 for six eight and 4 for the rest.
     static int songStyleBeats(const std::string& style);
+    // Whether a style plays in a meter (a waltz only in 3/4, the styles in
+    // four in any bar that is not three quarters long), and the style to
+    // reach for when a chart names its meter and no style: waltz for 3/4,
+    // sixeight for 6/8, twelveeight for 12/8, rock for the rest.
+    static bool songStyleFitsMeter(const std::string& style, int numerator, int denominator);
+    static std::string songStyleForMeter(int numerator, int denominator);
     // A chord chart to start from when there is none: a first line with the
     // key, a tempo that suits the style and 4/4, then Intro, Verse, Chorus,
     // Verse, Chorus and Outro with a progression the style is known for

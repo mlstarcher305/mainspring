@@ -5341,8 +5341,13 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
                                                                    {"As a house track", "house"}, {"As a hip-hop beat", "hiphop"}, {"As a shuffle", "shuffle"},
                                                                    {"As a Motown song", "motown"}, {"As a funk tune", "funk"}, {"As a reggaeton track", "reggaeton"}, {"As a trap beat", "trap"},
                                                                    {"As a waltz", "waltz"}, {"As a 6/8 ballad", "sixeight"}, {"As a slow blues in 12/8", "twelveeight"}};
+            // A chart whose first line names its meter is offered only the feels that play in it.
+            int chartRoot = -1, chartNum = 0, chartDen = 0;
+            std::string chartScale;
+            double chartBpm = 0.0;
+            Session::chartHeader(juce::SystemClipboard::getTextFromClipboard().toStdString(), chartRoot, chartScale, chartBpm, chartNum, chartDen);
             for (const auto& [label, id] : kStyles)
-                styles.addItem(label, [safe, style = juce::String(id)] {
+                styles.addItem(label, chartNum == 0 || Session::songStyleFitsMeter(id, chartNum, chartDen), false, [safe, style = juce::String(id)] {
                     if (!safe) return;
                     safe->host_.songFromChart(juce::SystemClipboard::getTextFromClipboard(), style);
                     safe->repaint();

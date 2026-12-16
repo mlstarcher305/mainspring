@@ -548,6 +548,24 @@ test('a song played in another style can take that style\'s tempo, in the same u
     assert.equal(trap.bpm, 100);
   }));
 
+test('a chart that names its meter and no style gets the style that plays in it', () =>
+  withServer([], async (s) => {
+    const rows = [['3/4', 'waltz', 'Waltz'], ['6/8', 'sixeight', 'Six eight'], ['12/8', 'twelveeight', 'Slow blues'], ['4/4', 'rock', 'Backbeat'], ['5/4', 'rock', 'Backbeat']];
+    for (const [meter, style, beat] of rows) {
+      await ok(s, 'project.new', {});
+      const song = await ok(s, 'project.fromChart', { text: `C Major, 100 BPM, ${meter}\nVerse:\nC | Am | F | G\nChorus:\nF | G | C | C`, band: true });
+      assert.equal(song.style, style, meter);
+      assert.equal((await ok(s, 'markers.outline', {})).style, style, meter);
+      const drums = song.parts.find((x) => x.part === 'beat').track;
+      assert.ok((await ok(s, 'tracks.get', { track: drums })).clips.some((c) => c.name === beat), meter);
+    }
+    // No first line: rock, and a style that is named is the one used.
+    await ok(s, 'project.new', {});
+    assert.equal((await ok(s, 'project.fromChart', { text: 'Verse:\nC | Am | F | G', band: true })).style, 'rock');
+    await ok(s, 'project.new', {});
+    assert.equal((await ok(s, 'project.fromChart', { text: 'Verse:\nC | Am | F | G', style: 'bossa', band: true })).style, 'bossa');
+  }));
+
 test('the styles list says what each one plays and what its chart starts with', () =>
   withServer([], async (s) => {
     const { styles } = await ok(s, 'project.styles', {});

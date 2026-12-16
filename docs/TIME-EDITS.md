@@ -404,7 +404,10 @@ project whose tracks are still empty (a template just opened): the chart and its
 gives it. It is refused
 when a track on the clock already has a clip or the chart cannot be read. In the app it is **Sketch a song
 from the chord chart on the clipboard** on the timeline's right-click menu, offered while no track has a
-clip, and there it brings the players too. The guide [Sketch a song](guides/sketch-a-song.md) walks
+clip, and there it brings the players too. A chart whose first line names its meter is offered only the
+feels that play in it (a chart in 3/4 only the waltz; the others are greyed out), and over the API a call
+without `style` takes the one the meter asks for (`waltz` for 3/4, `sixeight` for 6/8, `twelveeight` for
+12/8, `rock` otherwise) and returns it as `style`. The guide [Sketch a song](guides/sketch-a-song.md) walks
 through the same steps one by one.
 
 With `band: true` the project needs no tracks of its own. When fewer than three tracks on the clock hold
