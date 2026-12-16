@@ -524,6 +524,20 @@ TEST_CASE("the stock beats keep their places: Backbeat second, fills last, names
         names.emplace_back(beat.name);
     }
     CHECK(beats == 19);
+    // Each beat is offered for the bars counted its way; a fill for every bar.
+    const auto fits = [](int numerator, int denominator) {
+        std::vector<std::string> out;
+        for (const auto& beat : kStarterBeats)
+            if (!beat.fill && beatFitsMeter(beat, numerator, denominator)) out.emplace_back(beat.name);
+        return out;
+    };
+    CHECK(fits(3, 4) == std::vector<std::string>{"Waltz"});
+    CHECK(fits(6, 8) == std::vector<std::string>{"Six eight"});
+    CHECK(fits(12, 8) == std::vector<std::string>{"Twelve-eight", "Slow blues"});
+    CHECK(fits(4, 4).size() == 15);
+    CHECK(fits(5, 4).size() == 15);
+    for (const auto& beat : kStarterBeats)
+        if (beat.fill) CHECK(beatFitsMeter(beat, 6, 8));
 }
 
 TEST_CASE("the fills for bars in three, 6/8 and 12/8 are a bar of drum notes that ends busy") {

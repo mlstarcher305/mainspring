@@ -60,6 +60,11 @@ The four fills are written again for bars that are not in four. On a clock in 3/
 that writes a fill (**Add a beat here**, **Change the beat to**, **A fill every**, and **Add a drum fill**
 on a marker) writes the one for that meter: three beats long in a waltz, in triplets in a slow blues.
 
+The beats themselves are counted in four, except Waltz (three beats, for 3/4), Six eight (for 6/8) and
+Twelve-eight and Slow blues (for 12/8). **Add a beat here** and **Change the beat to** grey out the beats
+that are counted another way than the bar they would go in, so a clock in 6/8 offers Six eight and the
+fills, and a bar in four offers everything but those four.
+
 ## A count-in
 
 **Start the song with a count-in**, on the timeline's right-click menu, puts one bar or two in front of
