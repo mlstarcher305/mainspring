@@ -461,6 +461,13 @@ test('a style has three charts to start from, and each sketches a whole song', (
       assert.ok(song.parts.length >= 3);
     }
     assert.equal(new Set(texts).size, 3);
+    // With a bridge: eight bars somewhere else and a third chorus.
+    const long = await ok(s, 'project.stockChart', { style: 'ballad', bridge: true });
+    assert.match(long.text, /Bridge:\nAm \| F \| Dm \| G\nAm \| F \| Dm \| G\nChorus:\n/);
+    await ok(s, 'project.new', {});
+    const whole = await ok(s, 'project.fromChart', { text: long.text, style: 'ballad', band: true });
+    assert.equal(whole.end, (4 + 48 + 2) * 4);
+    assert.deepEqual((await ok(s, 'markers.outline', {})).sections.map((x) => x.name), ['Intro', 'Verse', 'Chorus', 'Verse', 'Chorus', 'Bridge', 'Chorus', 'Outro']);
     // Past the last it starts over.
     const again = await ok(s, 'project.stockChart', { style: 'ballad', variation: 3 });
     assert.equal(again.variation, 0);
@@ -482,6 +489,20 @@ test('a 6/8 ballad: the chart is read in 6/8 and the keys roll the chord in eigh
     // A waltz is for 3/4, so it is refused here, and so is a style in four.
     assert.equal((await s.rpc('project.restyle', { style: 'waltz' })).error?.code, 1004);
     assert.equal((await s.rpc('project.restyle', { style: 'rock' })).error?.code, 1004);
+  }));
+
+test('a slow blues: twelve bars in 12/8 from scratch', () =>
+  withServer([], async (s) => {
+    await ok(s, 'project.new', {});
+    const stock = await ok(s, 'project.stockChart', { style: 'twelveeight', root: 9 });
+    assert.ok(stock.text.startsWith('A Major, 90 BPM, 12/8\nIntro:\nE7 | D7 | A7 | E7\nVerse:\nA7 | D7 | A7 | A7\n'), stock.text);
+    const song = await ok(s, 'project.fromChart', { text: stock.text, style: 'twelveeight', band: true });
+    const clock = (await ok(s, 'clocks.list', {})).clocks.find((c) => c.id === song.clock);
+    assert.deepEqual(clock.meter, { numerator: 12, denominator: 8 });
+    assert.equal(clock.bpm, 90);
+    assert.equal(song.end, (4 + 48 + 2) * 6);
+    assert.equal((await ok(s, 'markers.outline', {})).style, 'twelveeight');
+    assert.equal((await s.rpc('project.restyle', { style: 'shuffle' })).error?.code, 1004);
   }));
 
 test('a finished song is played in another style where it stands, and back in one undo', () =>

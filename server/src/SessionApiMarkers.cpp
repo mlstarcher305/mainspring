@@ -673,7 +673,7 @@ void SessionApi::bindMarkers() {
             std::string scale;
             double bpm = 0.0;
             Session::chartHeader(text, root, scale, bpm, numerator, denominator);
-            if (numerator == 0) session_.setMeter(clockId, beats, beats == 6 ? 8 : 4);
+            if (numerator == 0) session_.setMeter(clockId, beats, beats >= 6 ? 8 : 4);
         }
         const bool written = session_.writeChordChart(clockId, text, 0.0, ids, end, error, true, true);
         json parts = json::array();
@@ -710,7 +710,7 @@ void SessionApi::bindMarkers() {
         const std::string style = p.value("style", std::string("rock"));
         std::string error;
         const int variation = p.value("variation", 0);
-        const std::string text = Session::stockChart(style, p.value("root", -1), error, variation);
+        const std::string text = Session::stockChart(style, p.value("root", -1), error, variation, p.value("bridge", false));
         if (text.empty()) throw ApiError(errc::InvalidValue, error);
         const int count = std::max(1, Session::stockChartCount(style));
         return json{{"style", style}, {"text", text}, {"variation", variation % count}, {"variations", count}};

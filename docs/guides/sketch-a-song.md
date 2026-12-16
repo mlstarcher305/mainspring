@@ -164,9 +164,9 @@ console.log(song.added);   // the tracks it made, e.g. ['t3', 't4', 't5', 't6', 
 ```
 
 The same chart can come out in another feel. `style` is `rock` (the default), `ballad`, `disco`, `reggae`,
-`bossa`, `swing`, `house`, `hiphop`, `shuffle`, `motown`, `waltz` or `sixeight`: each brings its own beat,
+`bossa`, `swing`, `house`, `hiphop`, `shuffle`, `motown`, `waltz`, `sixeight` or `twelveeight`: each brings its own beat,
 its own way of playing the chords and its own bass line, `swing` and `shuffle` swing the eighths as well,
-`waltz` puts the song in 3/4 and `sixeight` in 6/8.
+`waltz` puts the song in 3/4, `sixeight` in 6/8 and `twelveeight` (a slow blues) in 12/8.
 
 ```js
 const tune = await sb.project.fromChart({ text: chart, band: true, style: 'swing' });
@@ -186,7 +186,8 @@ await sb.project.fromChart({ text, style: 'reggae', band: true });
 ```
 
 Each style has three progressions. `variation: 1` or `2` gives another song in the same key, tempo and meter,
-and the result's `variations` says how many there are.
+and the result's `variations` says how many there are. `bridge: true` adds an eight-bar Bridge and a third
+Chorus before the Outro.
 
 Changed your mind once the song is there? `project.restyle` plays the finished song in another style where
 it stands (in the app: **Play the song as**, on the same menu):

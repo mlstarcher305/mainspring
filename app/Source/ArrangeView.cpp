@@ -5334,12 +5334,12 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
         bool blank = !state_.tracks.empty();
         for (const auto& t : state_.tracks) blank = blank && t.clips.empty();
         if (blank) {
-            // The same chart in twelve feels: the beat, what the chord player does and how the bass moves.
+            // The same chart in thirteen feels: the beat, what the chord player does and how the bass moves.
             juce::PopupMenu styles;
             const std::pair<const char*, const char*> kStyles[] = {{"As a rock song", "rock"},   {"As a ballad", "ballad"}, {"As a disco track", "disco"},
                                                                    {"As a reggae tune", "reggae"}, {"As a bossa nova", "bossa"}, {"As a swing tune", "swing"},
                                                                    {"As a house track", "house"}, {"As a hip-hop beat", "hiphop"}, {"As a shuffle", "shuffle"},
-                                                                   {"As a Motown song", "motown"}, {"As a waltz", "waltz"}, {"As a 6/8 ballad", "sixeight"}};
+                                                                   {"As a Motown song", "motown"}, {"As a waltz", "waltz"}, {"As a 6/8 ballad", "sixeight"}, {"As a slow blues in 12/8", "twelveeight"}};
             for (const auto& [label, id] : kStyles)
                 styles.addItem(label, [safe, style = juce::String(id)] {
                     if (!safe) return;
@@ -5360,7 +5360,7 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
                                         std::string error;
                                         // Each pick of a feel brings its next progression, so a sketch undone and asked for again is another song.
                                         static std::map<std::string, int> turns;
-                                        const std::string chart = Session::stockChart(style, root, error, turns[style]++);
+                                        const std::string chart = Session::stockChart(style, root, error, turns[style]++, true);
                                         if (chart.empty()) safe->host_.log("Sketch: " + juce::String(error));
                                         else safe->host_.songFromChart(chart, style);
                                         safe->repaint();
@@ -5376,7 +5376,7 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
                 const std::pair<const char*, const char*> kStyles[] = {{"A rock song", "rock"},   {"A ballad", "ballad"}, {"A disco track", "disco"},
                                                                        {"A reggae tune", "reggae"}, {"A bossa nova", "bossa"}, {"A swing tune", "swing"},
                                                                        {"A house track", "house"},   {"A hip-hop beat", "hiphop"}, {"A shuffle", "shuffle"},
-                                                                       {"A Motown song", "motown"},  {"A waltz", "waltz"}, {"A 6/8 ballad", "sixeight"}};
+                                                                       {"A Motown song", "motown"},  {"A waltz", "waltz"}, {"A 6/8 ballad", "sixeight"}, {"A slow blues in 12/8", "twelveeight"}};
                 for (const auto& [label, id] : kStyles)
                     styles.addItem(label, now != id && Session::songStyleBeats(id) == Session::songStyleBeats(now), now == id, [safe, clock, style = std::string(id)] {
                         if (!safe) return;

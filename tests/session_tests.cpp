@@ -4664,7 +4664,7 @@ TEST_CASE("a style picks the beat, the chord player's part and the bass's togeth
     CHECK(s.partsFromChords(clock, -1.0, -1.0, error, {}, "polka").empty());
     CHECK(error.find("bossa") != std::string::npos);
     CHECK(s.history().undo.size() == steps);
-    CHECK(Session::songStyles().size() == 12);
+    CHECK(Session::songStyles().size() == 13);
 }
 
 TEST_CASE("parts from the chords fill every empty track of the clock") {
@@ -6923,13 +6923,26 @@ TEST_CASE("every style has a chart to start from, in any key, that the chart rea
     CHECK(keyName(3, "major") == "Eb Major");
     CHECK(chordName(10, "m7", 1, true) == "Bbm7/Db");
     CHECK(chordName(10, "m7", 1) == "A#m7/C#");
+    // The longer form: a bridge and a third chorus before the outro; a blues stays as it is.
+    CHECK(Session::stockChart("rock", -1, error, 0, true).find("Chorus:\nF | C | G | G\nF | C | G | G\nBridge:\nAm | F | Dm | G\nAm | F | Dm | G\nChorus:\nF | C | G | G\nF | C | G | G\nOutro:\nC | C\n") != std::string::npos);
+    CHECK(Session::stockChart("house", -1, error, 0, true).find("Bridge:\nF | G | Dm | E\n") != std::string::npos);
+    CHECK(Session::stockChart("shuffle", -1, error, 0, true) == Session::stockChart("shuffle", -1, error));
+    {
+        Session s;
+        s.prepare(kRate, kBlock, 0, 2);
+        std::vector<std::string> markers;
+        double end = 0.0;
+        REQUIRE(s.writeChordChart(s.state().tracks.front().clock, Session::stockChart("waltz", 10, error, 1, true), 0.0, markers, end, error, true, true));
+        CHECK(markers.size() == 8);
+        CHECK(end == doctest::Approx((4 + 48 + 2) * 3.0));
+    }
     // Three progressions a style: different songs, and past the last the first comes round again.
     CHECK(Session::stockChart("rock", -1, error, 1).rfind("C Major, 120 BPM, 4/4\nIntro:\nC | F | G | F\n", 0) == 0);
     CHECK(Session::stockChartCount("polka") == 0);
     for (const auto& style : Session::songStyles()) {
         CHECK_MESSAGE(Session::stockChartCount(style) == 3, style);
         CHECK(Session::stockChart(style, -1, error, 3) == Session::stockChart(style, -1, error));
-        if (style != "shuffle") CHECK(Session::stockChart(style, -1, error, 1) != Session::stockChart(style, -1, error, 2));
+        CHECK(Session::stockChart(style, -1, error, 1) != Session::stockChart(style, -1, error, 2));
         CHECK(Session::stockChart(style, -1, error, 1) != Session::stockChart(style, -1, error));
     }
     for (const auto& style : Session::songStyles())
@@ -6944,7 +6957,7 @@ TEST_CASE("every style has a chart to start from, in any key, that the chart rea
             REQUIRE_MESSAGE(s.writeChordChart(clock, chart, 0.0, markers, end, error, true, true), style << " " << root << ": " << error);
             CHECK(markers.size() == 6);
             // Intro 4, two verses and two choruses of 8 (12 in a blues), outro 2.
-            CHECK(end == doctest::Approx(style == "shuffle" ? (4 + 48 + 2) * 4.0 : (4 + 32 + 2) * (style == "waltz" || style == "sixeight" ? 3.0 : 4.0)));
+            CHECK(end == doctest::Approx(style == "shuffle" ? (4 + 48 + 2) * 4.0 : style == "twelveeight" ? (4 + 48 + 2) * 6.0 : (4 + 32 + 2) * (style == "waltz" || style == "sixeight" ? 3.0 : 4.0)));
         }
 }
 
@@ -7057,6 +7070,27 @@ TEST_CASE("the six eight style rolls the chord in eighths over a kick on one and
         }
     }
     CHECK(s.songStyleInUse(clock) == "sixeight");
+    // The slow blues is for 12/8 and nothing else; there the styles in four and six eight are refused.
+    CHECK(Session::songStyleBeats("twelveeight") == 12);
+    std::vector<Session::ChordPartClip> changed;
+    CHECK(s.restyleSong(clock, "twelveeight", changed, error) == -1);
+    CHECK(error.find("12/8") != std::string::npos);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks))
+        for (const auto& c : decltype(t.clips)(t.clips)) s.removeClip(t.id, c.id);
+    REQUIRE(s.setMeter(clock, 12, 8));
+    REQUIRE(s.writeChords(clock, "C7 | F7", 0.0, end, error));
+    CHECK(end == doctest::Approx(12.0));
+    CHECK(s.partsFromChords(clock, 0.0, 12.0, error, {}, "sixeight").empty());
+    REQUIRE_MESSAGE(s.partsFromChords(clock, 0.0, 12.0, error, {}, "twelveeight").size() == 4, error);
+    for (const auto& t : s.state().tracks)
+        if (t.id == kit) {
+            REQUIRE(t.clips.size() == 1);
+            CHECK(t.clips.front().name == "Slow blues");
+            CHECK(t.clips.front().patternCycle == doctest::Approx(6.0));
+        }
+    CHECK(s.songStyleInUse(clock) == "twelveeight");
+    CHECK(s.restyleSong(clock, "rock", changed, error) == -1);
+    CHECK(error.find("12/8") != std::string::npos);
 }
 
 TEST_CASE("a song that already plays is played in another style where it stands") {

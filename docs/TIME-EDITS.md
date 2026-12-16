@@ -413,20 +413,22 @@ first effect chain (`tracks.effectsByName`, listed in `effects`), inside the sam
 lists them. A project that has its players, such as a template, is left as it is.
 
 `style` picks the feel of the sketch: `rock` (the default), `ballad`, `disco`, `reggae`, `bossa`, `swing`,
-`house`, `hiphop`, `shuffle`, `motown`, `waltz` (in 3/4) or `sixeight` (in 6/8; the clock is set to the
-style's meter when the chart names none).
+`house`, `hiphop`, `shuffle`, `motown`, `waltz` (in 3/4), `sixeight` (in 6/8) or `twelveeight` (a slow blues
+in 12/8; the clock is set to the style's meter when the chart names none).
 Each is a beat, a part for the chord player and a way for the bass to move (the table is in
 [CHORDS.md](CHORDS.md#a-part-on-every-empty-track)); `swing` and `shuffle` also give the pitched tracks
 swung eighths, a third of the way, as their beats play them. In the app the menu item is a submenu with the
-twelve, from **As a rock song** and **As a ballad** to **As a waltz** and **As a 6/8 ballad**.
+thirteen, from **As a rock song** and **As a ballad** to **As a 6/8 ballad** and **As a slow blues in 12/8**.
 
 With no chart to hand, **Sketch a song from scratch** on the same menu (a project without clips) brings one:
 pick a feel and Signalbox writes a chart the style is known for (rock is I V vi IV, a shuffle is a twelve-bar
-blues, house and hip-hop are in a minor key) with an intro, two verses, two choruses and an outro, at a
+blues, house and hip-hop are in a minor key) with an intro, two verses and choruses, a bridge, a last
+chorus and an outro (a blues has no bridge), at a
 tempo that suits it, in the key the clock has or the style's own, and sketches the song from it as above.
 It is one undo step, and the chords are there on the chord lane to change. Each feel has three progressions:
 undo the sketch and pick the feel again, and the next one comes, the first again after the third. Over the
-API the chart is `project.stockChart {style?, root?, variation?}`, which only returns text (with the
+API the chart is `project.stockChart {style?, root?, variation?, bridge?}` (`bridge: true` for the form the
+menu writes; without it the chart stops after the second chorus), which only returns text (with the
 `variation` given and how many `variations` the style has) to pass to `project.fromChart`:
 
 ```sh
@@ -440,8 +442,8 @@ beat gets the new beat, every clip named Chords the style's chord part and every
 bass, each from the chords under it. The sections, the rests, the fills, the crashes, the tune and the
 strummed guitar stay as they are, and a verse whose drums were thinned to the kick and snare is thinned the
 same way in the new beat. Going to a swing tune swings the pitched tracks, and leaving it straightens them.
-A waltz is three beats to the bar and a 6/8 ballad six eighths, so a song in four cannot become either and
-neither can become anything else: those rows are greyed out.
+A waltz is three beats to the bar, a 6/8 ballad six eighths and a slow blues twelve, so a song in four
+cannot become any of them and none of them can become anything else: those rows are greyed out.
 Notes changed by hand in a Chords or Bass line clip are replaced, so it is one to use before the detail
 work; it is one undo step. Over the API: `project.restyle {style, clock?}` returns the `style`, the one it
 `was` and the `clips` written, and refuses a song already in that style or one with nothing a style decides.
