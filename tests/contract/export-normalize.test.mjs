@@ -61,7 +61,19 @@ test('normalize turns the mix to the peak asked for and says by how much', () =>
       await ok(s, 'export.start', { folder, name: 'quiet', format: 'wav32f', endSeconds: 1, loudness: -30 });
       const quiet = await finished(s);
       assert.equal(quiet.error, '');
-      assert.equal(plain.lufs, null);
+      // Every export says how loud its mix is and where its highest sample sits.
+      assert.ok(Math.abs(plain.peakDb - 20 * Math.log10(before)) < 0.01, `peakDb ${plain.peakDb}`);
+      assert.ok(plain.lufs < plain.peakDb && plain.lufs > -60, `lufs ${plain.lufs}`);
+      assert.ok(Math.abs(quiet.lufs - plain.lufs - quiet.gainDb) < 0.01);
+      assert.ok(Math.abs(loud.peakDb + 3) < 0.01);
+      // Measuring alone writes nothing and gives the plain export's numbers.
+      const count = fs.readdirSync(folder).length;
+      const started = await ok(s, 'export.measure', { endSeconds: 1 });
+      assert.equal(started.running, true);
+      const heard = await finished(s);
+      assert.deepEqual([heard.error, heard.files, heard.gainDb], ['', [], 0]);
+      assert.ok(Math.abs(heard.lufs - plain.lufs) < 0.01 && Math.abs(heard.peakDb - plain.peakDb) < 0.01, JSON.stringify(heard));
+      assert.equal(fs.readdirSync(folder).length, count);
       assert.ok(Math.abs(quiet.lufs + 30) < 0.05, `lufs ${quiet.lufs}`);
       const soft = peakOf(path.join(folder, 'quiet.wav'));
       assert.ok(Math.abs(quiet.gainDb - 20 * Math.log10(soft / before)) < 0.01, `gainDb ${quiet.gainDb}`);

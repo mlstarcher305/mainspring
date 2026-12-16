@@ -94,8 +94,18 @@ void SessionExporter::Tap::removeSpool() {
     }
 }
 
-bool Session::startExport(const ExportOptions& opts, std::string& error) {
+bool Session::startExport(const ExportOptions& asked, std::string& error) {
     SessionExporter& ex = *exporter_;
+    ExportOptions opts = asked;
+    if (opts.measureOnly) {
+        // Only the mix, spooled in the system's temporary folder and thrown away once it is measured.
+        std::error_code ec;
+        opts.folder = (fs::temp_directory_path(ec) / "signalbox-measure").string();
+        opts.format = "wav32f";
+        opts.mix = true;
+        opts.stems = false;
+        opts.groups.clear();
+    }
     if (ex.status.running) {
         error = "an export is already running";
         return false;
@@ -303,41 +313,35 @@ void Session::exportIdle() {
     float gain = 1.0f;
     double gainDb = 0.0;
     bool measured = false;
-    double lufs = 0.0;
-    if (ex.options.loudness && error.empty()) {
-        // To a loudness: the mix is measured whole, and the gain that brings it to the target is held back
-        // where it would lift the highest sample over the ceiling.
-        auto mix = ex.tap->streams.find("mix");
-        if (mix != ex.tap->streams.end()) {
-            const AudioData a = read(mix->second);
-            float peak = 0.0f;
-            for (const auto& ch : a.channels)
-                for (float v : ch) peak = std::max(peak, std::abs(v));
-            Loudness meter;
-            meter.prepare(a.sampleRate);
-            const size_t frames = a.numFrames();
-            for (size_t at = 0; at < frames && a.channels.size() >= 2; at += 4096)
-                meter.process(a.channels[0].data() + at, a.channels[1].data() + at, static_cast<int>(std::min<size_t>(4096, frames - at)));
-            const double heard = meter.integrated();
-            if (peak > 1e-6f && heard > -70.0) {
+    double lufs = 0.0, peakDb = 0.0;
+    if (auto mix = ex.tap->streams.find("mix"); mix != ex.tap->streams.end() && error.empty()) {
+        // The mix is measured whole on every export: its highest sample and its integrated loudness.
+        const AudioData a = read(mix->second);
+        float peak = 0.0f;
+        for (const auto& ch : a.channels)
+            for (float v : ch) peak = std::max(peak, std::abs(v));
+        Loudness meter;
+        meter.prepare(a.sampleRate);
+        const size_t frames = a.numFrames();
+        for (size_t at = 0; at < frames && a.channels.size() >= 2; at += 4096)
+            meter.process(a.channels[0].data() + at, a.channels[1].data() + at, static_cast<int>(std::min<size_t>(4096, frames - at)));
+        const double heard = meter.integrated();
+        const double top = peak > 1e-6f ? 20.0 * std::log10(double(peak)) : 0.0;
+        if (peak > 1e-6f && !ex.options.measureOnly) {
+            if (ex.options.loudness && heard > -70.0) {
+                // To a loudness: the gain that brings the mix to the target, held back where it would lift
+                // the highest sample over the ceiling.
                 const double ceiling = ex.options.normalize ? ex.options.normalizeDb : -1.0;
-                gainDb = std::min(ex.options.loudnessLufs - heard, ceiling - 20.0 * std::log10(double(peak)));
-                gain = static_cast<float>(std::pow(10.0, gainDb / 20.0));
-                measured = true;
-                lufs = heard + gainDb;
+                gainDb = std::min(ex.options.loudnessLufs - heard, ceiling - top);
+            } else if (ex.options.normalize && !ex.options.loudness) {
+                gainDb = ex.options.normalizeDb - top;
             }
+            if (gainDb != 0.0) gain = static_cast<float>(std::pow(10.0, gainDb / 20.0));
         }
-    } else if (ex.options.normalize && error.empty()) {
-        auto mix = ex.tap->streams.find("mix");
-        if (mix != ex.tap->streams.end()) {
-            const AudioData a = read(mix->second);
-            float peak = 0.0f;
-            for (const auto& ch : a.channels)
-                for (float v : ch) peak = std::max(peak, std::abs(v));
-            if (peak > 1e-6f) {
-                gainDb = ex.options.normalizeDb - 20.0 * std::log10(double(peak));
-                gain = static_cast<float>(std::pow(10.0, gainDb / 20.0));
-            }
+        if (peak > 1e-6f && heard > -70.0) {
+            measured = true;
+            lufs = heard + gainDb;
+            peakDb = top + gainDb;
         }
     }
     for (const auto& key : order) {
@@ -345,6 +349,7 @@ void Session::exportIdle() {
         if (found == ex.tap->streams.end()) continue;
         if (!error.empty()) break;
         if (key == "mix" && !ex.options.mix) continue;
+        if (ex.options.measureOnly) break;
         AudioData a = read(found->second);
         if (gain != 1.0f)
             for (auto& ch : a.channels)
@@ -364,6 +369,7 @@ void Session::exportIdle() {
     ex.status.gainDb = error.empty() ? gainDb : 0.0;
     ex.status.measured = error.empty() && measured;
     ex.status.lufs = ex.status.measured ? lufs : 0.0;
+    ex.status.peakDb = ex.status.measured ? peakDb : 0.0;
     notify(SessionEvent::Kind::Export, {}, -1, error.empty() ? "finished" : error);
 }
 

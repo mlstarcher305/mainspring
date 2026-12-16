@@ -1436,7 +1436,7 @@ void MainComponent::timerCallback() {
             else if (!ex.files.empty()) {
                 const juce::File out(ex.files.front());
                 log("Exported " + out.getFullPathName() + " (" + juce::String(ex.seconds, 1) + " s" +
-                    (ex.measured ? ", " + juce::String(ex.lufs, 1) + " LUFS" : juce::String()) + ")");
+                    (ex.measured ? ", " + juce::String(ex.lufs, 1) + " LUFS, peak " + juce::String(ex.peakDb, 1) + " dBFS" : juce::String()) + ")");
                 out.revealToUser();
             }
         }

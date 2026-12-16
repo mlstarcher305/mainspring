@@ -2171,6 +2171,24 @@ Example, export the mix and stems:
 signalbox export start '{tmp}/bounce' --stems --end-seconds 1
 ```
 
+### signalbox export measure
+
+Render the mix and say how loud it is, without writing a file.
+
+```
+signalbox export measure [--start-seconds <number>] [--end-seconds <number>] [--tail-seconds <number>]
+```
+
+- `--start-seconds` (number): Where to start. Default 0.
+- `--end-seconds` (number): Where to stop. Default: the end of the last clip plus the tail.
+- `--tail-seconds` (number): Extra time after the last clip, for reverb and delay tails. Default 2.
+
+Example, measure the first second:
+
+```sh
+signalbox export measure --end-seconds 1
+```
+
 ### signalbox export get
 
 Get the progress of the current or last export.

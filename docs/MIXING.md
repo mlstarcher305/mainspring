@@ -461,6 +461,12 @@ both are given), so a quiet song with sharp peaks can end up under the target: `
 and the line in the log say where it landed, and `gainDb` what the change was. Like Normalize it is one plain
 level change for every file. A limiter on the mix group is the way to get a song with high peaks louder.
 
+Every export says how loud its mix came out: the log line in the app ends with the integrated loudness and
+the peak ("-15.2 LUFS, peak -1.0 dBFS"), and the export status has them as `lufs` and `peakDb`. To ask
+without writing a file, `export.measure {startSeconds?, endSeconds?, tailSeconds?}` renders the mix in the
+background the same way, measures it and keeps nothing; poll `export.get` until it has finished and read the
+two numbers there. That is the check for an agent to make before it calls a mix done.
+
 ## From the API
 
 ```js

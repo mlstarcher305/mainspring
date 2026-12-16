@@ -1859,6 +1859,16 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
     bindDrums();
 
     // ---- export
+    api_.on("export.measure", [this](const json& p, CallContext&) {
+        ExportOptions o;
+        o.measureOnly = true;
+        o.startSeconds = p.value("startSeconds", o.startSeconds);
+        o.endSeconds = p.value("endSeconds", o.endSeconds);
+        o.tailSeconds = p.value("tailSeconds", o.tailSeconds);
+        std::string error;
+        if (!session_.startExport(o, error)) throw ApiError(errc::InvalidValue, "Could not measure: " + error);
+        return exportJson(session_.exportStatus());
+    });
     api_.on("export.start", [this](const json& p, CallContext& ctx) {
         requireLocal(ctx, "Exporting audio files");
         ExportOptions o;
@@ -2121,7 +2131,8 @@ json SessionApi::parameterJson(const ParameterValueInfo& v) {
 json SessionApi::exportJson(const ExportStatus& s) {
     return {{"running", s.running}, {"finished", s.finished}, {"progress", round6(std::clamp(s.progress, 0.0, 1.0))},
             {"error", s.error},     {"files", s.files},       {"seconds", round6(std::max(0.0, s.seconds))},
-            {"gainDb", round6(s.gainDb)}, {"lufs", s.measured ? json(round6(s.lufs)) : json(nullptr)}};
+            {"gainDb", round6(s.gainDb)}, {"lufs", s.measured ? json(round6(s.lufs)) : json(nullptr)},
+            {"peakDb", s.measured ? json(round6(s.peakDb)) : json(nullptr)}};
 }
 
 void SessionApi::onSessionEvent(const SessionEvent& e) {
