@@ -7101,6 +7101,38 @@ TEST_CASE("the six eight style rolls the chord in eighths over a kick on one and
     CHECK(error.find("12/8") != std::string::npos);
 }
 
+TEST_CASE("a restyled song takes the style's tempo when asked, in the same undo step") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    s.addTrack(TrackKind::Midi, "Bass");
+    s.addTrack("trigger", "Kit");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == keys) clock = t.clock;
+    std::string error;
+    double end = 0.0;
+    std::vector<Session::ChordPartClip> changed;
+    REQUIRE(s.setTempo(clock, 120.0));
+    REQUIRE(s.writeChords(clock, "C F | G C", 0.0, end, error));
+    REQUIRE(!s.partsFromChords(clock, -1.0, -1.0, error).empty());
+    const auto bpm = [&] { return s.state().clocks.front().baseBpm; };
+    REQUIRE(s.restyleSong(clock, "disco", changed, error) > 0);
+    CHECK(bpm() == doctest::Approx(120.0));  // not asked: the song keeps its tempo
+    const size_t steps = s.history().undo.size();
+    REQUIRE(s.restyleSong(clock, "ballad", changed, error, true) > 0);
+    CHECK(bpm() == doctest::Approx(72.0));
+    CHECK(s.history().undo.size() == steps + 1);
+    REQUIRE(s.undo());
+    CHECK(bpm() == doctest::Approx(120.0));
+    CHECK(s.songStyleInUse(clock) == "disco");
+    // A refused restyle leaves the tempo alone.
+    CHECK(s.restyleSong(clock, "disco", changed, error, true) == -1);
+    CHECK(bpm() == doctest::Approx(120.0));
+}
+
 TEST_CASE("a song that already plays is played in another style where it stands") {
     using namespace signalbox;
     Session s;

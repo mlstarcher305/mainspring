@@ -200,6 +200,8 @@ it stands (in the app: **Play the song as**, on the same menu):
 const heard = await sb.project.restyle({ style: 'bossa' });   // { style: 'bossa', was: 'rock', clips: [...] }
 ```
 
+Add `tempo: true` and the clock takes the style's own tempo in the same undo step (the result's `bpm`).
+
 ## A bridge and a lifted last chorus
 
 A song of verses and choruses often wants one new idea before the end and a last chorus that stands

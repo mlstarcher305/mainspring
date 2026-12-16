@@ -454,6 +454,12 @@ Notes changed by hand in a Chords or Bass line clip are replaced, so it is one t
 work; it is one undo step. Over the API: `project.restyle {style, clock?}` returns the `style`, the one it
 `was` and the `clips` written, and refuses a song already in that style or one with nothing a style decides.
 
+The song keeps its tempo unless you ask. **At the feel's own tempo**, the last row of that menu, is a switch
+that stays on until you turn it off: with it a song played as a ballad also drops to 72 BPM and one played as
+a trap beat goes to 140, in the same undo step. A clock with tempo changes, a link or an outside sync keeps
+its tempo either way. Over the API it is `tempo: true` on `project.restyle`, whose result then has the `bpm`
+the clock ends on.
+
 ```sh
 signalbox call project.restyle '{"style": "bossa"}'
 ```

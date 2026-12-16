@@ -1054,7 +1054,11 @@ public:
     // style". `changed` lists the clips written. Returns how many, or -1
     // with `error` for an unknown style, a clock without chords, a song
     // already in that style, or one with nothing a style decides.
-    int restyleSong(const std::string& clockId, const std::string& style, std::vector<ChordPartClip>& changed, std::string& error);
+    // With `tempo` the clock also takes the tempo the style's stock chart
+    // has (a ballad 72, a trap beat 140), in the same undo step, when the
+    // clock keeps one tempo of its own (no tempo changes, link or sync).
+    int restyleSong(const std::string& clockId, const std::string& style, std::vector<ChordPartClip>& changed, std::string& error,
+                    bool tempo = false);
     // An ending: at the bar line after the last MIDI clip on the clock, every
     // track that plays MIDI clips gets one last clip `bars` (1 to 8) long. The
     // pitched ones hold the home chord (the tonic chord of the key there, or

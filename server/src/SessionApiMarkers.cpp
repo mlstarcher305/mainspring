@@ -754,12 +754,15 @@ void SessionApi::bindMarkers() {
         const std::string was = session_.songStyleInUse(clockId);
         std::vector<Session::ChordPartClip> changed;
         std::string error;
-        if (session_.restyleSong(clockId, p["style"].get<std::string>(), changed, error) < 0)
+        if (session_.restyleSong(clockId, p["style"].get<std::string>(), changed, error, p.value("tempo", false)) < 0)
             throw ApiError(errc::InvalidValue, error, json{{"clock", clockId}});
         json clips = json::array();
         for (const auto& w : changed) clips.push_back({{"track", w.track}, {"part", w.part}, {"clip", w.clip}});
         json out{{"clock", clockId}, {"style", session_.songStyleInUse(clockId)}, {"clips", clips}};
         out["was"] = was.empty() ? json(nullptr) : json(was);
+        if (p.value("tempo", false))
+            for (const auto& c : session_.state().clocks)
+                if (c.id == clockId) out["bpm"] = std::round(c.bpm * 1e6) / 1e6;
         return out;
     });
     api_.on("markers.update", [this, find](const json& p, CallContext&) {
