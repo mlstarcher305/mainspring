@@ -316,7 +316,9 @@ hand back to `markers.writeForm` with `replace: true`, which also clears the mar
 it is in seconds, its first bar and length in bars, the chords sounding in it bar by bar, and the ids of the
 tracks that sound in it (a clip there that is not muted). A section with notes also has a `level`, the
 mean velocity of the notes that start in it from 0 to 1, so the dynamics can be read across the song. What lies before the first marker is a section
-without a marker, and a song with no markers is one section. `text` says the same in a line a section:
+without a marker, and a song with no markers is one section. When the drums play one of the styles' stock
+beats the result also has `style` (`rock`, `swing` and so on), the feel a part added later should match.
+`text` says the same in a line a section:
 
 ```
 Intro: bars 1 to 4. Am F | C G | Am F | C E7. Guitar, Piano.

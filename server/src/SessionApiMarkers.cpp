@@ -145,7 +145,11 @@ void SessionApi::bindMarkers() {
         const std::string clockId = p.contains("clock") ? clock(state, p["clock"]).id : state.clocks.front().id;
         std::string text;
         const json sections = outline(state, clockId, text);
-        return json{{"clock", clockId}, {"sections", sections}, {"text", text}};
+        json out{{"clock", clockId}, {"sections", sections}, {"text", text}};
+        // The feel the drums play, when they play a stock beat a style uses.
+        const std::string style = session_.songStyleInUse(clockId);
+        if (!style.empty()) out["style"] = style;
+        return out;
     });
     // The whole project in a few lines, for a script or an agent that has just connected.
     api_.on("project.describe", [this, outline](const json&, CallContext&) {

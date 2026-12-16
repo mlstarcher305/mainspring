@@ -408,10 +408,12 @@ test('a finished song is played in another style where it stands, and back in on
     const song = await ok(s, 'project.fromChart', { text: chart });
     const drums = song.parts.find((x) => x.part === 'beat').track;
     const before = (await ok(s, 'tracks.get', { track: drums })).clips;
+    assert.equal((await ok(s, 'markers.outline', {})).style, 'rock');
     const steps = (await ok(s, 'project.history', {})).undo.length;
     const swing = await ok(s, 'project.restyle', { style: 'swing' });
     assert.equal(swing.was, 'rock');
     assert.equal(swing.style, 'swing');
+    assert.equal((await ok(s, 'markers.outline', {})).style, 'swing');
     const parts = new Set(swing.clips.map((x) => x.part));
     assert.deepEqual([...parts].sort(), ['bassWalk', 'beat', 'stabs']);
     // Every piece of the chord player's part changes, the ones cut at a section's edge too.

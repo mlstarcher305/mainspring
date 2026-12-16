@@ -4989,6 +4989,8 @@ export type MarkersOutlineResult = {
   }>;
   /** The outline as text, one line a section. */
   text: string;
+  /** The style the song is played in, told by its drums: the one whose stock beat names a drum clip on the clock (see `clips.partsFromChords`). Left out when no drum clip is named for a style's beat. `project.restyle` changes it. */
+  style?: "rock" | "ballad" | "disco" | "reggae" | "bossa" | "swing" | "house" | "hiphop" | "shuffle" | "motown";
 };
 
 /** Parameters of markers.update. */
@@ -8736,7 +8738,7 @@ export class GeneratedApi {
     form: (params?: MarkersFormParams): Promise<MarkersFormResult> => this.caller.call("markers.form", params ?? {}),
     /**
      * Read the song as sections: where each is, its chords and which tracks play in it.
-     * The whole arrangement in one read, for an agent (or a script) to take in before changing anything. Each marker starts a section that runs to the next marker, to its own end marker, or to the end of the last clip; what lies before the first marker is a section without a marker, and a song without markers is one section. Every section has its place in seconds, its first bar (counted from 1) and its length in bars of the clock, the chords sounding in it written bar by bar (`Am F | C G`, at most 64 bars; a bar without a new chord repeats the one still sounding; empty without chords) and the ids of the tracks that sound in it: those with a clip there that is not muted. `text` says the same in one line a section. Changes nothing.
+     * The whole arrangement in one read, for an agent (or a script) to take in before changing anything. Each marker starts a section that runs to the next marker, to its own end marker, or to the end of the last clip; what lies before the first marker is a section without a marker, and a song without markers is one section. Every section has its place in seconds, its first bar (counted from 1) and its length in bars of the clock, the chords sounding in it written bar by bar (`Am F | C G`, at most 64 bars; a bar without a new chord repeats the one still sounding; empty without chords) and the ids of the tracks that sound in it: those with a clip there that is not muted. `text` says the same in one line a section. Changes nothing. `style` names the feel the song is played in when its drums play one of the styles' stock beats, so a part added later (`markers.addBridge`, `clips.partsFromChords` with the same `style`) can match.
      * Errors: NotFound, InvalidValue.
      */
     outline: (params?: MarkersOutlineParams): Promise<MarkersOutlineResult> => this.caller.call("markers.outline", params ?? {}),
