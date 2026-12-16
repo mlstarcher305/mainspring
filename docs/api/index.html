@@ -240,6 +240,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#mixer.setAutomationFollowsClips">mixer.setAutomationFollowsClips</a>
 <h2>export</h2>
 <a href="#export.start">export.start</a>
+<a href="#export.measure">export.measure</a>
 <a href="#export.get">export.get</a>
 <a href="#export.cancel">export.cancel</a>
 <h2>project</h2>
@@ -12698,6 +12699,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <tr><td><code>endSeconds</code></td><td><code>number</code></td><td>Where to stop. Default: the end of the last clip plus the tail. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
 <tr><td><code>tailSeconds</code></td><td><code>number</code></td><td>Extra time after the last clip, for reverb and delay tails. Default 2. <span style="color:var(--muted)">(≥ 0, ≤ 60)</span></td></tr>
 <tr><td><code>normalize</code></td><td><code>number</code></td><td>Peak for the mix in dBFS, 0 or lower (-1 is usual). One gain is worked out from the mix and used for every file, so stems still add up to it; the result's gainDb says what it was. Leave out to write the levels as they are. <span style="color:var(--muted)">(≥ -60, ≤ 0)</span></td></tr>
+<tr><td><code>loudness</code></td><td><code>number</code></td><td>Integrated loudness for the mix in LUFS (-14 suits most streaming services, -16 podcasts, -23 broadcast). The mix is measured whole (ITU-R BS.1770) and one gain is used for every file, held back where it would lift the mix's highest sample over -1 dBFS, or over `normalize` when that is given too; the result's gainDb says what it was and lufs where the mix ended up. Leave out to write the levels as they are. <span style="color:var(--muted)">(≥ -40, ≤ -5)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-ExportStatus">ExportStatus</a></code></div>
 <div style="margin-top:6px">Errors: <code>1004</code> Invalid value, <code>1007</code> Only from this computer, <code>1010</code> Show-safe mode is on</div>
@@ -12720,7 +12722,41 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;error&quot;: &quot;&quot;,
   &quot;files&quot;: [],
   &quot;seconds&quot;: 1,
-  &quot;gainDb&quot;: 0
+  &quot;gainDb&quot;: 0,
+  &quot;lufs&quot;: null,
+  &quot;peakDb&quot;: null
+}</pre></div></div>
+</section>
+<section class="m" id="export.measure"><h3>export.measure</h3><p class="sum">Render the mix and say how loud it is, without writing a file.</p>
+<p class="desc">How loud is the song? The project is rendered offline, in the background, as `export.start` renders it, the mix is measured whole and nothing is kept: when it has finished, `export.get` (and the last `export.progress` event) has `lufs`, the integrated loudness, and `peakDb`, the highest sample, with no `files`. Streaming services play music at about -14 LUFS and turn louder songs down, so a mix far under that has room and one far over it gains nothing. `export.start` reports the same two numbers for the file it writes, and its `loudness` sets the level by them. One job at a time: refused while an export, a measurement or a listen for levels is running. `export.cancel` stops it.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends export.progress</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>startSeconds</code></td><td><code>number</code></td><td>Where to start. Default 0. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+<tr><td><code>endSeconds</code></td><td><code>number</code></td><td>Where to stop. Default: the end of the last clip plus the tail. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+<tr><td><code>tailSeconds</code></td><td><code>number</code></td><td>Extra time after the last clip, for reverb and delay tails. Default 2. <span style="color:var(--muted)">(≥ 0, ≤ 60)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-ExportStatus">ExportStatus</a></code></div>
+<div style="margin-top:6px">Errors: <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Measure the first second</div>
+<pre>await ms.export.measure({ endSeconds: 1 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;export.measure&quot;,
+  &quot;params&quot;: {
+    &quot;endSeconds&quot;: 1
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;running&quot;: true,
+  &quot;finished&quot;: false,
+  &quot;progress&quot;: 0,
+  &quot;error&quot;: &quot;&quot;,
+  &quot;files&quot;: [],
+  &quot;seconds&quot;: 1,
+  &quot;gainDb&quot;: 0,
+  &quot;lufs&quot;: null,
+  &quot;peakDb&quot;: null
 }</pre></div></div>
 </section>
 <section class="m" id="export.get"><h3>export.get</h3><p class="sum">Get the progress of the current or last export.</p>
@@ -12741,7 +12777,9 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;error&quot;: &quot;&quot;,
   &quot;files&quot;: [],
   &quot;seconds&quot;: 0,
-  &quot;gainDb&quot;: 0
+  &quot;gainDb&quot;: 0,
+  &quot;lufs&quot;: null,
+  &quot;peakDb&quot;: null
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/export/get</pre>
 </section>
@@ -12763,7 +12801,9 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;error&quot;: &quot;cancelled&quot;,
   &quot;files&quot;: [],
   &quot;seconds&quot;: 600,
-  &quot;gainDb&quot;: 0
+  &quot;gainDb&quot;: 0,
+  &quot;lufs&quot;: null,
+  &quot;peakDb&quot;: null
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/export/cancel</pre>
 </section>
@@ -21121,7 +21161,9 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
       &quot;/Users/me/bounce/mix.wav&quot;
     ],
     &quot;seconds&quot;: 12.5,
-    &quot;gainDb&quot;: 0
+    &quot;gainDb&quot;: 0,
+    &quot;lufs&quot;: null,
+    &quot;peakDb&quot;: null
   }
 }</pre></section>
 <section class="m" id="event-tracks.listening"><h3>tracks.listening</h3><p class="sum">A listen for levels (`tracks.levelByListening`) started or ended; when it ended, `tracks` says what was heard and where each fader went.</p>
@@ -21898,8 +21940,12 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   files: string[];
   /** Length of the audio being written. */
   seconds: number;
-  /** What normalize turned every file up (or down) by, in dB, once the export has finished. 0 without normalize. */
+  /** What normalize or loudness turned every file up (or down) by, in dB, once the export has finished. 0 without them. */
   gainDb: number;
+  /** The mix's integrated loudness in LUFS (ITU-R BS.1770) as written, after any normalize or loudness gain, once the export or the measurement has finished; null before that and for a silent mix. */
+  lufs: number | null;
+  /** The mix's highest sample in dBFS as written, once the export or the measurement has finished; null before that and for a silent mix. */
+  peakDb: number | null;
 };</pre></section>
 <section class="m" id="type-SyncState"><h3>SyncState</h3><p class="desc">Which clocks send and follow outside clocks, and the timecode sent for the timeline. These are studio settings: they stay when another project opens and are not saved in projects.</p>
 <pre>type SyncState = {

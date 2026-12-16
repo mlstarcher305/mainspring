@@ -5263,6 +5263,14 @@ export const commands = [
         "positional": false,
         "type": "number",
         "description": "Peak for the mix in dBFS, 0 or lower (-1 is usual). One gain is worked out from the mix and used for every file, so stems still add up to it; the result's gainDb says what it was. Leave out to write the levels as they are."
+      },
+      {
+        "name": "loudness",
+        "flag": "loudness",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Integrated loudness for the mix in LUFS (-14 suits most streaming services, -16 podcasts, -23 broadcast). The mix is measured whole (ITU-R BS.1770) and one gain is used for every file, held back where it would lift the mix's highest sample over -1 dBFS, or over `normalize` when that is given too; the result's gainDb says what it was and lufs where the mix ended up. Leave out to write the levels as they are."
       }
     ],
     "example": {
@@ -5272,6 +5280,48 @@ export const commands = [
         "start",
         "{tmp}/bounce",
         "--stems",
+        "--end-seconds",
+        "1"
+      ]
+    }
+  },
+  {
+    "namespace": "export",
+    "verb": "measure",
+    "method": "export.measure",
+    "summary": "Render the mix and say how loud it is, without writing a file.",
+    "description": "How loud is the song? The project is rendered offline, in the background, as `export.start` renders it, the mix is measured whole and nothing is kept: when it has finished, `export.get` (and the last `export.progress` event) has `lufs`, the integrated loudness, and `peakDb`, the highest sample, with no `files`. Streaming services play music at about -14 LUFS and turn louder songs down, so a mix far under that has room and one far over it gains nothing. `export.start` reports the same two numbers for the file it writes, and its `loudness` sets the level by them. One job at a time: refused while an export, a measurement or a listen for levels is running. `export.cancel` stops it.",
+    "params": [
+      {
+        "name": "startSeconds",
+        "flag": "start-seconds",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Where to start. Default 0."
+      },
+      {
+        "name": "endSeconds",
+        "flag": "end-seconds",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Where to stop. Default: the end of the last clip plus the tail."
+      },
+      {
+        "name": "tailSeconds",
+        "flag": "tail-seconds",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Extra time after the last clip, for reverb and delay tails. Default 2."
+      }
+    ],
+    "example": {
+      "name": "Measure the first second",
+      "argv": [
+        "export",
+        "measure",
         "--end-seconds",
         "1"
       ]

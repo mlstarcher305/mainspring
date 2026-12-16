@@ -2150,7 +2150,7 @@ signalbox mixer remove-preset <strip> <slot> <name>
 Render the project to audio files: the mix, and optionally stems and chosen groups. Only from this computer.
 
 ```
-signalbox export start <folder> [--name <string>] [--format <string>] [--mix] [--stems] [--groups <json>] [--start-seconds <number>] [--end-seconds <number>] [--tail-seconds <number>] [--normalize <number>]
+signalbox export start <folder> [--name <string>] [--format <string>] [--mix] [--stems] [--groups <json>] [--start-seconds <number>] [--end-seconds <number>] [--tail-seconds <number>] [--normalize <number>] [--loudness <number>]
 ```
 
 - `<folder>` (string): Where the files go; created if needed.
@@ -2163,11 +2163,30 @@ signalbox export start <folder> [--name <string>] [--format <string>] [--mix] [-
 - `--end-seconds` (number): Where to stop. Default: the end of the last clip plus the tail.
 - `--tail-seconds` (number): Extra time after the last clip, for reverb and delay tails. Default 2.
 - `--normalize` (number): Peak for the mix in dBFS, 0 or lower (-1 is usual). One gain is worked out from the mix and used for every file, so stems still add up to it; the result's gainDb says what it was. Leave out to write the levels as they are.
+- `--loudness` (number): Integrated loudness for the mix in LUFS (-14 suits most streaming services, -16 podcasts, -23 broadcast). The mix is measured whole (ITU-R BS.1770) and one gain is used for every file, held back where it would lift the mix's highest sample over -1 dBFS, or over `normalize` when that is given too; the result's gainDb says what it was and lufs where the mix ended up. Leave out to write the levels as they are.
 
 Example, export the mix and stems:
 
 ```sh
 signalbox export start '{tmp}/bounce' --stems --end-seconds 1
+```
+
+### signalbox export measure
+
+Render the mix and say how loud it is, without writing a file.
+
+```
+signalbox export measure [--start-seconds <number>] [--end-seconds <number>] [--tail-seconds <number>]
+```
+
+- `--start-seconds` (number): Where to start. Default 0.
+- `--end-seconds` (number): Where to stop. Default: the end of the last clip plus the tail.
+- `--tail-seconds` (number): Extra time after the last clip, for reverb and delay tails. Default 2.
+
+Example, measure the first second:
+
+```sh
+signalbox export measure --end-seconds 1
 ```
 
 ### signalbox export get

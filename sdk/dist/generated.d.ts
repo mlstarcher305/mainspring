@@ -443,8 +443,12 @@ export interface ExportStatus {
     files: string[];
     /** Length of the audio being written. */
     seconds: number;
-    /** What normalize turned every file up (or down) by, in dB, once the export has finished. 0 without normalize. */
+    /** What normalize or loudness turned every file up (or down) by, in dB, once the export has finished. 0 without them. */
     gainDb: number;
+    /** The mix's integrated loudness in LUFS (ITU-R BS.1770) as written, after any normalize or loudness gain, once the export or the measurement has finished; null before that and for a silent mix. */
+    lufs: number | null;
+    /** The mix's highest sample in dBFS as written, once the export or the measurement has finished; null before that and for a silent mix. */
+    peakDb: number | null;
 }
 /** Which clocks send and follow outside clocks, and the timecode sent for the timeline. These are studio settings: they stay when another project opens and are not saved in projects. */
 export interface SyncState {
@@ -3244,9 +3248,22 @@ export interface ExportStartParams {
     tailSeconds?: number;
     /** Peak for the mix in dBFS, 0 or lower (-1 is usual). One gain is worked out from the mix and used for every file, so stems still add up to it; the result's gainDb says what it was. Leave out to write the levels as they are. */
     normalize?: number;
+    /** Integrated loudness for the mix in LUFS (-14 suits most streaming services, -16 podcasts, -23 broadcast). The mix is measured whole (ITU-R BS.1770) and one gain is used for every file, held back where it would lift the mix's highest sample over -1 dBFS, or over `normalize` when that is given too; the result's gainDb says what it was and lufs where the mix ended up. Leave out to write the levels as they are. */
+    loudness?: number;
 }
 /** Result of export.start. */
 export type ExportStartResult = ExportStatus;
+/** Parameters of export.measure. */
+export interface ExportMeasureParams {
+    /** Where to start. Default 0. */
+    startSeconds?: number;
+    /** Where to stop. Default: the end of the last clip plus the tail. */
+    endSeconds?: number;
+    /** Extra time after the last clip, for reverb and delay tails. Default 2. */
+    tailSeconds?: number;
+}
+/** Result of export.measure. */
+export type ExportMeasureResult = ExportStatus;
 /** Result of export.get. */
 export type ExportGetResult = ExportStatus;
 /** Result of export.cancel. */
@@ -6607,6 +6624,10 @@ export interface Methods {
         params: ExportStartParams;
         result: ExportStartResult;
     };
+    "export.measure": {
+        params: ExportMeasureParams;
+        result: ExportMeasureResult;
+    };
     "export.get": {
         params: Record<string, never>;
         result: ExportGetResult;
@@ -8798,6 +8819,12 @@ export declare class GeneratedApi {
          * Errors: InvalidValue, LocalOnly, ShowLocked.
          */
         start: (params: ExportStartParams) => Promise<ExportStartResult>;
+        /**
+         * Render the mix and say how loud it is, without writing a file.
+         * How loud is the song? The project is rendered offline, in the background, as `export.start` renders it, the mix is measured whole and nothing is kept: when it has finished, `export.get` (and the last `export.progress` event) has `lufs`, the integrated loudness, and `peakDb`, the highest sample, with no `files`. Streaming services play music at about -14 LUFS and turn louder songs down, so a mix far under that has room and one far over it gains nothing. `export.start` reports the same two numbers for the file it writes, and its `loudness` sets the level by them. One job at a time: refused while an export, a measurement or a listen for levels is running. `export.cancel` stops it.
+         * Errors: InvalidValue, ShowLocked.
+         */
+        measure: (params?: ExportMeasureParams) => Promise<ExportMeasureResult>;
         /**
          * Get the progress of the current or last export.
          */

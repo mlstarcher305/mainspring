@@ -18209,6 +18209,16 @@
             "minimum": -60,
             "maximum": 0
           }
+        },
+        {
+          "name": "loudness",
+          "description": "Integrated loudness for the mix in LUFS (-14 suits most streaming services, -16 podcasts, -23 broadcast). The mix is measured whole (ITU-R BS.1770) and one gain is used for every file, held back where it would lift the mix's highest sample over -1 dBFS, or over `normalize` when that is given too; the result's gainDb says what it was and lufs where the mix ended up. Leave out to write the levels as they are.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": -40,
+            "maximum": -5
+          }
         }
       ],
       "result": {
@@ -18258,7 +18268,9 @@
               "error": "",
               "files": [],
               "seconds": 1,
-              "gainDb": 0
+              "gainDb": 0,
+              "lufs": null,
+              "peakDb": null
             }
           },
           "x-check": [
@@ -18267,6 +18279,89 @@
         }
       ],
       "x-local-only": true,
+      "x-permission": "export",
+      "x-show-lock": true
+    },
+    {
+      "name": "export.measure",
+      "summary": "Render the mix and say how loud it is, without writing a file.",
+      "description": "How loud is the song? The project is rendered offline, in the background, as `export.start` renders it, the mix is measured whole and nothing is kept: when it has finished, `export.get` (and the last `export.progress` event) has `lufs`, the integrated loudness, and `peakDb`, the highest sample, with no `files`. Streaming services play music at about -14 LUFS and turn louder songs down, so a mix far under that has room and one far over it gains nothing. `export.start` reports the same two numbers for the file it writes, and its `loudness` sets the level by them. One job at a time: refused while an export, a measurement or a listen for levels is running. `export.cancel` stops it.",
+      "params": [
+        {
+          "name": "startSeconds",
+          "description": "Where to start. Default 0.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        {
+          "name": "endSeconds",
+          "description": "Where to stop. Default: the end of the last clip plus the tail.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        {
+          "name": "tailSeconds",
+          "description": "Extra time after the last clip, for reverb and delay tails. Default 2.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 60
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/ExportStatus"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "export.progress"
+      ],
+      "examples": [
+        {
+          "name": "Measure the first second",
+          "params": [
+            {
+              "name": "endSeconds",
+              "value": 1
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "running": true,
+              "finished": false,
+              "progress": 0,
+              "error": "",
+              "files": [],
+              "seconds": 1,
+              "gainDb": 0,
+              "lufs": null,
+              "peakDb": null
+            }
+          },
+          "x-check": [
+            "/running"
+          ]
+        }
+      ],
       "x-permission": "export",
       "x-show-lock": true
     },
@@ -18298,7 +18393,9 @@
               "error": "",
               "files": [],
               "seconds": 0,
-              "gainDb": 0
+              "gainDb": 0,
+              "lufs": null,
+              "peakDb": null
             }
           },
           "x-check": [
@@ -18338,7 +18435,9 @@
               "error": "cancelled",
               "files": [],
               "seconds": 600,
-              "gainDb": 0
+              "gainDb": 0,
+              "lufs": null,
+              "peakDb": null
             }
           },
           "x-check": [
@@ -18638,7 +18737,7 @@
             },
             {
               "name": "length",
-              "value": 1e-7
+              "value": 1e-07
             }
           ],
           "x-setup": [
@@ -49022,7 +49121,9 @@
           "/Users/me/bounce/mix.wav"
         ],
         "seconds": 12.5,
-        "gainDb": 0
+        "gainDb": 0,
+        "lufs": null,
+        "peakDb": null
       }
     },
     {
@@ -51030,7 +51131,9 @@
           "error",
           "files",
           "seconds",
-          "gainDb"
+          "gainDb",
+          "lufs",
+          "peakDb"
         ],
         "additionalProperties": false,
         "properties": {
@@ -51064,7 +51167,21 @@
           },
           "gainDb": {
             "type": "number",
-            "description": "What normalize turned every file up (or down) by, in dB, once the export has finished. 0 without normalize."
+            "description": "What normalize or loudness turned every file up (or down) by, in dB, once the export has finished. 0 without them."
+          },
+          "lufs": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "The mix's integrated loudness in LUFS (ITU-R BS.1770) as written, after any normalize or loudness gain, once the export or the measurement has finished; null before that and for a silent mix."
+          },
+          "peakDb": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "The mix's highest sample in dBFS as written, once the export or the measurement has finished; null before that and for a silent mix."
           }
         }
       },

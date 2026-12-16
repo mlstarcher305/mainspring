@@ -20,6 +20,7 @@ struct ExportPrefs {
     std::string format = "wav24";  // an id from exportFormats()
     bool stems = false;
     bool normalize = false;
+    bool loudness = false;  // bring the mix to streaming loudness (-14 LUFS)
 };
 ExportPrefs loadExportPrefs();
 void saveExportPrefs(const ExportPrefs& prefs);
@@ -62,6 +63,7 @@ private:
     juce::ToggleButton stems_{"Stems"};
     juce::ToggleButton range_;
     juce::ToggleButton normalize_{"Normalize"};
+    juce::ToggleButton loudness_{"To streaming loudness"};
     std::vector<std::unique_ptr<juce::ToggleButton>> groups_;
     std::vector<std::string> groupIds_;
     juce::TextButton export_{"Export..."};

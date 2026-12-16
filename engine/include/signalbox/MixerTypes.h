@@ -235,6 +235,14 @@ struct ExportOptions {
     double tailSeconds = 2.0;
     bool normalize = false;          // turn every file up or down by one gain so the mix peaks at normalizeDb
     double normalizeDb = -1.0;       // dBFS, 0 or lower
+    // One gain for every file so the mix's integrated loudness (BS.1770) comes
+    // to loudnessLufs, held back where that would lift the mix's highest
+    // sample over normalizeDb (-1 dBFS unless normalize says otherwise).
+    bool loudness = false;
+    double loudnessLufs = -14.0;     // -40 to -5
+    // Render and measure the mix, write nothing: the status then has the
+    // loudness and the peak and no files. `folder` and `format` are not used.
+    bool measureOnly = false;
 };
 
 struct ExportStatus {
@@ -244,7 +252,10 @@ struct ExportStatus {
     std::string error;
     std::vector<std::string> files;
     double seconds = 0.0;   // length rendered
-    double gainDb = 0.0;    // what normalize turned the files up (or down) by; 0 without it
+    double gainDb = 0.0;    // what normalize or loudness turned the files up (or down) by; 0 without them
+    bool measured = false;  // the mix was measured (it is on every export that sounds)
+    double lufs = 0.0;      // the written mix's integrated loudness (BS.1770), when measured
+    double peakDb = 0.0;    // and its highest sample in dBFS
 };
 
 }  // namespace signalbox

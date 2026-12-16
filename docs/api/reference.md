@@ -10526,6 +10526,7 @@ Render the project to audio files: the mix, and optionally stems and chosen grou
 | `endSeconds` | `number` | no | Where to stop. Default: the end of the last clip plus the tail. (≥ 0) |
 | `tailSeconds` | `number` | no | Extra time after the last clip, for reverb and delay tails. Default 2. (≥ 0, ≤ 60) |
 | `normalize` | `number` | no | Peak for the mix in dBFS, 0 or lower (-1 is usual). One gain is worked out from the mix and used for every file, so stems still add up to it; the result's gainDb says what it was. Leave out to write the levels as they are. (≥ -60, ≤ 0) |
+| `loudness` | `number` | no | Integrated loudness for the mix in LUFS (-14 suits most streaming services, -16 podcasts, -23 broadcast). The mix is measured whole (ITU-R BS.1770) and one gain is used for every file, held back where it would lift the mix's highest sample over -1 dBFS, or over `normalize` when that is given too; the result's gainDb says what it was and lufs where the mix ended up. Leave out to write the levels as they are. (≥ -40, ≤ -5) |
 
 Result: `ExportStatus`
 
@@ -10562,7 +10563,58 @@ await ms.export.start({ folder: "{tmp}/bounce", stems: true, endSeconds: 1 });
   "error": "",
   "files": [],
   "seconds": 1,
-  "gainDb": 0
+  "gainDb": 0,
+  "lufs": null,
+  "peakDb": null
+}
+```
+
+### export.measure
+
+Render the mix and say how loud it is, without writing a file. How loud is the song? The project is rendered offline, in the background, as `export.start` renders it, the mix is measured whole and nothing is kept: when it has finished, `export.get` (and the last `export.progress` event) has `lufs`, the integrated loudness, and `peakDb`, the highest sample, with no `files`. Streaming services play music at about -14 LUFS and turn louder songs down, so a mix far under that has room and one far over it gains nothing. `export.start` reports the same two numbers for the file it writes, and its `loudness` sets the level by them. One job at a time: refused while an export, a measurement or a listen for levels is running. `export.cancel` stops it.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `startSeconds` | `number` | no | Where to start. Default 0. (≥ 0) |
+| `endSeconds` | `number` | no | Where to stop. Default: the end of the last clip plus the tail. (≥ 0) |
+| `tailSeconds` | `number` | no | Extra time after the last clip, for reverb and delay tails. Default 2. (≥ 0, ≤ 60) |
+
+Result: `ExportStatus`
+
+Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `export.progress`
+
+Example, Measure the first second:
+
+```ts
+await ms.export.measure({ endSeconds: 1 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "export.measure",
+  "params": {
+    "endSeconds": 1
+  }
+}
+```
+
+```json
+{
+  "running": true,
+  "finished": false,
+  "progress": 0,
+  "error": "",
+  "files": [],
+  "seconds": 1,
+  "gainDb": 0,
+  "lufs": null,
+  "peakDb": null
 }
 ```
 
@@ -10599,7 +10651,9 @@ await ms.export.get();
   "error": "",
   "files": [],
   "seconds": 0,
-  "gainDb": 0
+  "gainDb": 0,
+  "lufs": null,
+  "peakDb": null
 }
 ```
 
@@ -10638,7 +10692,9 @@ await ms.export.cancel();
   "error": "cancelled",
   "files": [],
   "seconds": 600,
-  "gainDb": 0
+  "gainDb": 0,
+  "lufs": null,
+  "peakDb": null
 }
 ```
 
@@ -28590,7 +28646,9 @@ Data: `ExportStatus`
       "/Users/me/bounce/mix.wav"
     ],
     "seconds": 12.5,
-    "gainDb": 0
+    "gainDb": 0,
+    "lufs": null,
+    "peakDb": null
   }
 }
 ```
@@ -29686,8 +29744,12 @@ type ExportStatus = {
   files: string[];
   /** Length of the audio being written. */
   seconds: number;
-  /** What normalize turned every file up (or down) by, in dB, once the export has finished. 0 without normalize. */
+  /** What normalize or loudness turned every file up (or down) by, in dB, once the export has finished. 0 without them. */
   gainDb: number;
+  /** The mix's integrated loudness in LUFS (ITU-R BS.1770) as written, after any normalize or loudness gain, once the export or the measurement has finished; null before that and for a silent mix. */
+  lufs: number | null;
+  /** The mix's highest sample in dBFS as written, once the export or the measurement has finished; null before that and for a silent mix. */
+  peakDb: number | null;
 };
 ```
 
