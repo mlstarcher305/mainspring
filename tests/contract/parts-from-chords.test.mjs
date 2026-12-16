@@ -84,7 +84,9 @@ test('a style changes the beat, the chords and the bass together', () =>
     const before = (await ok(s, 'project.history', {})).undo.length;
     assert.equal((await s.rpc('clips.partsFromChords', { clock, style: 'polka' })).error?.code, -32602);
     const wants = { rock: ['Backbeat', 'chords', 'bassFifths'], ballad: ['Half-time', 'chords', 'bass'], disco: ['Disco', 'offbeat', 'bassOctaves'],
-                    reggae: ['One drop', 'offbeat', 'bass'], bossa: ['Bossa nova', 'stabs', 'bassFifths'], swing: ['Ride swing', 'stabs', 'bassWalk'] };
+                    reggae: ['One drop', 'offbeat', 'bass'], bossa: ['Bossa nova', 'stabs', 'bassFifths'], swing: ['Ride swing', 'stabs', 'bassWalk'],
+                    house: ['Four on the floor', 'offbeat', 'bassOctaves'], hiphop: ['Boom bap', 'chords', 'bass'],
+                    shuffle: ['Shuffle', 'stabs', 'bassWalk'], motown: ['Motown', 'stabs', 'bassFifths'] };
     for (const [style, [beat, chords, low]] of Object.entries(wants)) {
       const { clips } = await ok(s, 'clips.partsFromChords', { clock, style });
       const by = Object.fromEntries(clips.map((c) => [c.track, c]));

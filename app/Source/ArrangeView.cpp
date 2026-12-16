@@ -5302,10 +5302,12 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
         bool blank = !state_.tracks.empty();
         for (const auto& t : state_.tracks) blank = blank && t.clips.empty();
         if (blank) {
-            // The same chart in six feels: the beat, what the chord player does and how the bass moves.
+            // The same chart in ten feels: the beat, what the chord player does and how the bass moves.
             juce::PopupMenu styles;
             const std::pair<const char*, const char*> kStyles[] = {{"As a rock song", "rock"},   {"As a ballad", "ballad"}, {"As a disco track", "disco"},
-                                                                   {"As a reggae tune", "reggae"}, {"As a bossa nova", "bossa"}, {"As a swing tune", "swing"}};
+                                                                   {"As a reggae tune", "reggae"}, {"As a bossa nova", "bossa"}, {"As a swing tune", "swing"},
+                                                                   {"As a house track", "house"}, {"As a hip-hop beat", "hiphop"}, {"As a shuffle", "shuffle"},
+                                                                   {"As a Motown song", "motown"}};
             for (const auto& [label, id] : kStyles)
                 styles.addItem(label, [safe, style = juce::String(id)] {
                     if (!safe) return;
@@ -5314,6 +5316,28 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
                 });
             m.addSubMenu("Sketch a song from the chord chart on the clipboard", styles,
                          open && juce::SystemClipboard::getTextFromClipboard().containsNonWhitespaceChars());
+        } else if (!state_.clocks.empty()) {
+            // A song whose drums play a stock beat can be heard another way: the beat, the chords and the bass change where they stand.
+            const std::string clock = state_.clocks.front().id;
+            const std::string now = host_.session().songStyleInUse(clock);
+            if (!now.empty()) {
+                juce::PopupMenu styles;
+                const std::pair<const char*, const char*> kStyles[] = {{"A rock song", "rock"},   {"A ballad", "ballad"}, {"A disco track", "disco"},
+                                                                       {"A reggae tune", "reggae"}, {"A bossa nova", "bossa"}, {"A swing tune", "swing"},
+                                                                       {"A house track", "house"},   {"A hip-hop beat", "hiphop"}, {"A shuffle", "shuffle"},
+                                                                       {"A Motown song", "motown"}};
+                for (const auto& [label, id] : kStyles)
+                    styles.addItem(label, now != id, now == id, [safe, clock, style = std::string(id)] {
+                        if (!safe) return;
+                        std::vector<Session::ChordPartClip> changed;
+                        std::string error;
+                        const int clips = safe->host_.session().restyleSong(clock, style, changed, error);
+                        if (clips < 0) safe->host_.log("Style: " + juce::String(error));
+                        else safe->host_.log("Wrote " + juce::String(clips) + (clips == 1 ? " clip" : " clips") + " again in the new style");
+                        safe->repaint();
+                    });
+                m.addSubMenu("Play the song as", styles, open);
+            }
         }
     }
     // Everything the review would still ask for that has one plain answer: fills, crashes, levels, an ending, a first mix.

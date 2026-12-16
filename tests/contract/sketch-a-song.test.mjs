@@ -401,6 +401,47 @@ test('a bridge added to a swing tune swings too, unless another style is asked f
     assert.equal((await s.rpc('markers.addBridge', { style: 'polka' })).error?.code, -32602);
   }));
 
+test('a finished song is played in another style where it stands, and back in one undo', () =>
+  withServer([], async (s) => {
+    await ok(s, 'project.new', { template: 'band' });
+    const chart = ['G Major, 120 BPM, 4/4', 'Verse:', 'G | Em | Am | D7', 'Chorus:', 'C | D7 | G | Em', 'Verse:', 'G | Em | Am | D7', 'Chorus:', 'C | D7 | G | Em'].join('\n');
+    const song = await ok(s, 'project.fromChart', { text: chart });
+    const drums = song.parts.find((x) => x.part === 'beat').track;
+    const before = (await ok(s, 'tracks.get', { track: drums })).clips;
+    const steps = (await ok(s, 'project.history', {})).undo.length;
+    const swing = await ok(s, 'project.restyle', { style: 'swing' });
+    assert.equal(swing.was, 'rock');
+    assert.equal(swing.style, 'swing');
+    const parts = new Set(swing.clips.map((x) => x.part));
+    assert.deepEqual([...parts].sort(), ['bassWalk', 'beat', 'stabs']);
+    // Every piece of the chord player's part changes, the ones cut at a section's edge too.
+    for (const x of song.parts.filter((y) => y.part === 'chords')) {
+      const pieces = (await ok(s, 'tracks.get', { track: x.track })).clips.filter((c) => c.name === 'Chords');
+      assert.ok(pieces.length > 1);
+      assert.equal(swing.clips.filter((c) => c.track === x.track && c.part === 'stabs').length, pieces.length);
+      for (const c of pieces) assert.ok(c.notes.every((n) => n.length <= 1 && n.start >= 0 && n.start < c.length), c.id);
+    }
+    // The song keeps its shape: the same clips in the same places, fills and crashes as they were.
+    const after = (await ok(s, 'tracks.get', { track: drums })).clips;
+    assert.deepEqual(after.map((c) => [c.id, c.start, c.length]), before.map((c) => [c.id, c.start, c.length]));
+    assert.ok(after.some((c) => c.name === 'Ride swing'));
+    assert.ok(!after.some((c) => c.name === 'Backbeat'));
+    assert.deepEqual(after.filter((c) => c.name !== 'Ride swing').map((c) => c.name).sort(),
+      before.filter((c) => c.name !== 'Backbeat').map((c) => c.name).sort());
+    for (const x of song.parts) {
+      const t = await ok(s, 'tracks.get', { track: x.track });
+      if (x.part === 'beat') assert.equal(t.swing ?? 0, 0);
+      else assert.ok(Math.abs(t.swing - 1 / 3) < 1e-5, t.name);
+    }
+    assert.equal((await ok(s, 'project.history', {})).undo.length, steps + 1);
+    assert.equal((await s.rpc('project.restyle', { style: 'swing' })).error?.code, 1004);  // already
+    assert.equal((await s.rpc('project.restyle', { style: 'polka' })).error?.code, -32602);
+    await ok(s, 'project.undo', {});
+    const back = (await ok(s, 'tracks.get', { track: drums })).clips;
+    assert.deepEqual(back.map((c) => c.name), before.map((c) => c.name));
+    for (const x of song.parts) assert.equal((await ok(s, 'tracks.get', { track: x.track })).swing ?? 0, 0);
+  }));
+
 test('a chart\'s first line gives the sketched song its key, tempo and meter, and one undo takes them back', () =>
   withServer([], async (s) => {
     await ok(s, 'project.new', { template: 'band' });

@@ -137,6 +137,7 @@ struct SongStyle {
     const char* chordsId;
     ChordPart bass;
     const char* bassId;
+    bool swung = false;  // the beat plays its eighths long-short, so the pitched tracks do too
 };
 const SongStyle kSongStyles[] = {
     {"rock", "Backbeat", ChordPart::Chords, "chords", ChordPart::BassFifths, "bassFifths"},
@@ -144,9 +145,19 @@ const SongStyle kSongStyles[] = {
     {"disco", "Disco", ChordPart::Offbeat, "offbeat", ChordPart::BassOctaves, "bassOctaves"},
     {"reggae", "One drop", ChordPart::Offbeat, "offbeat", ChordPart::Bass, "bass"},
     {"bossa", "Bossa nova", ChordPart::Stabs, "stabs", ChordPart::BassFifths, "bassFifths"},
-    {"swing", "Ride swing", ChordPart::Stabs, "stabs", ChordPart::BassWalk, "bassWalk"},
+    {"swing", "Ride swing", ChordPart::Stabs, "stabs", ChordPart::BassWalk, "bassWalk", true},
+    {"house", "Four on the floor", ChordPart::Offbeat, "offbeat", ChordPart::BassOctaves, "bassOctaves"},
+    {"hiphop", "Boom bap", ChordPart::Chords, "chords", ChordPart::Bass, "bass"},
+    {"shuffle", "Shuffle", ChordPart::Stabs, "stabs", ChordPart::BassWalk, "bassWalk", true},
+    {"motown", "Motown", ChordPart::Stabs, "stabs", ChordPart::BassFifths, "bassFifths"},
 };
 }  // namespace
+
+bool Session::songStyleSwings(const std::string& style) {
+    for (const auto& s : kSongStyles)
+        if (style == s.id) return s.swung;
+    return false;
+}
 
 std::vector<std::string> Session::songStyles() {
     std::vector<std::string> out;
@@ -164,6 +175,154 @@ std::string Session::songStyleInUse(const std::string& clockId) const {
                 if (c.type == Clip::Type::Midi && c.name == s.beat) return s.id;
     }
     return {};
+}
+
+int Session::restyleSong(const std::string& clockId, const std::string& style, std::vector<ChordPartClip>& changed,
+                         std::string& error) {
+    changed.clear();
+    std::string lower;
+    for (char ch : style) lower += static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    const SongStyle* how = nullptr;
+    std::string names;
+    for (const auto& s : kSongStyles) {
+        if (lower == s.id) how = &s;
+        names += (names.empty() ? "" : ", ") + std::string(s.id);
+    }
+    if (!how) {
+        error = "No style '" + style + "': the styles are " + names;
+        return -1;
+    }
+    const ClockModel* clock = findClockModel(clockId);
+    if (!clock) {
+        error = "No clock '" + clockId + "'";
+        return -1;
+    }
+    if (clock->chords.empty()) {
+        error = "The clock has no chords to play a style from";
+        return -1;
+    }
+    const std::string was = songStyleInUse(clockId);
+    if (was == how->id) {
+        error = std::string("The song already plays in the ") + how->id + " style";
+        return -1;
+    }
+    const StarterBeat* stock = nullptr;
+    for (const auto& b : kStarterBeats)
+        if (!b.fill && std::string(b.name) == how->beat) stock = &b;
+    const auto styleBeat = [](const std::string& name) {
+        for (const auto& s : kSongStyles)
+            if (name == s.beat) return true;
+        return false;
+    };
+    // What to write, found before anything changes.
+    struct Job {
+        std::string track, clip;
+        int what;  // 0 the beat, 1 the chords, 2 the bass
+    };
+    std::vector<Job> jobs;
+    for (const auto& t : tracks_) {
+        if (t.clock != clockId) continue;
+        for (const auto& c : t.clips) {
+            if (c.type != Clip::Type::Midi) continue;
+            // A stock beat is a drum part whatever the track is called.
+            if (styleBeat(c.name)) {
+                if (stock && (!c.pattern.empty() || c.link.empty())) jobs.push_back({t.id, c.id, 0});
+            } else if (!transposesWithSong(t.id)) {
+                continue;
+            } else if (c.pattern.empty() && c.link.empty() && c.loopLength == 0.0) {
+                if (c.name == "Chords") jobs.push_back({t.id, c.id, 1});
+                if (c.name == "Bass line") jobs.push_back({t.id, c.id, 2});
+            }
+        }
+    }
+    if (jobs.empty()) {
+        error = "Nothing here is played in a style: no stock beat, and no clip named Chords or Bass line";
+        return -1;
+    }
+    const auto kept = [](int pitch) { return (pitch >= 35 && pitch <= 40) || pitch == 49 || pitch == 57; };
+    EditScope editScope(*this, "Song style");
+    for (const auto& job : jobs) {
+        TrackModel* m = findModel(job.track);
+        Clip* c = nullptr;
+        if (m)
+            for (auto& x : m->clips)
+                if (x.id == job.clip) c = &x;
+        if (!c) continue;
+        if (job.what == 0) {
+            // A clip of plain notes was thinned or moved to the ride after it was written: the new beat gets the same.
+            bool plain = c->pattern.empty(), simple = plain, ride = false, hats = false;
+            for (const auto& n : c->notes) {
+                simple = simple && kept(n.pitch);
+                ride = ride || n.pitch == 51;
+                hats = hats || n.pitch == 42 || n.pitch == 44;
+            }
+            ride = plain && ride && !hats && c->name != "Ride swing";
+            const double bar = clock->map ? clock->map->meterAt(c->start).quartersPerBar() : 4.0;
+            const double cycle = c->patternCycle > 0.0 ? c->patternCycle : bar;
+            std::string ignored;
+            if (plain) c->offset = 0.0;
+            if (!setClipPattern(job.track, job.clip, stock->pattern, cycle, ignored)) continue;
+            m = findModel(job.track);
+            c = nullptr;
+            if (m)
+                for (auto& x : m->clips)
+                    if (x.id == job.clip) c = &x;
+            if (!c) continue;
+            if (simple || ride) {
+                std::vector<ClipNote> heard, notes;
+                std::vector<ClipControl> controls;
+                heardContent(*c, heard, controls);
+                for (ClipNote n : heard) {
+                    if (ride && (n.pitch == 42 || n.pitch == 44)) n.pitch = 51;
+                    if (!simple || kept(n.pitch)) notes.push_back(n);
+                }
+                if (!notes.empty()) {
+                    c->pattern.clear();
+                    c->notes = std::move(notes);
+                    c->controls = std::move(controls);
+                    c->offset = 0.0;
+                    c->loopLength = 0.0;
+                }
+            }
+            c->name = stock->name;
+            clipsChanged(*m);
+            changed.push_back({job.track, job.clip, "beat"});
+            continue;
+        }
+        const double from = c->start, to = c->start + c->length;
+        int keyRoot = clock->keyRoot;
+        const std::string* scale = &clock->keyScale;
+        for (const auto& k : clock->keyChanges)
+            if (k.quarter <= from + 1e-9) {
+                keyRoot = k.root;
+                scale = &k.scale;
+            }
+        const ScaleDef* key = scale->empty() ? nullptr : findScale(*scale);
+        const double bar = clock->map ? clock->map->meterAt(from).quartersPerBar() : 4.0;
+        auto notes = notesFromChords(clock->chords, from, to, job.what == 1 ? how->chords : how->bass, bar, keyRoot,
+                                     key ? key->mask : 0, 0);
+        if (notes.empty()) continue;  // no chord sounds under it
+        c->notes = std::move(notes);
+        c->offset = 0.0;  // a piece cut from a longer clip showed a window of it; the new notes start where it does
+        clipsChanged(*m);
+        changed.push_back({job.track, job.clip, job.what == 1 ? how->chordsId : how->bassId});
+    }
+    // The ride swings its eighths, so the pitched parts do too; leaving the style straightens them again.
+    const bool toSwing = how->swung;
+    if (toSwing != songStyleSwings(was)) {
+        std::vector<std::string> ids;
+        for (const auto& t : tracks_) {
+            bool drums = false;
+            for (const auto& w : changed) drums = drums || (w.track == t.id && w.part == "beat");
+            if (t.clock != clockId || t.kind != "midi" || !transposesWithSong(t.id) || drums) continue;
+            const bool swung = std::abs(t.groove.swing - 1.0 / 3.0) < 1e-6 && t.groove.grid == 0.5 && t.groove.active();
+            if (toSwing ? !t.groove.active() : swung) ids.push_back(t.id);
+        }
+        std::string ignored;
+        if (!ids.empty()) swingSong(toSwing ? 1.0 / 3.0 : 0.0, 0.5, ids, ignored);
+    }
+    if (changed.empty()) error = "No chord sounds under the parts";
+    return static_cast<int>(changed.size());
 }
 
 std::vector<Session::ChordPartClip> Session::partsFromChords(const std::string& clockId, double from, double to,

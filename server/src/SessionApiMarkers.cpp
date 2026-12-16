@@ -641,7 +641,7 @@ void SessionApi::bindMarkers() {
                 if (w.part != "beat") swung.push_back(w.track);
             }
             // A swing tune: the pitched parts play their eighths as the ride does (the beat is written swung).
-            if (style == "swing" && !swung.empty()) session_.swingSong(1.0 / 3.0, 0.5, swung, ignored);
+            if (Session::songStyleSwings(style) && !swung.empty()) session_.swingSong(1.0 / 3.0, 0.5, swung, ignored);
             std::vector<Session::SectionSitOut> rows;
             session_.arrangeBySectionNames(rows, ignored);
             done = finish(p.value("listen", false), ctx);
@@ -657,6 +657,21 @@ void SessionApi::bindMarkers() {
         done["added"] = added;
         done["effects"] = effects;
         return done;
+    });
+    api_.on("project.restyle", [this](const json& p, CallContext&) {
+        const SessionState state = session_.state();
+        if (state.clocks.empty()) throw ApiError(errc::InvalidValue, "The project has no clock");
+        const std::string clockId = p.contains("clock") ? clock(state, p["clock"]).id : state.clocks.front().id;
+        const std::string was = session_.songStyleInUse(clockId);
+        std::vector<Session::ChordPartClip> changed;
+        std::string error;
+        if (session_.restyleSong(clockId, p["style"].get<std::string>(), changed, error) < 0)
+            throw ApiError(errc::InvalidValue, error, json{{"clock", clockId}});
+        json clips = json::array();
+        for (const auto& w : changed) clips.push_back({{"track", w.track}, {"part", w.part}, {"clip", w.clip}});
+        json out{{"clock", clockId}, {"style", session_.songStyleInUse(clockId)}, {"clips", clips}};
+        out["was"] = was.empty() ? json(nullptr) : json(was);
+        return out;
     });
     api_.on("markers.update", [this, find](const json& p, CallContext&) {
         MarkerInfo m = find(p["id"].get<std::string>());

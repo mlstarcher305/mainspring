@@ -164,8 +164,8 @@ console.log(song.added);   // the tracks it made, e.g. ['t3', 't4', 't5', 't6', 
 ```
 
 The same chart can come out in another feel. `style` is `rock` (the default), `ballad`, `disco`, `reggae`,
-`bossa` or `swing`: each brings its own beat, its own way of playing the chords and its own bass line, and
-`swing` swings the eighths as well.
+`bossa`, `swing`, `house`, `hiphop`, `shuffle` or `motown`: each brings its own beat, its own way of playing
+the chords and its own bass line, and `swing` and `shuffle` swing the eighths as well.
 
 ```js
 const tune = await sb.project.fromChart({ text: chart, band: true, style: 'swing' });
@@ -175,6 +175,13 @@ console.log(tune.parts);   // the piano plays 'stabs', the bass 'bassWalk', the 
 In the app: copy the chart and open **Sketch a song from the chord chart on the clipboard** (right-click
 the timeline; it is offered while no track has a clip), then pick the feel, from **As a rock song** to
 **As a swing tune**. On a new project it adds the band; on a template it uses the tracks that are there.
+
+Changed your mind once the song is there? `project.restyle` plays the finished song in another style where
+it stands (in the app: **Play the song as**, on the same menu):
+
+```js
+const heard = await sb.project.restyle({ style: 'bossa' });   // { style: 'bossa', was: 'rock', clips: [...] }
+```
 
 ## A bridge and a lifted last chorus
 

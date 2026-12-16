@@ -4634,7 +4634,9 @@ TEST_CASE("a style picks the beat, the chord player's part and the bass's togeth
     const Want wants[] = {{"", "Backbeat", "chords", "bassFifths"},   {"rock", "Backbeat", "chords", "bassFifths"},
                           {"Ballad", "Half-time", "chords", "bass"},  {"disco", "Disco", "offbeat", "bassOctaves"},
                           {"reggae", "One drop", "offbeat", "bass"},  {"bossa", "Bossa nova", "stabs", "bassFifths"},
-                          {"swing", "Ride swing", "stabs", "bassWalk"}};
+                          {"swing", "Ride swing", "stabs", "bassWalk"},   {"house", "Four on the floor", "offbeat", "bassOctaves"},
+                          {"hiphop", "Boom bap", "chords", "bass"},        {"shuffle", "Shuffle", "stabs", "bassWalk"},
+                          {"motown", "Motown", "stabs", "bassFifths"}};
     for (const auto& want : wants) {
         const auto written = s.partsFromChords(clock, -1.0, -1.0, error, {}, want.style);
         REQUIRE_MESSAGE(written.size() == 4, want.style);
@@ -4662,7 +4664,7 @@ TEST_CASE("a style picks the beat, the chord player's part and the bass's togeth
     CHECK(s.partsFromChords(clock, -1.0, -1.0, error, {}, "polka").empty());
     CHECK(error.find("bossa") != std::string::npos);
     CHECK(s.history().undo.size() == steps);
-    CHECK(Session::songStyles().size() == 6);
+    CHECK(Session::songStyles().size() == 10);
 }
 
 TEST_CASE("parts from the chords fill every empty track of the clock") {
@@ -6833,6 +6835,86 @@ TEST_CASE("a bridge is played the way the song's drums already play") {
     // A style asked for wins over the one the drums play.
     REQUIRE_MESSAGE(!s.addBridge({}, 4, parts, chords, error, "Disco").empty(), error);
     check("offbeat", "bassOctaves", "Disco");
+}
+
+TEST_CASE("a song that already plays is played in another style where it stands") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string bass = s.addTrack(TrackKind::Midi, "Bass");
+    const std::string lead = s.addTrack(TrackKind::Midi, "Lead");
+    const std::string kit = s.addTrack("trigger", "Kit");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == keys) clock = t.clock;
+    std::string error;
+    double end = 0.0;
+    std::vector<Session::ChordPartClip> changed;
+    CHECK(s.restyleSong(clock, "swing", changed, error) == -1);  // no chords
+    REQUIRE(s.writeChords(clock, "C F | G C | Am F | G C", 0.0, end, error));
+    CHECK(s.restyleSong(clock, "swing", changed, error) == -1);  // nothing a style decides
+    REQUIRE(s.partsFromChords(clock, -1.0, -1.0, error).size() == 4);
+    const std::string verse = s.addMarker(0.0, "Verse");
+    s.addMarker(s.secondsAt(clock, 8.0), "Chorus");
+    REQUIRE(s.simplerSectionDrums(verse, error) > 0);  // the verse's drums: kick and snare only
+    const auto clipsOf = [&](const std::string& track) {
+        for (const auto& t : s.state().tracks)
+            if (t.id == track) return t.clips;
+        return std::vector<Clip>{};
+    };
+    const auto tune = clipsOf(lead).front().notes;
+    const auto held = clipsOf(keys).front().notes;
+    CHECK(s.restyleSong(clock, "polka", changed, error) == -1);
+    CHECK(s.restyleSong(clock, "rock", changed, error) == -1);  // already
+    const size_t steps = s.history().undo.size();
+
+    REQUIRE_MESSAGE(s.restyleSong(clock, "Swing", changed, error) == 4, error);
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(s.history().undo.back() == "Song style");
+    CHECK(s.songStyleInUse(clock) == "swing");
+    for (const auto& w : changed) {
+        if (w.track == keys) CHECK(w.part == "stabs");
+        if (w.track == bass) CHECK(w.part == "bassWalk");
+        CHECK(w.track != lead);
+    }
+    // The verse keeps only the kick of the new beat; the chorus is the whole pattern.
+    const auto drums = clipsOf(kit);
+    REQUIRE(drums.size() == 2);
+    for (const auto& c : drums) {
+        CHECK(c.name == "Ride swing");
+        if (c.start < 1.0) {
+            CHECK(c.pattern.empty());
+            REQUIRE(!c.notes.empty());
+            for (const auto& n : c.notes) CHECK((n.pitch == 35 || n.pitch == 36));
+        } else {
+            CHECK(!c.pattern.empty());
+        }
+    }
+    // A chord on every beat, a bass note on every beat, the tune untouched, the pitched tracks swung.
+    CHECK(clipsOf(keys).front().notes.size() > held.size());
+    const auto walk = clipsOf(bass).front().notes;
+    CHECK(walk.size() == 16);
+    for (const auto& n : walk) CHECK((n.start >= 0.0 && n.start < 16.0));
+    CHECK(clipsOf(lead).front().notes.size() == tune.size());
+    for (const auto& t : s.state().tracks) {
+        if (t.id == kit) CHECK(!t.groove.active());
+        else CHECK(t.groove.swing == doctest::Approx(1.0 / 3.0));
+    }
+    // A shuffle swings as well, so nothing straightens on the way there.
+    REQUIRE_MESSAGE(s.restyleSong(clock, "shuffle", changed, error) == 4, error);
+    for (const auto& t : s.state().tracks)
+        if (t.id != kit) CHECK(t.groove.swing == doctest::Approx(1.0 / 3.0));
+    s.undo();
+    // To another style: the swing goes with it.
+    REQUIRE_MESSAGE(s.restyleSong(clock, "disco", changed, error) == 4, error);
+    for (const auto& t : s.state().tracks) CHECK(!t.groove.active());
+    for (const auto& c : clipsOf(kit)) CHECK(c.name == "Disco");
+    s.undo();
+    s.undo();
+    CHECK(s.songStyleInUse(clock) == "rock");
+    CHECK(clipsOf(keys).front().notes.size() == held.size());
 }
 
 TEST_CASE("a section's drums thin to the kick and snare, a pattern clip too") {
