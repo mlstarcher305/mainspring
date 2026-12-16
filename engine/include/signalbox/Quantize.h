@@ -214,6 +214,10 @@ int changeNoteVelocities(std::vector<ClipNote>& notes, const std::vector<int>& w
 // the meter's beat in quarters: at 1.5 (6/8, 9/8, 12/8) the rhythms are those
 // of dotted beats (a quarter and an eighth, three eighths, a dotted quarter).
 // A bar longer than four quarters (three in dotted beats) is filled to its end.
+// The rhythm parts count in dotted beats too when `beat` is 1.5: Stabs and
+// BassFifths land on the beats, BassWalk steps on them, Offbeat is the two
+// eighths after each beat, BassOctaves goes up for those two eighths, and
+// Strum is down on each beat and up on its last eighth.
 // For Arpeggio `variation` picks the shape: up (0), down (1), up and down
 // (2), broken as low, top, middle, top (3), up in sixteenths (4), up over two
 // octaves (5); past 5 it starts over.

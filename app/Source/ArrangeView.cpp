@@ -2856,10 +2856,14 @@ private:
                 juce::PopupMenu beats;
                 bool fills = false;
                 int id = 1400;
+                // A beat counted another way than the clip's bar (one in four under 6/8) is greyed out.
+                Meter beatMeter;
+                if (const ClockInfo* ci = findClock(owner_.state_, info_.clock); ci && ci->map) beatMeter = ci->map->meterAt(c.start);
                 for (const auto& beat : kStarterBeats) {
                     if (beat.fill && !fills) beats.addSeparator();
                     fills = fills || beat.fill;
-                    beats.addItem(id++, beat.name, true, beatWithoutFill(c.pattern) == beat.pattern);
+                    beats.addItem(id++, beat.name, beatFitsMeter(beat, beatMeter.numerator, beatMeter.denominator),
+                                  beatWithoutFill(c.pattern) == beat.pattern);
                 }
                 m.addSubMenu("Change the beat to", beats, !owner_.locked_);
                 // A fill in every 2nd, 4th or 8th bar of a clip written as a pattern (ids 1500 + 10 per length + the fill; 1499 takes it out).
@@ -5541,10 +5545,14 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
                 juce::PopupMenu beats;
                 bool fills = false;
                 int fillCount = 0;
+                // A beat counted another way than the bar under the pointer (one in four under 6/8) is greyed out.
+                Meter beatMeter;
+                if (const ClockInfo* ci = findClock(state_, track->clock); ci && ci->map)
+                    beatMeter = ci->map->meterAt(std::max(0.0, host_.session().quarterAt(track->clock, hasTimeSelection() ? selStart_ : seconds)));
                 for (const auto& beat : kStarterBeats) {
                     if (beat.fill && !fills) beats.addSeparator();
                     fills = fills || beat.fill;
-                    beats.addItem(beat.name, [safe, seconds, id = track->id, clock = track->clock, stock = std::string(beat.pattern), fillIndex = beat.fill ? fillCount++ : -1] {
+                    beats.addItem(beat.name, beatFitsMeter(beat, beatMeter.numerator, beatMeter.denominator), false, [safe, seconds, id = track->id, clock = track->clock, stock = std::string(beat.pattern), fillIndex = beat.fill ? fillCount++ : -1] {
                         if (!safe) return;
                         auto& s = safe->host_.session();
                         const ClockInfo* c = findClock(safe->state_, clock);

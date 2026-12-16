@@ -110,7 +110,7 @@ std::string Session::clipFromChords(const std::string& trackId, ChordPart part, 
             }
         }
     } else {
-        // In 6/8, 9/8 and 12/8 the beat is a dotted quarter, and a tune moves on those beats.
+        // In 6/8, 9/8 and 12/8 the beat is a dotted quarter, and a tune and the rhythm parts move on those beats.
         const Meter meter = clock->map ? clock->map->meterAt(from) : Meter{};
         const bool dotted = meter.denominator == 8 && meter.numerator >= 6 && meter.numerator % 3 == 0;
         notes = notesFromChords(chords, from, to, part, bar, keyRoot, key ? key->mask : 0, variation, dotted ? 1.5 : 1.0);
@@ -518,9 +518,11 @@ int Session::restyleSong(const std::string& clockId, const std::string& style, s
                 scale = &k.scale;
             }
         const ScaleDef* key = scale->empty() ? nullptr : findScale(*scale);
-        const double bar = clock->map ? clock->map->meterAt(from).quartersPerBar() : 4.0;
+        const Meter meter = clock->map ? clock->map->meterAt(from) : Meter{};
+        const double bar = meter.quartersPerBar();
+        const bool dotted = meter.denominator == 8 && meter.numerator >= 6 && meter.numerator % 3 == 0;
         auto notes = notesFromChords(clock->chords, from, to, job.what == 1 ? how->chords : how->bass, bar, keyRoot,
-                                     key ? key->mask : 0, 0);
+                                     key ? key->mask : 0, 0, dotted ? 1.5 : 1.0);
         if (notes.empty()) continue;  // no chord sounds under it
         c->notes = std::move(notes);
         c->offset = 0.0;  // a piece cut from a longer clip showed a window of it; the new notes start where it does

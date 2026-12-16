@@ -16,6 +16,7 @@ struct StarterBeat {
     const char* name;
     const char* pattern;  // one cycle is one bar
     bool fill = false;    // a bar that leads into the next section, not one to loop
+    int beats = 4;        // what the bar is counted in: 4, 3 (a bar of 3/4), 6 (6/8) or 12 (12/8)
 };
 
 inline constexpr StarterBeat kStarterBeats[] = {
@@ -32,17 +33,30 @@ inline constexpr StarterBeat kStarterBeats[] = {
     {"Dembow", "bd*4, ~ ~ ~ sn ~ ~ sn ~ ~ ~ ~ sn ~ ~ sn ~"},
     {"Motown", "bd ~ [~ bd] ~, sn*4, tamb*8"},
     {"Two-step", "bd ~ ~ ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ ~, ~ sn ~ sn, [hh hh oh hh]*2"},
-    {"Twelve-eight", "bd ~ ~ sn ~ ~ bd ~ ~ sn ~ ~, hh*12"},
+    {"Twelve-eight", "bd ~ ~ sn ~ ~ bd ~ ~ sn ~ ~, hh*12", false, 12},
     {"Ride swing", "bd ~ ~ ~, ~ ph ~ ph, rd [rd ~ rd] rd [rd ~ rd]"},
     {"Funk", "bd ~ ~ bd ~ ~ bd ~ ~ ~ bd ~ ~ bd ~ ~, ~ sn ~ sn, hh*16"},
-    {"Waltz", "bd ~ ~, ~ rim rim, hh*3"},  // three beats to the bar: for a clock in 3/4
-    {"Six eight", "bd ~ ~ sd ~ ~, hh*6"},  // six eighths to the bar: for a clock in 6/8
-    {"Slow blues", "bd ~ ~ sd ~ ~ bd ~ bd sd ~ ~, hh*12"},  // twelve eighths to the bar: for a clock in 12/8
+    {"Waltz", "bd ~ ~, ~ rim rim, hh*3", false, 3},  // three beats to the bar: for a clock in 3/4
+    {"Six eight", "bd ~ ~ sd ~ ~, hh*6", false, 6},  // six eighths to the bar: for a clock in 6/8
+    {"Slow blues", "bd ~ ~ sd ~ ~ bd ~ bd sd ~ ~, hh*12", false, 12},  // twelve eighths to the bar: for a clock in 12/8
     {"Fill: snare roll", "bd ~ ~ ~, hh*4 ~ ~, ~ ~ sn*4 sn*8", true},
     {"Fill: tom run", "bd ~ ~ ~, hh*4 ~ ~, ~ ~ [ht ht mt mt] [lt lt lt lt]", true},
     {"Fill: build-up", "bd*4, sn*2 sn*4 sn*8 sn*8", true},
     {"Fill: last beat", "bd ~ [bd bd] ~, ~ sn ~ [sn sn sn sn], hh*6 ~ ~", true},
 };
+
+// Whether a stock beat is counted the way a bar in this meter is: the beat in
+// three for 3/4, the ones in six and twelve eighths for 6/8 and 12/8, and the
+// beats in four for every other bar. A fill fits any bar (see fillForMeter).
+inline bool beatFitsMeter(const StarterBeat& beat, int numerator, int denominator) {
+    if (beat.fill) return true;
+    const bool three = numerator * 4 == denominator * 3;  // a bar three quarters long
+    const bool twelve = numerator == 12 && denominator == 8;
+    if (beat.beats == 3) return numerator == 3 && denominator == 4;
+    if (beat.beats == 6) return numerator == 6 && denominator == 8;
+    if (beat.beats == 12) return twelve;
+    return !three && !twelve;
+}
 
 // The fills again for the bars that are not in four, in the order of the
 // fills above: a four-beat fill squeezed into a bar of three or stretched
