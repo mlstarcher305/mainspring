@@ -143,7 +143,12 @@ Right-click a marker:
   has no drums). The short song above is `song`. The last item, **A form of your own...**, asks for the
   sections in order (`Intro | Verse | Pre-chorus | Chorus | Solo | Chorus | Outro`) and makes that song: a
   copy of the section for each name, with parts sitting out by what the names say, as **Let parts sit out by
-  section name** below reads them. Over the API the names go in `sections`, a list of 2 to 24.
+  section name** below reads them. Over the API the names go in `sections`, a list of 2 to 24. When the
+  clock has a key and the section has chords, three names get more than a copy: a Pre-chorus takes chords
+  that climb to the one leading home (ii, IV, V and V in a major key, spread over its bars), a Bridge the
+  bridge's (vi, IV, ii and V; in a minor key VI, VII, iv and V), with the parts moved onto them, and in a
+  Solo the lead plays a tune of its own. The stock layouts follow the same rule, so the longer song's
+  bridge leaves the loop's chords.
 - **Let parts sit out by section name** is on the timeline's own menu (right-click a lane) once the song has
   markers. It reads what the sections are called and thins out the ones whose names say so, the way Sketch
   a song does for the sections it makes: no drums and no bass in a section whose name starts with Intro, no

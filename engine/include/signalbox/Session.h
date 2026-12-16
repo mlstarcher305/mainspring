@@ -1482,6 +1482,13 @@ public:
     // section per name, in order, and parts sit out by the word each name
     // starts with, as arrangeBySectionNames reads them ("Pre-chorus" has no
     // bass, "Solo" and "Chorus 2" keep every part). Same name, same colour.
+    // When the first clock has a key and chords sound under the section,
+    // three names get more than a copy: a section named Pre... takes
+    // chords that climb to the dominant (ii IV V V; minor iv VI VII V,
+    // spread over its bars) and one named Bridge or Middle the bridge's
+    // (vi IV ii V; minor VI VII iv V), the parts moved onto them as
+    // setSectionChords does; in one named Solo the lead plays another tune
+    // (soloInSection). The stock forms follow the same rule.
     std::vector<std::string> sketchSong(const std::string& markerId, std::string& error, const std::string& form = "song",
                                         const std::vector<std::string>& names = {});
     // The arrangement a song's section names ask for, on a song where every

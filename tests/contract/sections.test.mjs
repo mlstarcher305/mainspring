@@ -718,6 +718,29 @@ test('a section takes a solo on the lead, and a chart that names a Solo section 
     assert.equal((await s.rpc('markers.solo', { id: chorus.id, variation: 9 })).error?.code, -32602);
   }));
 
+test('a typed form in a key gives the pre-chorus and the bridge chords of their own and the solo a tune', () =>
+  withServer([], async (s) => {
+    await ok(s, 'project.new', { template: 'band' });
+    const clock = 'A';
+    const lead = (await ok(s, 'tracks.add', { kind: 'midi', name: 'Lead', clock })).id;
+    await ok(s, 'clocks.writeChart', { clock, text: 'Loop:\nC | Am | F | G' });
+    await ok(s, 'clips.partsFromChords', { clock });
+    await ok(s, 'clocks.setKey', { clock, root: 0, scale: 'major' });
+    const loop = (await ok(s, 'markers.list', {})).markers[0];
+    const before = (await ok(s, 'project.history', {})).undo.length;
+
+    const sections = ['Verse', 'Pre-chorus', 'Chorus', 'Bridge', 'Solo', 'Chorus'];
+    await ok(s, 'markers.sketchSong', { id: loop.id, sections });
+    const outline = (await ok(s, 'markers.outline', { clock })).sections;
+    assert.deepEqual(outline.map((x) => [x.name, x.chords]), [
+      ['Verse', 'C | Am | F | G'], ['Pre-chorus', 'Dm | F | G | G'], ['Chorus', 'C | Am | F | G'],
+      ['Bridge', 'Am | F | Dm | G'], ['Solo', 'C | Am | F | G'], ['Chorus', 'C | Am | F | G'],
+    ]);
+    const solos = (await ok(s, 'tracks.get', { track: lead })).clips.filter((c) => c.name === 'Solo');
+    assert.deepEqual(solos.map((c) => [Math.round(c.start), c.muted]), [[64, false]]);
+    assert.equal((await ok(s, 'project.history', {})).undo.length, before + 1);
+  }));
+
 test("an intro is made of the song's opening bars, the drums and the bass resting", () =>
   withServer([], async (s) => {
     await ok(s, 'project.new', { template: 'band' });

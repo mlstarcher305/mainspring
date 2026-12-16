@@ -7150,6 +7150,91 @@ TEST_CASE("a section that is there already takes a solo: the lead's part makes w
     CHECK(on == lead);
 }
 
+TEST_CASE("a typed form in a key: the pre-chorus climbs, the bridge goes elsewhere and the solo is a new tune") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string bass = s.addTrack(TrackKind::Midi, "Bass");
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string lead = s.addTrack(TrackKind::Midi, "Lead");
+    const std::string clock = s.state().tracks.front().clock;
+    std::string error;
+    double end = 0.0;
+    REQUIRE_MESSAGE(s.writeChords(clock, "C | Am | F | G", 0.0, end, error), error);
+    REQUIRE(s.partsFromChords(clock, 0.0, 16.0, error).size() == 3);
+    const std::string loop = s.addMarker(0.0, "Loop");
+    const std::vector<std::string> form = {"Verse", "Pre-chorus", "Chorus", "Bridge", "Solo", "Chorus"};
+    const auto chordAt = [&](double q) {
+        std::string name;
+        const auto clocks = s.state().clocks;
+        for (const auto& c : clocks.front().chords)
+            if (c.quarter <= q + 1e-6) name = std::to_string(c.root) + c.type;
+        return name;
+    };
+    const auto tune = [&](double from) {
+        std::vector<std::pair<int, int>> heard;
+        for (const auto& t : s.state().tracks)
+            if (t.id == lead)
+                for (const auto& c : t.clips)
+                    for (const auto& n : c.notes) {
+                        const double q = c.start - c.offset + n.start;
+                        if (q >= c.start - 1e-6 && q < c.start + c.length - 1e-6 && q >= from - 1e-6 && q < from + 16.0 - 1e-6)
+                            heard.emplace_back(static_cast<int>(std::lround((q - from) * 8.0)), n.pitch);
+                    }
+        std::sort(heard.begin(), heard.end());
+        return heard;
+    };
+    // Without a key every section is a plain copy.
+    REQUIRE(s.sketchSong(loop, error, "song", form).size() == 6);
+    CHECK(chordAt(16.0) == "0maj");
+    CHECK(tune(64.0) == tune(0.0));
+    s.undo();
+    REQUIRE(s.setClockKey(clock, 0, "major", error));
+    const size_t steps = s.history().undo.size();
+
+    REQUIRE(s.sketchSong(loop, error, "song", form).size() == 6);
+    CHECK(s.history().undo.size() == steps + 1);
+    // Verse 0, Pre-chorus 16, Chorus 32, Bridge 48, Solo 64, Chorus 80.
+    CHECK(chordAt(0.0) == "0maj");
+    CHECK(chordAt(16.0) == "2min");
+    CHECK(chordAt(20.0) == "5maj");
+    CHECK(chordAt(24.0) == "7maj");
+    CHECK(chordAt(28.0) == "7maj");
+    CHECK(chordAt(32.0) == "0maj");
+    CHECK(chordAt(36.0) == "9min");
+    CHECK(chordAt(48.0) == "9min");
+    CHECK(chordAt(52.0) == "5maj");
+    CHECK(chordAt(56.0) == "2min");
+    CHECK(chordAt(60.0) == "7maj");
+    CHECK(chordAt(64.0) == "0maj");
+    CHECK(chordAt(68.0) == "9min");
+    CHECK(chordAt(80.0) == "0maj");
+    // The keys moved onto the pre-chorus's first chord: D, F and A, no C or E or G left from the loop.
+    for (const auto& t : s.state().tracks)
+        if (t.id == keys)
+            for (const auto& c : t.clips)
+                if (std::abs(c.start - 16.0) < 1e-6)
+                    for (const auto& n : c.notes)
+                        if (n.start < 3.9) CHECK((n.pitch % 12 == 2 || n.pitch % 12 == 5 || n.pitch % 12 == 9));
+    // The solo: a clip named for it on the lead, another tune than the chorus's.
+    bool named = false;
+    for (const auto& t : s.state().tracks)
+        if (t.id == lead)
+            for (const auto& c : t.clips)
+                if (std::abs(c.start - 64.0) < 1e-6) named = c.name == "Solo" && !c.muted;
+    CHECK(named);
+    CHECK(tune(64.0) != tune(32.0));
+    CHECK(tune(80.0) == tune(32.0));
+    s.undo();
+    CHECK(s.markers().size() == 1);
+    // A two-bar loop in a minor key: the pre-chorus is iv and V.
+    s.undo();  // the key
+    REQUIRE(s.setClockKey(clock, 9, "minor", error));
+    REQUIRE(s.sketchSong(loop, error, "long").size() == 8);
+    CHECK(chordAt(80.0) == "5maj");  // the long form's bridge starts on VI
+}
+
 TEST_CASE("a section takes other chords, repeated to fill it, and its parts move onto them") {
     using namespace signalbox;
     Session s;
