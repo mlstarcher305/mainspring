@@ -7140,6 +7140,33 @@ TEST_CASE("a section that is there already takes a solo: the lead's part makes w
     CHECK(tune(16.0, 32.0) != solo);
     REQUIRE(!s.soloInSection(middle, keys, on, error).empty());
     CHECK(on == keys);
+    {
+        // A bass takes its solo octaves lower than the lead's, the same tune otherwise.
+        const size_t mark = s.history().undo.size();
+        const std::string low = s.addTrack(TrackKind::Midi, "Bass");
+        REQUIRE(!s.clipFromChords(low, ChordPart::Bass, 0.0, 48.0, error).empty());
+        const auto mean = [&](const std::string& track, const std::string& clip) {
+            double sum = 0.0;
+            int count = 0;
+            for (const auto& t : s.state().tracks)
+                if (t.id == track)
+                    for (const auto& c : t.clips)
+                        if (clip.empty() ? c.name != "Solo" : c.id == clip)
+                            for (const auto& n : c.notes) sum += n.pitch, ++count;
+            return count ? sum / count : 0.0;
+        };
+        const double home = mean(low, {});
+        const std::string theirs = s.soloInSection(middle, low, on, error, 5);
+        REQUIRE_MESSAGE(!theirs.empty(), error);
+        const double there = mean(low, theirs);
+        CHECK(there > home);
+        CHECK(there - home <= 18.0);
+        const std::string lead5 = s.soloInSection(middle, lead, on, error, 5);
+        const double diff = mean(lead, lead5) - there;
+        CHECK(diff >= 12.0);
+        CHECK(std::abs(diff / 12.0 - std::round(diff / 12.0)) < 1e-9);
+        while (s.history().undo.size() > mark) s.undo();
+    }
     s.undo();
     s.undo();
     s.undo();

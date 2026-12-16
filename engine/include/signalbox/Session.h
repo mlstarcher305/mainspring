@@ -1284,7 +1284,9 @@ public:
     // section's chords, in a clip named Solo (`variation` 0 to 7 picks the
     // tune). With no track the one whose name says it carries the tune
     // (lead, melody, solo, flute, vocal, voice) is taken, else the pitched
-    // MIDI track that sits highest in the section; `track` says which. One
+    // MIDI track that sits highest in the section; `track` says which. A
+    // track whose notes lie far below the tune (a bass) gets it octaves
+    // lower, within an octave and a half above where it usually plays. One
     // undo step, "A solo in this section". Returns the clip; empty with
     // `error` when the marker starts no section, no track fits, the track
     // holds something other than MIDI there, or no chord sounds in it.

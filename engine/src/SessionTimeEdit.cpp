@@ -709,6 +709,16 @@ std::string Session::soloInSection(const std::string& markerId, const std::strin
         error = "No chord sounds in this section: write some on the chord lane first";
         return {};
     }
+    // Where the track usually plays, to keep a bass's solo out of the flute's octave.
+    double home = 0.0;
+    {
+        double sum = 0.0;
+        int count = 0;
+        for (const auto& c : info->clips)
+            if (c.type == Clip::Type::Midi)
+                for (const auto& n : c.notes) sum += n.pitch, ++count;
+        if (count > 0) home = sum / count;
+    }
     EditScope editScope(*this, "A solo in this section");
     if (!here.empty()) splitClipsAt(here, {from, to});
     std::vector<std::string> inside;
@@ -719,6 +729,24 @@ std::string Session::soloInSection(const std::string& markerId, const std::strin
     const std::string clip = clipFromChords(pick, ChordPart::Melody, qa, qb, error, std::clamp(variation, 0, 7));
     if (clip.empty()) return {};
     renameClip(pick, clip, "Solo");
+    // The tune is written where a lead sings. A part that lives much lower takes it down by octaves, to within
+    // an octave and a half above its usual notes.
+    if (home > 0.0)
+        if (const TrackModel* m = findModel(pick))
+            for (const auto& c : m->clips) {
+                if (c.id != clip || c.notes.empty()) continue;
+                std::vector<ClipNote> notes = c.notes;
+                double sum = 0.0;
+                for (const auto& n : notes) sum += n.pitch;
+                double mean = sum / static_cast<double>(notes.size());
+                int down = 0;
+                while (mean - 12.0 * down - home > 18.0) ++down;
+                if (down > 0) {
+                    for (auto& n : notes) n.pitch = std::max(0, n.pitch - 12 * down);
+                    setClipNotes(pick, clip, notes);
+                }
+                break;
+            }
     track = pick;
     return clip;
 }
