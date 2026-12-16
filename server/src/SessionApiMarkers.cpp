@@ -673,7 +673,7 @@ void SessionApi::bindMarkers() {
             std::string scale;
             double bpm = 0.0;
             Session::chartHeader(text, root, scale, bpm, numerator, denominator);
-            if (numerator == 0) session_.setMeter(clockId, beats, beats == 6 ? 8 : 4);
+            if (numerator == 0) session_.setMeter(clockId, beats, beats >= 6 ? 8 : 4);
         }
         const bool written = session_.writeChordChart(clockId, text, 0.0, ids, end, error, true, true);
         json parts = json::array();

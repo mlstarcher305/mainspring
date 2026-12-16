@@ -484,6 +484,20 @@ test('a 6/8 ballad: the chart is read in 6/8 and the keys roll the chord in eigh
     assert.equal((await s.rpc('project.restyle', { style: 'rock' })).error?.code, 1004);
   }));
 
+test('a slow blues: twelve bars in 12/8 from scratch', () =>
+  withServer([], async (s) => {
+    await ok(s, 'project.new', {});
+    const stock = await ok(s, 'project.stockChart', { style: 'twelveeight', root: 9 });
+    assert.ok(stock.text.startsWith('A Major, 90 BPM, 12/8\nIntro:\nE7 | D7 | A7 | E7\nVerse:\nA7 | D7 | A7 | A7\n'), stock.text);
+    const song = await ok(s, 'project.fromChart', { text: stock.text, style: 'twelveeight', band: true });
+    const clock = (await ok(s, 'clocks.list', {})).clocks.find((c) => c.id === song.clock);
+    assert.deepEqual(clock.meter, { numerator: 12, denominator: 8 });
+    assert.equal(clock.bpm, 90);
+    assert.equal(song.end, (4 + 48 + 2) * 6);
+    assert.equal((await ok(s, 'markers.outline', {})).style, 'twelveeight');
+    assert.equal((await s.rpc('project.restyle', { style: 'shuffle' })).error?.code, 1004);
+  }));
+
 test('a finished song is played in another style where it stands, and back in one undo', () =>
   withServer([], async (s) => {
     await ok(s, 'project.new', { template: 'band' });

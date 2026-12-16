@@ -138,7 +138,7 @@ struct SongStyle {
     ChordPart bass;
     const char* bassId;
     bool swung = false;  // the beat plays its eighths long-short, so the pitched tracks do too
-    int beats = 4;  // 3: only for a clock in 3/4. 6: only for one in 6/8. 4: any bar that is not three quarters long
+    int beats = 4;  // 3: only for a clock in 3/4. 6: only in 6/8. 12: only in 12/8. 4: any other bar
 };
 const SongStyle kSongStyles[] = {
     {"rock", "Backbeat", ChordPart::Chords, "chords", ChordPart::BassFifths, "bassFifths"},
@@ -153,6 +153,7 @@ const SongStyle kSongStyles[] = {
     {"motown", "Motown", ChordPart::Stabs, "stabs", ChordPart::BassFifths, "bassFifths"},
     {"waltz", "Waltz", ChordPart::Afterbeats, "afterbeats", ChordPart::Bass, "bass", false, 3},
     {"sixeight", "Six eight", ChordPart::Arpeggio, "arpeggio", ChordPart::Bass, "bass", false, 6},
+    {"twelveeight", "Slow blues", ChordPart::Arpeggio, "arpeggio", ChordPart::Bass, "bass", false, 12},
 };
 // A waltz belongs in 3/4 and the six eight style in 6/8; the styles in four go on any bar that is not
 // three quarters long.
@@ -160,13 +161,16 @@ bool styleFitsBar(const SongStyle& style, const Meter& meter) {
     const bool threeQuarters = std::abs(meter.quartersPerBar() - 3.0) < 1e-6;
     if (style.beats == 3) return threeQuarters && meter.denominator == 4;
     if (style.beats == 6) return threeQuarters && meter.denominator == 8;
-    return !threeQuarters;
+    const bool twelveEight = meter.numerator == 12 && meter.denominator == 8;
+    if (style.beats == 12) return twelveEight;
+    return !threeQuarters && !twelveEight;
 }
 // What to say when a style does not fit the bar.
 std::string styleMeterError(const SongStyle& style) {
     if (style.beats == 3) return "A waltz is three beats to the bar: set the meter to 3/4 first";
     if (style.beats == 6) return "The six eight style is six eighths to the bar: set the meter to 6/8 first";
-    return std::string("The ") + style.id + " style is four beats to the bar, and this song's bars are three quarters long";
+    if (style.beats == 12) return "The slow blues is twelve eighths to the bar: set the meter to 12/8 first";
+    return std::string("The ") + style.id + " style is four beats to the bar, and this song is in three, 6/8 or 12/8";
 }
 }  // namespace
 
@@ -193,6 +197,7 @@ const StockSong kStockSongs[] = {
     {"motown", false, 112, "0: 9:m 5: 7:", "0: 5: 7: 5:"},
     {"waltz", false, 96, "0: 9:m 5: 7:", "5: 7: 0: 0:", "3/4"},
     {"sixeight", false, 84, "0: 4:m 5: 7:", "9:m 5: 0: 7:", "6/8"},
+    {"twelveeight", false, 90, "0:7 5:7 0:7 0:7 5:7 5:7 0:7 0:7 7:7 5:7 0:7 7:7", "0:7 5:7 0:7 0:7 5:7 5:7 0:7 0:7 7:7 5:7 0:7 7:7", "12/8"},
 };
 // Two more progressions per style, for the second and third song from scratch. Key, tempo and meter are the style's.
 struct OtherSong {
@@ -225,6 +230,8 @@ const OtherSong kOtherSongs[] = {
     {"waltz", "0: 4:m 9:m 7:", "5: 0: 7: 0:"},
     {"sixeight", "0: 9:m 5: 7:", "5: 7: 0: 9:m"},
     {"sixeight", "0: 7: 9:m 5:", "2:m 7: 0: 0:"},
+    {"twelveeight", "0:7 0:7 0:7 0:7 5:7 5:7 0:7 0:7 7:7 5:7 0:7 7:7", "0:7 0:7 0:7 0:7 5:7 5:7 0:7 0:7 7:7 5:7 0:7 7:7"},
+    {"twelveeight", "0:7 5:7 0:7 0:7 5:7 5:7 0:7 9:7 2:m7 7:7 0:7 7:7", "0:7 5:7 0:7 0:7 5:7 5:7 0:7 9:7 2:m7 7:7 0:7 7:7"},
 };
 }  // namespace
 
