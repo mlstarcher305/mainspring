@@ -46,11 +46,12 @@ ExportPrefs loadExportPrefs() {
         if (format == f.id) p.format = format;
     p.stems = j.value("stems", false);
     p.normalize = j.value("normalize", false);
+    p.loudness = j.value("loudness", false);
     return p;
 }
 
 void saveExportPrefs(const ExportPrefs& p) {
-    const nlohmann::json j = {{"format", p.format}, {"stems", p.stems}, {"normalize", p.normalize}};
+    const nlohmann::json j = {{"format", p.format}, {"stems", p.stems}, {"normalize", p.normalize}, {"loudness", p.loudness}};
     prefsFile().getParentDirectory().createDirectory();
     prefsFile().replaceWithText(j.dump(2));
 }
@@ -71,6 +72,8 @@ ExportPanel::ExportPanel(Session& session, std::vector<std::string>& bounce, dou
     stems_.setTooltip("Also write one file per track and group, lined up with the mix");
     normalize_.setToggleState(prefs.normalize, juce::dontSendNotification);
     normalize_.setTooltip("Turn every exported file up or down by one amount so the mix peaks at -1 dBFS");
+    loudness_.setToggleState(prefs.loudness, juce::dontSendNotification);
+    loudness_.setTooltip("Turn every exported file up or down by one amount so the mix measures -14 LUFS, as streaming services play it, with its peak kept under -1 dBFS");
 
     // Only a stretch: the section this came from, or else the loop.
     if (to_ > from_) {
@@ -99,13 +102,13 @@ ExportPanel::ExportPanel(Session& session, std::vector<std::string>& bounce, dou
 
     export_.onClick = [this] { chooseFileAndExport(); };
     setRole(export_, "accent");
-    for (auto* c : std::initializer_list<juce::Component*>{&format_, &stems_, &range_, &normalize_, &export_})
+    for (auto* c : std::initializer_list<juce::Component*>{&format_, &stems_, &range_, &normalize_, &loudness_, &export_})
         addAndMakeVisible(c);
     setSize(kWidth, preferredHeight());
 }
 
 // The modal's title bar (32) is part of the height it is given.
-int ExportPanel::preferredHeight() const { return 32 + 24 + kRowH * (4 + static_cast<int>(groups_.size())) + 12 + 30; }
+int ExportPanel::preferredHeight() const { return 32 + 24 + kRowH * (5 + static_cast<int>(groups_.size())) + 12 + 30; }
 
 void ExportPanel::paint(juce::Graphics& g) { g.fillAll(Theme::current().panel); }
 
@@ -115,6 +118,7 @@ void ExportPanel::resized() {
     stems_.setBounds(r.removeFromTop(kRowH));
     range_.setBounds(r.removeFromTop(kRowH));
     normalize_.setBounds(r.removeFromTop(kRowH));
+    loudness_.setBounds(r.removeFromTop(kRowH));
     for (auto& b : groups_) b->setBounds(r.removeFromTop(kRowH));
     export_.setBounds(r.removeFromBottom(30).removeFromRight(110));
 }
@@ -125,6 +129,7 @@ void ExportPanel::chooseFileAndExport() {
     ExportPrefs prefs = loadExportPrefs();  // keep the default format from Settings
     prefs.stems = stems_.getToggleState();
     prefs.normalize = normalize_.getToggleState();
+    prefs.loudness = loudness_.getToggleState();
     saveExportPrefs(prefs);
     bounce_.clear();
     for (size_t i = 0; i < groups_.size(); ++i)
@@ -151,6 +156,7 @@ void ExportPanel::chooseFileAndExport() {
             o.format = formatId;
             o.stems = safe->stems_.getToggleState();
             o.normalize = safe->normalize_.getToggleState();
+            o.loudness = safe->loudness_.getToggleState();
             o.groups = safe->bounce_;
             if (safe->range_.getToggleState()) {
                 if (safe->to_ > safe->from_) {

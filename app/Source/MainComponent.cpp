@@ -1435,7 +1435,8 @@ void MainComponent::timerCallback() {
             if (!ex.error.empty()) log("Export failed: " + juce::String(ex.error));
             else if (!ex.files.empty()) {
                 const juce::File out(ex.files.front());
-                log("Exported " + out.getFullPathName() + " (" + juce::String(ex.seconds, 1) + " s)");
+                log("Exported " + out.getFullPathName() + " (" + juce::String(ex.seconds, 1) + " s" +
+                    (ex.measured ? ", " + juce::String(ex.lufs, 1) + " LUFS" : juce::String()) + ")");
                 out.revealToUser();
             }
         }

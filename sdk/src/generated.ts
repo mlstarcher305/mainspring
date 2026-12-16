@@ -490,8 +490,10 @@ export interface ExportStatus {
   files: string[];
   /** Length of the audio being written. */
   seconds: number;
-  /** What normalize turned every file up (or down) by, in dB, once the export has finished. 0 without normalize. */
+  /** What normalize or loudness turned every file up (or down) by, in dB, once the export has finished. 0 without them. */
   gainDb: number;
+  /** The written mix's integrated loudness in LUFS when the export was asked for a loudness and has finished; null otherwise. */
+  lufs: number | null;
 }
 
 /** Which clocks send and follow outside clocks, and the timecode sent for the timeline. These are studio settings: they stay when another project opens and are not saved in projects. */
@@ -3613,6 +3615,8 @@ export interface ExportStartParams {
   tailSeconds?: number;
   /** Peak for the mix in dBFS, 0 or lower (-1 is usual). One gain is worked out from the mix and used for every file, so stems still add up to it; the result's gainDb says what it was. Leave out to write the levels as they are. */
   normalize?: number;
+  /** Integrated loudness for the mix in LUFS (-14 suits most streaming services, -16 podcasts, -23 broadcast). The mix is measured whole (ITU-R BS.1770) and one gain is used for every file, held back where it would lift the mix's highest sample over -1 dBFS, or over `normalize` when that is given too; the result's gainDb says what it was and lufs where the mix ended up. Leave out to write the levels as they are. */
+  loudness?: number;
 }
 
 /** Result of export.start. */

@@ -12698,6 +12698,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <tr><td><code>endSeconds</code></td><td><code>number</code></td><td>Where to stop. Default: the end of the last clip plus the tail. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
 <tr><td><code>tailSeconds</code></td><td><code>number</code></td><td>Extra time after the last clip, for reverb and delay tails. Default 2. <span style="color:var(--muted)">(≥ 0, ≤ 60)</span></td></tr>
 <tr><td><code>normalize</code></td><td><code>number</code></td><td>Peak for the mix in dBFS, 0 or lower (-1 is usual). One gain is worked out from the mix and used for every file, so stems still add up to it; the result's gainDb says what it was. Leave out to write the levels as they are. <span style="color:var(--muted)">(≥ -60, ≤ 0)</span></td></tr>
+<tr><td><code>loudness</code></td><td><code>number</code></td><td>Integrated loudness for the mix in LUFS (-14 suits most streaming services, -16 podcasts, -23 broadcast). The mix is measured whole (ITU-R BS.1770) and one gain is used for every file, held back where it would lift the mix's highest sample over -1 dBFS, or over `normalize` when that is given too; the result's gainDb says what it was and lufs where the mix ended up. Leave out to write the levels as they are. <span style="color:var(--muted)">(≥ -40, ≤ -5)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-ExportStatus">ExportStatus</a></code></div>
 <div style="margin-top:6px">Errors: <code>1004</code> Invalid value, <code>1007</code> Only from this computer, <code>1010</code> Show-safe mode is on</div>
@@ -12720,7 +12721,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;error&quot;: &quot;&quot;,
   &quot;files&quot;: [],
   &quot;seconds&quot;: 1,
-  &quot;gainDb&quot;: 0
+  &quot;gainDb&quot;: 0,
+  &quot;lufs&quot;: null
 }</pre></div></div>
 </section>
 <section class="m" id="export.get"><h3>export.get</h3><p class="sum">Get the progress of the current or last export.</p>
@@ -12741,7 +12743,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;error&quot;: &quot;&quot;,
   &quot;files&quot;: [],
   &quot;seconds&quot;: 0,
-  &quot;gainDb&quot;: 0
+  &quot;gainDb&quot;: 0,
+  &quot;lufs&quot;: null
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/export/get</pre>
 </section>
@@ -12763,7 +12766,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;error&quot;: &quot;cancelled&quot;,
   &quot;files&quot;: [],
   &quot;seconds&quot;: 600,
-  &quot;gainDb&quot;: 0
+  &quot;gainDb&quot;: 0,
+  &quot;lufs&quot;: null
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/export/cancel</pre>
 </section>
@@ -21121,7 +21125,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
       &quot;/Users/me/bounce/mix.wav&quot;
     ],
     &quot;seconds&quot;: 12.5,
-    &quot;gainDb&quot;: 0
+    &quot;gainDb&quot;: 0,
+    &quot;lufs&quot;: null
   }
 }</pre></section>
 <section class="m" id="event-tracks.listening"><h3>tracks.listening</h3><p class="sum">A listen for levels (`tracks.levelByListening`) started or ended; when it ended, `tracks` says what was heard and where each fader went.</p>
@@ -21898,8 +21903,10 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   files: string[];
   /** Length of the audio being written. */
   seconds: number;
-  /** What normalize turned every file up (or down) by, in dB, once the export has finished. 0 without normalize. */
+  /** What normalize or loudness turned every file up (or down) by, in dB, once the export has finished. 0 without them. */
   gainDb: number;
+  /** The written mix's integrated loudness in LUFS when the export was asked for a loudness and has finished; null otherwise. */
+  lufs: number | null;
 };</pre></section>
 <section class="m" id="type-SyncState"><h3>SyncState</h3><p class="desc">Which clocks send and follow outside clocks, and the timecode sent for the timeline. These are studio settings: they stay when another project opens and are not saved in projects.</p>
 <pre>type SyncState = {

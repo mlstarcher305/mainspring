@@ -1875,6 +1875,10 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
             o.normalize = true;
             o.normalizeDb = p["normalize"].get<double>();
         }
+        if (p.contains("loudness")) {
+            o.loudness = true;
+            o.loudnessLufs = p["loudness"].get<double>();
+        }
         std::string error;
         if (!session_.startExport(o, error)) throw ApiError(errc::InvalidValue, "Could not export: " + error);
         return exportJson(session_.exportStatus());
@@ -2117,7 +2121,7 @@ json SessionApi::parameterJson(const ParameterValueInfo& v) {
 json SessionApi::exportJson(const ExportStatus& s) {
     return {{"running", s.running}, {"finished", s.finished}, {"progress", round6(std::clamp(s.progress, 0.0, 1.0))},
             {"error", s.error},     {"files", s.files},       {"seconds", round6(std::max(0.0, s.seconds))},
-            {"gainDb", round6(s.gainDb)}};
+            {"gainDb", round6(s.gainDb)}, {"lufs", s.measured ? json(round6(s.lufs)) : json(nullptr)}};
 }
 
 void SessionApi::onSessionEvent(const SessionEvent& e) {

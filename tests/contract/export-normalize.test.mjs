@@ -57,6 +57,26 @@ test('normalize turns the mix to the peak asked for and says by how much', () =>
       assert.ok(Math.abs(20 * Math.log10(after) + 3) < 0.01, `peak ${20 * Math.log10(after)} dBFS`);
       assert.ok(Math.abs(loud.gainDb - 20 * Math.log10(after / before)) < 0.01, `gainDb ${loud.gainDb}`);
 
+      // To a loudness: the mix lands on the LUFS asked for, by one gain.
+      await ok(s, 'export.start', { folder, name: 'quiet', format: 'wav32f', endSeconds: 1, loudness: -30 });
+      const quiet = await finished(s);
+      assert.equal(quiet.error, '');
+      assert.equal(plain.lufs, null);
+      assert.ok(Math.abs(quiet.lufs + 30) < 0.05, `lufs ${quiet.lufs}`);
+      const soft = peakOf(path.join(folder, 'quiet.wav'));
+      assert.ok(Math.abs(quiet.gainDb - 20 * Math.log10(soft / before)) < 0.01, `gainDb ${quiet.gainDb}`);
+      // Asked for more than its peak allows, it stops with the highest sample at -1 dBFS and says where it got to.
+      await ok(s, 'export.start', { folder, name: 'hot', format: 'wav32f', endSeconds: 1, loudness: -5 });
+      const hot = await finished(s);
+      assert.ok(Math.abs(20 * Math.log10(peakOf(path.join(folder, 'hot.wav'))) + 1) < 0.01);
+      assert.ok(hot.lufs < -5.5, `lufs ${hot.lufs}`);
+      assert.ok(Math.abs(hot.lufs - quiet.lufs - (hot.gainDb - quiet.gainDb)) < 0.01, 'the loudness moves with the gain');
+      // With normalize as well, that peak is the ceiling.
+      await ok(s, 'export.start', { folder, name: 'held', format: 'wav32f', endSeconds: 1, loudness: -5, normalize: -6 });
+      await finished(s);
+      assert.ok(Math.abs(20 * Math.log10(peakOf(path.join(folder, 'held.wav'))) + 6) < 0.01);
+      assert.equal((await s.rpc('export.start', { folder, loudness: -3 })).error?.code, -32602);
+
       // A peak above full scale is not a level to normalize to.
       const bad = await s.rpc('export.start', { folder, normalize: 2 });
       assert.ok(bad.error, 'refused');

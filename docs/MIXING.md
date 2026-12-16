@@ -433,9 +433,9 @@ time, in the background, while you keep working) to:
 - **groups**: chosen groups, one file each (the **Bounce** ticks in the export panel, or `groups` in `export.start`).
 
 In the app, File > Export Mix opens the export panel: the format, **Stems**, **Only the loop** (or only the
-section, from a marker), **Normalize** and a **Bounce** tick per sum group, then **Export...** asks for the
+section, from a marker), **Normalize**, **To streaming loudness** and a **Bounce** tick per sum group, then **Export...** asks for the
 mix's file name; stems and bounced groups go in the same folder. The format starts at the default chosen in
-**Settings > Audio & MIDI > Export format**; Stems and Normalize start as they were last time (kept in
+**Settings > Audio & MIDI > Export format**; Stems, Normalize and To streaming loudness start as they were last time (kept in
 `export.json` in Signalbox's app data folder). While an export runs, File > Export Mix cancels it.
 
 Formats: WAV 16-bit (dithered), 24-bit, or 32-bit float; FLAC 16 (dithered) or 24-bit. By default it runs from
@@ -451,6 +451,15 @@ at that level. The app uses -1 dBFS. One gain is measured on the mix and used fo
 bounced groups still add up to the mix. The status line and `gainDb` in the export status say how much it
 was. It is a plain level change measured on sample peaks: it does not limit or compress, and a silent mix is
 left alone.
+
+**To streaming loudness** (the tick under it, or `loudness` in `export.start`, a level in LUFS from -40 to
+-5) sets the level by how loud the mix is over its whole length instead of by its highest sample. The mix is
+measured the way streaming services measure it (integrated loudness, ITU-R BS.1770), and one gain brings it to
+the target: -14 LUFS in the app, which is where most services play music; -16 suits a podcast and -23
+broadcast. The gain stops where the mix's highest sample would pass -1 dBFS (or the `normalize` peak when
+both are given), so a quiet song with sharp peaks can end up under the target: `lufs` in the export status
+and the line in the log say where it landed, and `gainDb` what the change was. Like Normalize it is one plain
+level change for every file. A limiter on the mix group is the way to get a song with high peaks louder.
 
 ## From the API
 

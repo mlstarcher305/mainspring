@@ -5086,6 +5086,12 @@ export const tools = [
           "minimum": -60,
           "maximum": 0,
           "description": "Peak for the mix in dBFS, 0 or lower (-1 is usual). One gain is worked out from the mix and used for every file, so stems still add up to it; the result's gainDb says what it was. Leave out to write the levels as they are."
+        },
+        "loudness": {
+          "type": "number",
+          "minimum": -40,
+          "maximum": -5,
+          "description": "Integrated loudness for the mix in LUFS (-14 suits most streaming services, -16 podcasts, -23 broadcast). The mix is measured whole (ITU-R BS.1770) and one gain is used for every file, held back where it would lift the mix's highest sample over -1 dBFS, or over `normalize` when that is given too; the result's gainDb says what it was and lufs where the mix ended up. Leave out to write the levels as they are."
         }
       },
       "required": [

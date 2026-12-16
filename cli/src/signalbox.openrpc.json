@@ -18209,6 +18209,16 @@
             "minimum": -60,
             "maximum": 0
           }
+        },
+        {
+          "name": "loudness",
+          "description": "Integrated loudness for the mix in LUFS (-14 suits most streaming services, -16 podcasts, -23 broadcast). The mix is measured whole (ITU-R BS.1770) and one gain is used for every file, held back where it would lift the mix's highest sample over -1 dBFS, or over `normalize` when that is given too; the result's gainDb says what it was and lufs where the mix ended up. Leave out to write the levels as they are.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": -40,
+            "maximum": -5
+          }
         }
       ],
       "result": {
@@ -18258,7 +18268,8 @@
               "error": "",
               "files": [],
               "seconds": 1,
-              "gainDb": 0
+              "gainDb": 0,
+              "lufs": null
             }
           },
           "x-check": [
@@ -18298,7 +18309,8 @@
               "error": "",
               "files": [],
               "seconds": 0,
-              "gainDb": 0
+              "gainDb": 0,
+              "lufs": null
             }
           },
           "x-check": [
@@ -18338,7 +18350,8 @@
               "error": "cancelled",
               "files": [],
               "seconds": 600,
-              "gainDb": 0
+              "gainDb": 0,
+              "lufs": null
             }
           },
           "x-check": [
@@ -18638,7 +18651,7 @@
             },
             {
               "name": "length",
-              "value": 1e-7
+              "value": 1e-07
             }
           ],
           "x-setup": [
@@ -49022,7 +49035,8 @@
           "/Users/me/bounce/mix.wav"
         ],
         "seconds": 12.5,
-        "gainDb": 0
+        "gainDb": 0,
+        "lufs": null
       }
     },
     {
@@ -51030,7 +51044,8 @@
           "error",
           "files",
           "seconds",
-          "gainDb"
+          "gainDb",
+          "lufs"
         ],
         "additionalProperties": false,
         "properties": {
@@ -51064,7 +51079,14 @@
           },
           "gainDb": {
             "type": "number",
-            "description": "What normalize turned every file up (or down) by, in dB, once the export has finished. 0 without normalize."
+            "description": "What normalize or loudness turned every file up (or down) by, in dB, once the export has finished. 0 without them."
+          },
+          "lufs": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "The written mix's integrated loudness in LUFS when the export was asked for a loudness and has finished; null otherwise."
           }
         }
       },
