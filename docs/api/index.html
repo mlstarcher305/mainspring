@@ -330,6 +330,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#markers.addBridge">markers.addBridge</a>
 <a href="#markers.addPreChorus">markers.addPreChorus</a>
 <a href="#markers.addSolo">markers.addSolo</a>
+<a href="#markers.solo">markers.solo</a>
 <a href="#markers.muteTrack">markers.muteTrack</a>
 <a href="#markers.breakDown">markers.breakDown</a>
 <a href="#markers.stagger">markers.stagger</a>
@@ -16266,6 +16267,108 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;seconds&quot;: 4
   }
 }</pre></div></div>
+</section>
+<section class="m" id="markers.solo"><h3>markers.solo</h3><p class="sum">A track plays a solo in one section.</p>
+<p class="desc">What the track plays in the section is cut out at the section's edges and replaced by a tune over the section's chords, in a clip named Solo; everything outside the section stays as it is. With no `track` the one whose name says it carries the tune (lead, melody, solo, flute, vocal, voice) is taken, else the track that sits highest in the section. `variation` picks among eight tunes, so another call with another number gives another solo. `markers.addSolo` opens a new section for one instead, and `project.fromChart` does this for every section a chart calls Solo. One undo step. Refused when the marker starts no section, when no track that plays notes is there to take it, when the track has a clip in the section that is not MIDI, or when no chord sounds in the section.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>id</code> <span class="req">required</span></td><td><code>MarkerId</code></td><td>The marker the section starts at. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>track</code></td><td><code>TrackId</code></td><td>The track that plays the solo. Left out: the track named for the tune, else the highest part in the section. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>variation</code></td><td><code>number</code></td><td>Which of the eight tunes, 0 to 7. 5 when left out (the melody sketch uses 0). <span style="color:var(--muted)">(≥ 0, ≤ 7)</span></td></tr>
+</table>
+<div>Result: <code>{ /** The track that got the solo. */ track: TrackId; clip: Clip; marker: Marker; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">The first track takes a solo over the verse <span style="font-weight:400">(after clocks.writeChords, markers.add, markers.add)</span></div>
+<pre>await ms.markers.solo({ id: &quot;m1&quot;, track: &quot;drums&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.solo&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;m1&quot;,
+    &quot;track&quot;: &quot;drums&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;clip&quot;: {
+    &quot;id&quot;: &quot;c1&quot;,
+    &quot;lane&quot;: 0,
+    &quot;length&quot;: 8,
+    &quot;muted&quot;: false,
+    &quot;name&quot;: &quot;Solo&quot;,
+    &quot;notes&quot;: [
+      {
+        &quot;length&quot;: 0.9375,
+        &quot;pitch&quot;: 76,
+        &quot;start&quot;: 0,
+        &quot;velocity&quot;: 0.8
+      },
+      {
+        &quot;length&quot;: 0.5,
+        &quot;pitch&quot;: 72,
+        &quot;start&quot;: 1,
+        &quot;velocity&quot;: 0.65
+      },
+      {
+        &quot;length&quot;: 0.5,
+        &quot;pitch&quot;: 67,
+        &quot;start&quot;: 1.5,
+        &quot;velocity&quot;: 0.65
+      },
+      {
+        &quot;length&quot;: 1.4375,
+        &quot;pitch&quot;: 67,
+        &quot;start&quot;: 2,
+        &quot;velocity&quot;: 0.8
+      },
+      {
+        &quot;length&quot;: 0.9375,
+        &quot;pitch&quot;: 69,
+        &quot;start&quot;: 4,
+        &quot;velocity&quot;: 0.8
+      },
+      {
+        &quot;length&quot;: 0.5,
+        &quot;pitch&quot;: 72,
+        &quot;start&quot;: 5,
+        &quot;velocity&quot;: 0.65
+      },
+      {
+        &quot;length&quot;: 0.5,
+        &quot;pitch&quot;: 77,
+        &quot;start&quot;: 5.5,
+        &quot;velocity&quot;: 0.65
+      },
+      {
+        &quot;length&quot;: 1.4375,
+        &quot;pitch&quot;: 81,
+        &quot;start&quot;: 6,
+        &quot;velocity&quot;: 0.8
+      }
+    ],
+    &quot;start&quot;: 0,
+    &quot;type&quot;: &quot;midi&quot;
+  },
+  &quot;marker&quot;: {
+    &quot;colour&quot;: null,
+    &quot;end&quot;: null,
+    &quot;id&quot;: &quot;m1&quot;,
+    &quot;name&quot;: &quot;Verse&quot;,
+    &quot;seconds&quot;: 0
+  },
+  &quot;track&quot;: &quot;drums&quot;
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown marker is not found</div>
+<pre>await ms.markers.solo({ id: &quot;m9&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.solo&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;m9&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
 </section>
 <section class="m" id="markers.muteTrack"><h3>markers.muteTrack</h3><p class="sum">Silence one track over a section, or bring it back: drop the drums in the intro.</p>
 <p class="desc">A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The track's clips that cross the section's edges are cut there, and its clips inside the section are muted (or, with `muted: false`, unmuted). The rest of the track plays as before, and nothing is removed, so the part can come back. One undo step; none when the clips were already so. Refused when the marker starts no section.</p>

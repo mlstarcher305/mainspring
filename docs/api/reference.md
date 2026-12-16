@@ -18722,6 +18722,135 @@ await ms.markers.addSolo();
 }
 ```
 
+### markers.solo
+
+A track plays a solo in one section. What the track plays in the section is cut out at the section's edges and replaced by a tune over the section's chords, in a clip named Solo; everything outside the section stays as it is. With no `track` the one whose name says it carries the tune (lead, melody, solo, flute, vocal, voice) is taken, else the track that sits highest in the section. `variation` picks among eight tunes, so another call with another number gives another solo. `markers.addSolo` opens a new section for one instead, and `project.fromChart` does this for every section a chart calls Solo. One undo step. Refused when the marker starts no section, when no track that plays notes is there to take it, when the track has a clip in the section that is not MIDI, or when no chord sounds in the section.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `MarkerId` | yes | The marker the section starts at. (1 to 64 characters) |
+| `track` | `TrackId` | no | The track that plays the solo. Left out: the track named for the tune, else the highest part in the section. (1 to 64 characters) |
+| `variation` | `number` | no | Which of the eight tunes, 0 to 7. 5 when left out (the melody sketch uses 0). (≥ 0, ≤ 7) |
+
+Result: `{ /** The track that got the solo. */ track: TrackId; clip: Clip; marker: Marker; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, The first track takes a solo over the verse (after clocks.writeChords, markers.add, markers.add):
+
+```ts
+await ms.markers.solo({ id: "m1", track: "drums" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.solo",
+  "params": {
+    "id": "m1",
+    "track": "drums"
+  }
+}
+```
+
+```json
+{
+  "clip": {
+    "id": "c1",
+    "lane": 0,
+    "length": 8,
+    "muted": false,
+    "name": "Solo",
+    "notes": [
+      {
+        "length": 0.9375,
+        "pitch": 76,
+        "start": 0,
+        "velocity": 0.8
+      },
+      {
+        "length": 0.5,
+        "pitch": 72,
+        "start": 1,
+        "velocity": 0.65
+      },
+      {
+        "length": 0.5,
+        "pitch": 67,
+        "start": 1.5,
+        "velocity": 0.65
+      },
+      {
+        "length": 1.4375,
+        "pitch": 67,
+        "start": 2,
+        "velocity": 0.8
+      },
+      {
+        "length": 0.9375,
+        "pitch": 69,
+        "start": 4,
+        "velocity": 0.8
+      },
+      {
+        "length": 0.5,
+        "pitch": 72,
+        "start": 5,
+        "velocity": 0.65
+      },
+      {
+        "length": 0.5,
+        "pitch": 77,
+        "start": 5.5,
+        "velocity": 0.65
+      },
+      {
+        "length": 1.4375,
+        "pitch": 81,
+        "start": 6,
+        "velocity": 0.8
+      }
+    ],
+    "start": 0,
+    "type": "midi"
+  },
+  "marker": {
+    "colour": null,
+    "end": null,
+    "id": "m1",
+    "name": "Verse",
+    "seconds": 0
+  },
+  "track": "drums"
+}
+```
+
+Example, An unknown marker is not found:
+
+```ts
+await ms.markers.solo({ id: "m9" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.solo",
+  "params": {
+    "id": "m9"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
 ### markers.muteTrack
 
 Silence one track over a section, or bring it back: drop the drums in the intro. A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The track's clips that cross the section's edges are cut there, and its clips inside the section are muted (or, with `muted: false`, unmuted). The rest of the track plays as before, and nothing is removed, so the part can come back. One undo step; none when the clips were already so. Refused when the marker starts no section.

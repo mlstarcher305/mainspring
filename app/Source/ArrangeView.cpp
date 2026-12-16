@@ -1568,6 +1568,15 @@ private:
                 else for (const char* p : kMajor) add(p);
                 menu.addSubMenu("Other chords for this section", chords, open && keyed);
             }
+            // The lead takes a solo here: what it played in the section makes way for another tune over the chords.
+            menu.addItem("A solo in this section", open && section, false, [safe, marker] {
+                if (!safe) return;
+                static int turn = 5;  // asked again, another tune
+                std::string on, error;
+                if (safe->owner_.host_.session().soloInSection(marker.id, {}, on, error, turn).empty()) safe->owner_.host_.log("Solo: " + juce::String(error));
+                else turn = (turn + 1) % 8;
+                safe->owner_.repaint();
+            });
             // And one player's: three notes that walk up into the first note a track plays here.
             juce::PopupMenu pickups;
             for (const auto& t : owner_.state_.tracks) {

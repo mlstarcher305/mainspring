@@ -7079,6 +7079,76 @@ TEST_CASE("a solo opens before the last chorus over the first verse's chords, th
     CHECK(at(first) == doctest::Approx(32.0));
 }
 
+TEST_CASE("a section that is there already takes a solo: the lead's part makes way for another tune") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string lead = s.addTrack(TrackKind::Midi, "Lead");
+    const std::string clock = s.state().tracks.front().clock;
+    std::string error, on;
+    s.addMarker(0.0, "Verse");
+    const std::string middle = s.addMarker(s.secondsAt(clock, 16.0), "Solo");
+    s.addMarker(s.secondsAt(clock, 32.0), "Chorus");
+    CHECK(s.soloInSection("nope", {}, on, error).empty());
+    CHECK(s.soloInSection(middle, {}, on, error).empty());  // no chords yet
+    CHECK(error.find("chord") != std::string::npos);
+    double end = 0.0;
+    REQUIRE_MESSAGE(s.writeChords(clock, "C | Am | F | G | C | Am | F | G | F | G | C | C", 0.0, end, error), error);
+    REQUIRE(s.partsFromChords(clock, 0.0, 48.0, error).size() == 2);
+    const auto tune = [&](double from, double to) {
+        std::vector<std::pair<int, int>> heard;
+        for (const auto& t : s.state().tracks)
+            if (t.id == lead)
+                for (const auto& c : t.clips)
+                    for (const auto& n : c.notes) {
+                        const double q = c.start - c.offset + n.start;
+                        if (q >= c.start - 1e-6 && q < c.start + c.length - 1e-6 && q >= from - 1e-6 && q < to - 1e-6)
+                            heard.emplace_back(static_cast<int>(std::lround((q - from) * 8.0)), n.pitch);
+                    }
+        std::sort(heard.begin(), heard.end());
+        return heard;
+    };
+    const auto verse = tune(0.0, 16.0), was = tune(16.0, 32.0), chorus = tune(32.0, 48.0);
+    const size_t steps = s.history().undo.size();
+
+    const std::string clip = s.soloInSection(middle, {}, on, error);
+    REQUIRE_MESSAGE(!clip.empty(), error);
+    CHECK(on == lead);
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(s.history().undo.back() == "A solo in this section");
+    int clips = 0;
+    for (const auto& t : s.state().tracks)
+        if (t.id == lead)
+            for (const auto& c : t.clips) {
+                ++clips;
+                if (c.id != clip) continue;
+                CHECK(c.name == "Solo");
+                CHECK(c.start == doctest::Approx(16.0));
+                CHECK(c.length == doctest::Approx(16.0));
+            }
+    CHECK(clips == 3);  // the tune before, the solo, the tune after
+    const auto solo = tune(16.0, 32.0);
+    CHECK(solo.size() > 4);
+    CHECK(solo != was);
+    CHECK(tune(0.0, 16.0) == verse);
+    CHECK(tune(32.0, 48.0) == chorus);
+    // Another number, another solo; and the keys can take one when asked by track.
+    REQUIRE(!s.soloInSection(middle, {}, on, error, 2).empty());
+    CHECK(tune(16.0, 32.0) != solo);
+    REQUIRE(!s.soloInSection(middle, keys, on, error).empty());
+    CHECK(on == keys);
+    s.undo();
+    s.undo();
+    s.undo();
+    CHECK(tune(16.0, 32.0) == was);
+    // With no track named for the tune, the highest part in the section takes it.
+    s.renameTrack(lead, "Synth");
+    REQUIRE(!s.soloInSection(middle, {}, on, error).empty());
+    CHECK(on == lead);
+}
+
 TEST_CASE("a section takes other chords, repeated to fill it, and its parts move onto them") {
     using namespace signalbox;
     Session s;

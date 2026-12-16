@@ -9309,6 +9309,49 @@ export const commands = [
   },
   {
     "namespace": "markers",
+    "verb": "solo",
+    "method": "markers.solo",
+    "summary": "A track plays a solo in one section.",
+    "description": "What the track plays in the section is cut out at the section's edges and replaced by a tune over the section's chords, in a clip named Solo; everything outside the section stays as it is. With no `track` the one whose name says it carries the tune (lead, melody, solo, flute, vocal, voice) is taken, else the track that sits highest in the section. `variation` picks among eight tunes, so another call with another number gives another solo. `markers.addSolo` opens a new section for one instead, and `project.fromChart` does this for every section a chart calls Solo. One undo step. Refused when the marker starts no section, when no track that plays notes is there to take it, when the track has a clip in the section that is not MIDI, or when no chord sounds in the section.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The marker the section starts at."
+      },
+      {
+        "name": "track",
+        "flag": "track",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "The track that plays the solo. Left out: the track named for the tune, else the highest part in the section."
+      },
+      {
+        "name": "variation",
+        "flag": "variation",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "Which of the eight tunes, 0 to 7. 5 when left out (the melody sketch uses 0)."
+      }
+    ],
+    "example": {
+      "name": "The first track takes a solo over the verse",
+      "argv": [
+        "markers",
+        "solo",
+        "m1",
+        "--track",
+        "drums"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
     "verb": "mute-track",
     "method": "markers.muteTrack",
     "summary": "Silence one track over a section, or bring it back: drop the drums in the intro.",

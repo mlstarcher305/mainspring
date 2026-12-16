@@ -4669,6 +4669,22 @@ export type MarkersAddSoloResult = {
         clip: Clip;
     }>;
 };
+/** Parameters of markers.solo. */
+export interface MarkersSoloParams {
+    /** The marker the section starts at. */
+    id: MarkerId;
+    /** The track that plays the solo. Left out: the track named for the tune, else the highest part in the section. */
+    track?: TrackId;
+    /** Which of the eight tunes, 0 to 7. 5 when left out (the melody sketch uses 0). */
+    variation?: number;
+}
+/** Result of markers.solo. */
+export type MarkersSoloResult = {
+    /** The track that got the solo. */
+    track: TrackId;
+    clip: Clip;
+    marker: Marker;
+};
 /** Parameters of markers.muteTrack. */
 export interface MarkersMuteTrackParams {
     /** The marker the section starts at. */
@@ -7049,6 +7065,10 @@ export interface Methods {
         params: MarkersAddSoloParams;
         result: MarkersAddSoloResult;
     };
+    "markers.solo": {
+        params: MarkersSoloParams;
+        result: MarkersSoloResult;
+    };
     "markers.muteTrack": {
         params: MarkersMuteTrackParams;
         result: MarkersMuteTrackResult;
@@ -9225,6 +9245,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         addSolo: (params?: MarkersAddSoloParams) => Promise<MarkersAddSoloResult>;
+        /**
+         * A track plays a solo in one section.
+         * What the track plays in the section is cut out at the section's edges and replaced by a tune over the section's chords, in a clip named Solo; everything outside the section stays as it is. With no `track` the one whose name says it carries the tune (lead, melody, solo, flute, vocal, voice) is taken, else the track that sits highest in the section. `variation` picks among eight tunes, so another call with another number gives another solo. `markers.addSolo` opens a new section for one instead, and `project.fromChart` does this for every section a chart calls Solo. One undo step. Refused when the marker starts no section, when no track that plays notes is there to take it, when the track has a clip in the section that is not MIDI, or when no chord sounds in the section.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        solo: (params: MarkersSoloParams) => Promise<MarkersSoloResult>;
         /**
          * Silence one track over a section, or bring it back: drop the drums in the intro.
          * A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The track's clips that cross the section's edges are cut there, and its clips inside the section are muted (or, with `muted: false`, unmuted). The rest of the track plays as before, and nothing is removed, so the part can come back. One undo step; none when the clips were already so. Refused when the marker starts no section.

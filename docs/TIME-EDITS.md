@@ -300,6 +300,13 @@ Right-click a marker:
   a clip named Solo with another tune than the verse's. It needs a section called Verse with chords and one
   called Chorus, and is one undo step. Over the API: `markers.addSolo {before?, style?}`, which returns the
   solo's marker, the chords as written and the clips; `before` names another section for it to lead into.
+- **A solo in this section** (right-click a marker) does it in a section that is there already. What the
+  lead track plays there is cut out at the section's edges and a clip named Solo takes its place, with a
+  tune over the section's chords; picked again it brings another tune. The lead is the track named Lead,
+  Melody, Solo, Flute, Vocal or Voice, and without one the track that sits highest in the section. One
+  undo step. Over the API: `markers.solo {id, track?, variation?}` (eight tunes, 0 to 7), which returns the
+  track, the clip and the marker. A chord chart with a section called Solo gets one from
+  `project.fromChart` and from **Sketch a song from the chord chart on the clipboard**.
 
 The last marker's section ends where the last clip ends. Each is one step to undo, and they move exactly
 what the time edits above move.

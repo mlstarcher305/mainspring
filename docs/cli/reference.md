@@ -4114,6 +4114,24 @@ Example, a solo over the verse's two bars:
 signalbox markers add-solo
 ```
 
+### signalbox markers solo
+
+A track plays a solo in one section.
+
+```
+signalbox markers solo <id> [--track <string>] [--variation <integer>]
+```
+
+- `<id>` (string): The marker the section starts at.
+- `--track` (string): The track that plays the solo. Left out: the track named for the tune, else the highest part in the section.
+- `--variation` (integer): Which of the eight tunes, 0 to 7. 5 when left out (the melody sketch uses 0).
+
+Example, the first track takes a solo over the verse:
+
+```sh
+signalbox markers solo m1 --track drums
+```
+
 ### signalbox markers mute-track
 
 Silence one track over a section, or bring it back: drop the drums in the intro.

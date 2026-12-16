@@ -759,6 +759,16 @@ void SessionApi::bindMarkers() {
             }
             // A swing tune: the pitched parts play their eighths as the ride does (the beat is written swung).
             if (Session::songStyleSwings(style) && !swung.empty()) session_.swingSong(1.0 / 3.0, 0.5, swung, ignored);
+            // A section the chart calls Solo: the track with the tune plays another one there.
+            std::string tuneTrack;
+            for (const auto& part : parts)
+                if (part["part"] == "melody") tuneTrack = part["track"].get<std::string>();
+            if (!tuneTrack.empty())
+                for (const auto& m : session_.markers()) {
+                    std::string lower, on;
+                    for (unsigned char c : m.name) lower += static_cast<char>(std::tolower(c));
+                    if (lower.rfind("solo", 0) == 0) session_.soloInSection(m.id, tuneTrack, on, ignored);
+                }
             std::vector<Session::SectionSitOut> rows;
             session_.arrangeBySectionNames(rows, ignored);
             done = finish(p.value("listen", false), ctx);
@@ -901,6 +911,15 @@ void SessionApi::bindMarkers() {
         json clips = json::array();
         for (const auto& w : written) clips.push_back({{"track", w.track}, {"part", w.part}, {"clip", clipById(w.track, w.clip)}});
         return json{{"marker", markerJson(find(made))}, {"chords", chords}, {"clips", clips}};
+    });
+    api_.on("markers.solo", [this, find](const json& p, CallContext&) {
+        const std::string id = p["id"].get<std::string>();
+        find(id);
+        const std::string asked = p.contains("track") ? track(session_.state(), p["track"]).id : std::string();
+        std::string on, error;
+        const std::string clip = session_.soloInSection(id, asked, on, error, p.value("variation", 5));
+        if (clip.empty()) throw ApiError(errc::InvalidValue, error);
+        return json{{"track", on}, {"clip", clipById(on, clip)}, {"marker", markerJson(find(id))}};
     });
     api_.on("markers.addPreChorus", [this, find](const json& p, CallContext&) {
         std::vector<Session::ChordPartClip> written;
