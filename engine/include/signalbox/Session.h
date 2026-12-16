@@ -987,10 +987,17 @@ public:
     // beat, chords on the offbeats, octaves), "reggae" (one drop, offbeat
     // chords, held roots), "bossa" (bossa nova, a chord on every beat, roots
     // and fifths) and "swing" (ride swing, a chord on every beat, a walking
-    // bass). An unknown style is an error. songStyles() lists them.
+    // bass); "house" (four on the floor, offbeat chords, octaves), "hiphop"
+    // (boom bap, held chords, held roots), "shuffle" (shuffle beat, a chord
+    // on every beat, a walking bass) and "motown" (the Motown beat, a chord
+    // on every beat, roots and fifths). An unknown style is an error.
+    // songStyles() lists them; songStyleSwings says whether a style's beat
+    // plays long-short eighths (swing and shuffle), which the callers that
+    // sketch a whole song pass on to the pitched tracks.
     std::vector<ChordPartClip> partsFromChords(const std::string& clockId, double from, double to, std::string& error,
                                                const std::string& beat = {}, const std::string& style = {});
     static std::vector<std::string> songStyles();
+    static bool songStyleSwings(const std::string& style);
     // The style a song on this clock is played in, told by its drums: the
     // style whose stock beat names a clip on one of the clock's MIDI tracks
     // (a song sketched as a swing tune has a clip named "Ride swing"). Empty
@@ -1005,8 +1012,9 @@ public:
     // its bass, from the chords under it. Looped, linked and pattern
     // clips on pitched tracks are left, and so is every other clip
     // (the tune, a strum, fills, crashes). Going to "swing" gives the
-    // clock's pitched tracks that play straight swung eighths (a third);
-    // leaving it straightens the ones swung that way. One undo step, "Song
+    // clock's pitched tracks that play straight swung eighths (a third),
+    // and so does "shuffle"; leaving them for a straight style straightens
+    // the ones swung that way. One undo step, "Song
     // style". `changed` lists the clips written. Returns how many, or -1
     // with `error` for an unknown style, a clock without chords, a song
     // already in that style, or one with nothing a style decides.

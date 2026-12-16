@@ -641,7 +641,7 @@ void SessionApi::bindMarkers() {
                 if (w.part != "beat") swung.push_back(w.track);
             }
             // A swing tune: the pitched parts play their eighths as the ride does (the beat is written swung).
-            if (style == "swing" && !swung.empty()) session_.swingSong(1.0 / 3.0, 0.5, swung, ignored);
+            if (Session::songStyleSwings(style) && !swung.empty()) session_.swingSong(1.0 / 3.0, 0.5, swung, ignored);
             std::vector<Session::SectionSitOut> rows;
             session_.arrangeBySectionNames(rows, ignored);
             done = finish(p.value("listen", false), ctx);

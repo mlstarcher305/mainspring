@@ -401,12 +401,12 @@ and given instruments by their names (`tracks.instrumentsByName`) and, where a n
 first effect chain (`tracks.effectsByName`, listed in `effects`), inside the same undo step; `added`
 lists them. A project that has its players, such as a template, is left as it is.
 
-`style` picks the feel of the sketch: `rock` (the default), `ballad`, `disco`, `reggae`, `bossa` or `swing`.
+`style` picks the feel of the sketch: `rock` (the default), `ballad`, `disco`, `reggae`, `bossa`, `swing`,
+`house`, `hiphop`, `shuffle` or `motown`.
 Each is a beat, a part for the chord player and a way for the bass to move (the table is in
-[CHORDS.md](CHORDS.md#a-part-on-every-empty-track)); `swing` also gives the pitched tracks swung eighths, a
-third of the way, as the ride cymbal plays them. In the app the menu item is a submenu with the six: **As a
-rock song**, **As a ballad**, **As a disco track**, **As a reggae tune**, **As a bossa nova**, **As a swing
-tune**.
+[CHORDS.md](CHORDS.md#a-part-on-every-empty-track)); `swing` and `shuffle` also give the pitched tracks
+swung eighths, a third of the way, as their beats play them. In the app the menu item is a submenu with the
+ten, from **As a rock song** and **As a ballad** to **As a shuffle** and **As a Motown song**.
 
 A song that already plays can change its feel without starting over. **Play the song as** (right-click the
 timeline; it is there once the drums play one of the styles' beats, with a tick beside the feel the song has

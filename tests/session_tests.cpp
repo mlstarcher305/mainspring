@@ -4634,7 +4634,9 @@ TEST_CASE("a style picks the beat, the chord player's part and the bass's togeth
     const Want wants[] = {{"", "Backbeat", "chords", "bassFifths"},   {"rock", "Backbeat", "chords", "bassFifths"},
                           {"Ballad", "Half-time", "chords", "bass"},  {"disco", "Disco", "offbeat", "bassOctaves"},
                           {"reggae", "One drop", "offbeat", "bass"},  {"bossa", "Bossa nova", "stabs", "bassFifths"},
-                          {"swing", "Ride swing", "stabs", "bassWalk"}};
+                          {"swing", "Ride swing", "stabs", "bassWalk"},   {"house", "Four on the floor", "offbeat", "bassOctaves"},
+                          {"hiphop", "Boom bap", "chords", "bass"},        {"shuffle", "Shuffle", "stabs", "bassWalk"},
+                          {"motown", "Motown", "stabs", "bassFifths"}};
     for (const auto& want : wants) {
         const auto written = s.partsFromChords(clock, -1.0, -1.0, error, {}, want.style);
         REQUIRE_MESSAGE(written.size() == 4, want.style);
@@ -4662,7 +4664,7 @@ TEST_CASE("a style picks the beat, the chord player's part and the bass's togeth
     CHECK(s.partsFromChords(clock, -1.0, -1.0, error, {}, "polka").empty());
     CHECK(error.find("bossa") != std::string::npos);
     CHECK(s.history().undo.size() == steps);
-    CHECK(Session::songStyles().size() == 6);
+    CHECK(Session::songStyles().size() == 10);
 }
 
 TEST_CASE("parts from the chords fill every empty track of the clock") {
@@ -6900,6 +6902,11 @@ TEST_CASE("a song that already plays is played in another style where it stands"
         if (t.id == kit) CHECK(!t.groove.active());
         else CHECK(t.groove.swing == doctest::Approx(1.0 / 3.0));
     }
+    // A shuffle swings as well, so nothing straightens on the way there.
+    REQUIRE_MESSAGE(s.restyleSong(clock, "shuffle", changed, error) == 4, error);
+    for (const auto& t : s.state().tracks)
+        if (t.id != kit) CHECK(t.groove.swing == doctest::Approx(1.0 / 3.0));
+    s.undo();
     // To another style: the swing goes with it.
     REQUIRE_MESSAGE(s.restyleSong(clock, "disco", changed, error) == 4, error);
     for (const auto& t : s.state().tracks) CHECK(!t.groove.active());

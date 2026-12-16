@@ -137,6 +137,7 @@ struct SongStyle {
     const char* chordsId;
     ChordPart bass;
     const char* bassId;
+    bool swung = false;  // the beat plays its eighths long-short, so the pitched tracks do too
 };
 const SongStyle kSongStyles[] = {
     {"rock", "Backbeat", ChordPart::Chords, "chords", ChordPart::BassFifths, "bassFifths"},
@@ -144,9 +145,19 @@ const SongStyle kSongStyles[] = {
     {"disco", "Disco", ChordPart::Offbeat, "offbeat", ChordPart::BassOctaves, "bassOctaves"},
     {"reggae", "One drop", ChordPart::Offbeat, "offbeat", ChordPart::Bass, "bass"},
     {"bossa", "Bossa nova", ChordPart::Stabs, "stabs", ChordPart::BassFifths, "bassFifths"},
-    {"swing", "Ride swing", ChordPart::Stabs, "stabs", ChordPart::BassWalk, "bassWalk"},
+    {"swing", "Ride swing", ChordPart::Stabs, "stabs", ChordPart::BassWalk, "bassWalk", true},
+    {"house", "Four on the floor", ChordPart::Offbeat, "offbeat", ChordPart::BassOctaves, "bassOctaves"},
+    {"hiphop", "Boom bap", ChordPart::Chords, "chords", ChordPart::Bass, "bass"},
+    {"shuffle", "Shuffle", ChordPart::Stabs, "stabs", ChordPart::BassWalk, "bassWalk", true},
+    {"motown", "Motown", ChordPart::Stabs, "stabs", ChordPart::BassFifths, "bassFifths"},
 };
 }  // namespace
+
+bool Session::songStyleSwings(const std::string& style) {
+    for (const auto& s : kSongStyles)
+        if (style == s.id) return s.swung;
+    return false;
+}
 
 std::vector<std::string> Session::songStyles() {
     std::vector<std::string> out;
@@ -245,7 +256,7 @@ int Session::restyleSong(const std::string& clockId, const std::string& style, s
                 ride = ride || n.pitch == 51;
                 hats = hats || n.pitch == 42 || n.pitch == 44;
             }
-            ride = plain && ride && !hats && std::string(c->name) != "Ride swing";
+            ride = plain && ride && !hats && c->name != "Ride swing";
             const double bar = clock->map ? clock->map->meterAt(c->start).quartersPerBar() : 4.0;
             const double cycle = c->patternCycle > 0.0 ? c->patternCycle : bar;
             std::string ignored;
@@ -297,8 +308,8 @@ int Session::restyleSong(const std::string& clockId, const std::string& style, s
         changed.push_back({job.track, job.clip, job.what == 1 ? how->chordsId : how->bassId});
     }
     // The ride swings its eighths, so the pitched parts do too; leaving the style straightens them again.
-    const bool toSwing = std::string(how->id) == "swing";
-    if (toSwing || was == "swing") {
+    const bool toSwing = how->swung;
+    if (toSwing != songStyleSwings(was)) {
         std::vector<std::string> ids;
         for (const auto& t : tracks_) {
             bool drums = false;

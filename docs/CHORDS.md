@@ -171,6 +171,10 @@ every style:
 | `reggae` | One drop | `offbeat` | `bass` |
 | `bossa` | Bossa nova | `stabs`: a chord on every beat | `bassFifths` |
 | `swing` | Ride swing | `stabs` | `bassWalk`: a walking bass |
+| `house` | Four on the floor | `offbeat` | `bassOctaves` |
+| `hiphop` | Boom bap | held `chords` | `bass` |
+| `shuffle` | Shuffle | `stabs` | `bassWalk` |
+| `motown` | Motown | `stabs` | `bassFifths` |
 
 ```js
 await sb.clips.partsFromChords({ clock: 'A', style: 'reggae' });   // one drop, offbeat chords, held roots
