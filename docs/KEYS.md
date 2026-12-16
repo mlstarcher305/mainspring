@@ -82,6 +82,8 @@ This holds for the key button, the chord lane, the chord menus, `key.name`, the 
 clock's state, `clocks.keyChords`, `clocks.chordNumerals`, `clocks.chordChart`, `markers.outline` and
 `project.stockChart`. A key change changes the spelling from its place on. Only the names change: `root` is
 still 0 to 11, and a chart may be typed either way ("A#" and "Bb" read as the same chord).
+In the app the chord menu's roots, bass notes and swaps and the piano roll's key names follow the same rule,
+and the key button's Root menu lists each black key under both names ("A# / Bb").
 The rule is `keySpellsFlat` in `engine/include/signalbox/Scales.h`.
 
 ## Changing key along the way

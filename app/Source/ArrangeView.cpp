@@ -599,16 +599,16 @@ private:
         for (int r = 0; r < 12; ++r) {
             juce::PopupMenu types;
             for (size_t k = 0; k + 1 < kChords.size(); ++k)
-                types.addItem(1000 + r * 100 + static_cast<int>(k), juce::String(chordName(r, kChords[k].id)) + "   " + kChords[k].name, true,
+                types.addItem(1000 + r * 100 + static_cast<int>(k), juce::String(chordName(r, kChords[k].id, -1, clock->flatsAt(now.quarter))) + "   " + kChords[k].name, true,
                               !adding && now.root == r && now.type == kChords[k].id);
-            m.addSubMenu(kNoteNames[static_cast<size_t>(r)], types, true, nullptr, !adding && now.root == r && now.type != "none");
+            m.addSubMenu(noteName(r, clock->flatsAt(now.quarter)), types, true, nullptr, !adding && now.root == r && now.type != "none");
         }
         if (!adding && now.type != "none") {
             // A slash chord: another note underneath ("C/E").
             juce::PopupMenu bass;
             bass.addItem(500, "The root", true, now.bass < 0);
             for (int n = 0; n < 12; ++n)
-                if (n != now.root) bass.addItem(501 + n, kNoteNames[static_cast<size_t>(n)], true, now.bass == n);
+                if (n != now.root) bass.addItem(501 + n, noteName(n, clock->flatsAt(now.quarter)), true, now.bass == n);
             m.addSubMenu("Bass note", bass, true, nullptr, now.bass >= 0);
         }
         std::vector<ChordSwap> swaps;
@@ -617,12 +617,12 @@ private:
             swaps = chordSwaps(now);
             juce::PopupMenu swap;
             for (size_t k = 0; k < swaps.size(); ++k)
-                swap.addItem(900 + static_cast<int>(k), juce::String(chordName(swaps[k].root, swaps[k].type)) + "   " + swaps[k].what);
+                swap.addItem(900 + static_cast<int>(k), juce::String(chordName(swaps[k].root, swaps[k].type, -1, clock->flatsAt(now.quarter))) + "   " + swaps[k].what);
             m.addSubMenu("Swap for", swap, !swaps.empty() && !owner_.locked_);
             auto tried = chords;
             const int lead = leadIntoNext(tried, static_cast<size_t>(index));
             m.addItem(860, lead < 0 ? juce::String("Lead into the next chord")
-                                    : "Lead into the next chord with " + juce::String(chordName(tried[static_cast<size_t>(lead)].root, "7")),
+                                    : "Lead into the next chord with " + juce::String(chordName(tried[static_cast<size_t>(lead)].root, "7", -1, clock->flatsAt(now.quarter))),
                       lead >= 0 && !owner_.locked_);
         }
         m.addSeparator();

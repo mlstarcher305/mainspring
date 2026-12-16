@@ -24,9 +24,8 @@ bool isBlack(int pitch) {
     return k == 1 || k == 3 || k == 6 || k == 8 || k == 10;
 }
 
-juce::String pitchName(int pitch) {
-    static const char* names[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
-    return juce::String(names[((pitch % 12) + 12) % 12]) + juce::String(pitch / 12 - 1);
+juce::String pitchName(int pitch, bool flats = false) {
+    return juce::String(signalbox::noteName(pitch, flats)) + juce::String(pitch / 12 - 1);
 }
 
 struct GridChoice {
@@ -1455,9 +1454,11 @@ bool PianoRoll::namedKey(int pitch) const {
 }
 
 juce::String PianoRoll::keyName(int pitch) const {
-    if (tuning_.keys.empty() && (tuning_.cents.empty() || tuning_.cents.size() == 12)) return pitchName(pitch);
+    // In a flat key the black keys are flats.
+    const bool flats = signalbox::keySpellsFlat(clockRoot_, static_cast<uint16_t>(clockMask_));
+    if (tuning_.keys.empty() && (tuning_.cents.empty() || tuning_.cents.size() == 12)) return pitchName(pitch, flats);
     // Named for the note it sounds nearest to.
-    return pitchName(static_cast<int>(std::lround(tuning_.scalePitch(pitch))));
+    return pitchName(static_cast<int>(std::lround(tuning_.scalePitch(pitch))), flats);
 }
 
 int PianoRoll::scaleMask() const {
