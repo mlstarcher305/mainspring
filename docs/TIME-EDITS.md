@@ -370,7 +370,8 @@ sections have names such as Intro and Verse to go by), drums that play straight 
 no fill (`markers.fillBefore`), a song that just stops with its parts still playing (`clips.addEnding`,
 or `markers.fadeOutEnding` for a fade), a song that opens with every part at once and no intro
 (`markers.addIntro`), a verse that comes round note for note as it was the first time
-(`markers.varyByName`), three or more sections that all play equally hard although
+(`markers.varyByName`), a chorus that has the verse's chords bar for bar (`sameChords`; `markers.setChords`
+gives it its own), three or more sections that all play equally hard although
 their names tell a verse from a chorus (`markers.dynamicsByName`), and a mix nobody has started: four or
 more tracks with every fader at one level (`tracks.roughLevels`) or every pan in the middle
 (`tracks.spreadPans`). Each finding names the track, clock or marker

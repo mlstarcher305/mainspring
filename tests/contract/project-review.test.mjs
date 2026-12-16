@@ -295,6 +295,27 @@ test('chords and a bass with nothing to sing are noticed until a part moves a no
     assert.ok(!r.findings.some((f) => f.kind === 'noTune'));
   }));
 
+test('a chorus on the verse\'s chords is pointed out, and other chords for it clear the finding', () =>
+  withServer([], async (s) => {
+    const kind = async () => (await ok(s, 'project.review', {})).findings.find((f) => f.kind === 'sameChords');
+    const keys = await ok(s, 'tracks.add', { kind: 'midi', name: 'Keys', clock: 'a' });
+    await ok(s, 'clips.addMidi', { track: keys.id, start: 0, length: 32, notes: [{ start: 0, length: 1, pitch: 60, velocity: 0.8 }] });
+    await ok(s, 'clocks.setKey', { clock: 'a', root: 0, scale: 'major' });
+    await ok(s, 'clocks.writeChords', { clock: 'a', text: 'C | G | Am | F | C | G | Am | F' });
+    await ok(s, 'markers.add', { seconds: 0, name: 'Verse' });
+    assert.equal(await kind(), undefined);   // no chorus yet
+    const chorus = await ok(s, 'markers.add', { seconds: 8, name: 'Chorus' });
+    const found = await kind();
+    assert.equal(found.marker, chorus.id);
+    assert.equal(found.method, 'markers.setChords');
+    assert.equal(found.text, 'Chorus has the same chords as Verse, bar for bar.');
+    await ok(s, 'markers.setChords', { id: chorus.id, chords: 'IV | I | V | vi' });
+    assert.equal(await kind(), undefined);
+    // One chord throughout is a vamp, not a missed chance.
+    await ok(s, 'clocks.writeChords', { clock: 'a', text: 'C | C | C | C | C | C | C | C' });
+    assert.equal(await kind(), undefined);
+  }));
+
 test('three parts on the default instrument are named, and instruments by name deals with it', () =>
   withServer([], async (s) => {
     const ids = [];

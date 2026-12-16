@@ -410,6 +410,42 @@ void SessionApi::bindMarkers() {
                     add("abruptStart", "The song starts with all " + std::to_string(most) + " parts at once: nothing leads into it.", json::object(),
                         "markers.addIntro");
             }
+            // A chorus over the very chords the verse has: the first of each by name, bar for bar.
+            {
+                const auto firstNamed = [&](std::initializer_list<const char*> words) -> const Session::SectionOutline* {
+                    for (const auto& s : sections) {
+                        std::string lower;
+                        for (char ch : s.name) lower += static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+                        for (const char* w : words)
+                            if (lower.rfind(w, 0) == 0 && !s.chords.empty()) return &s;
+                    }
+                    return nullptr;
+                };
+                const auto barsOf = [](const std::string& chords) {
+                    std::vector<std::string> out;
+                    for (size_t from = 0; from <= chords.size();) {
+                        size_t to = chords.find(" | ", from);
+                        if (to == std::string::npos) to = chords.size();
+                        out.push_back(chords.substr(from, to - from));
+                        from = to + 3;
+                    }
+                    return out;
+                };
+                const auto* verse = firstNamed({"verse"});
+                const auto* chorus = firstNamed({"chorus", "refrain", "hook"});
+                if (verse && chorus && !chorus->marker.empty()) {
+                    const auto a = barsOf(verse->chords), b = barsOf(chorus->chords);
+                    const size_t n = std::min(a.size(), b.size());
+                    bool same = n >= 2, moves = false;
+                    for (size_t i = 0; i < n; ++i) {
+                        same = same && a[i] == b[i];
+                        moves = moves || a[i] != a[0];
+                    }
+                    if (same && moves)
+                        add("sameChords", chorus->name + " has the same chords as " + verse->name + ", bar for bar.", json{{"marker", chorus->marker}},
+                            "markers.setChords");
+                }
+            }
             // A verse that comes round again exactly as it was the first time.
             {
                 std::vector<Session::SectionVariation> would;
