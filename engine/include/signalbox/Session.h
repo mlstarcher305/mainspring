@@ -1290,7 +1290,12 @@ public:
     // undo step, "A solo in this section". Returns the clip; empty with
     // `error` when the marker starts no section, no track fits, the track
     // holds something other than MIDI there, or no chord sounds in it.
-    std::string soloInSection(const std::string& markerId, const std::string& trackId, std::string& track, std::string& error, int variation = 5);
+    // Another track that carried a tune in the section (an unmuted clip
+    // named Melody or Solo) rests there, so two tunes do not play at once:
+    // its clips in the section are muted as muteSectionTrack does, and
+    // `rested` lists those tracks.
+    std::string soloInSection(const std::string& markerId, const std::string& trackId, std::string& track, std::string& error, int variation = 5,
+                              std::vector<std::string>* rested = nullptr);
     int muteSectionTrack(const std::string& markerId, const std::string& trackId, bool muted, std::string& error);
     // A section thinned to some of its parts in one step, each of the others
     // muted there as muteSectionTrack does and the kept ones brought back:

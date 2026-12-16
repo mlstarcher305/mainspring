@@ -7157,8 +7157,14 @@ TEST_CASE("a section that is there already takes a solo: the lead's part makes w
     // Another number, another solo; and the keys can take one when asked by track.
     REQUIRE(!s.soloInSection(middle, {}, on, error, 2).empty());
     CHECK(tune(16.0, 32.0) != solo);
-    REQUIRE(!s.soloInSection(middle, keys, on, error).empty());
+    std::vector<std::string> rested;
+    REQUIRE(!s.soloInSection(middle, keys, on, error, 5, &rested).empty());
     CHECK(on == keys);
+    // The lead had the solo there: it rests while the keys play theirs, and only there.
+    CHECK(rested == std::vector<std::string>{lead});
+    for (const auto& t : s.state().tracks)
+        if (t.id == lead)
+            for (const auto& c : t.clips) CHECK(c.muted == (std::abs(c.start - 16.0) < 1e-6));
     {
         // A bass takes its solo octaves lower than the lead's, the same tune otherwise.
         const size_t mark = s.history().undo.size();

@@ -310,7 +310,8 @@ Right-click a marker:
   tune over the section's chords; picked again it brings another tune. Its submenu says who plays it:
   **On the lead** takes the track named Lead, Melody, Solo, Flute, Vocal or Voice, and without one the
   track that sits highest in the section, and under it every track that plays notes is listed by name,
-  so the piano or the guitar can take a chorus of their own. A bass gets the tune octaves lower, a
+  so the piano or the guitar can take a chorus of their own, and a track that was carrying a tune there
+  rests while they do (its clips in the section are muted; **Tracks in this section** brings it back). A bass gets the tune octaves lower, a
   little above where it usually plays. One
   undo step. Over the API: `markers.solo {id, track?, variation?}` (eight tunes, 0 to 7), which returns the
   track, the clip and the marker. A chord chart with a section called Solo gets one from
