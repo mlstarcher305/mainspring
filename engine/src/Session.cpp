@@ -999,8 +999,11 @@ SessionState Session::state() const {
         ci.keyChanges = c.keyChanges;
         ci.tuning = c.tuning;
         ci.chords = c.chords;
-        ci.numerator = v.numerator;
-        ci.denominator = v.denominator;
+        // Like the tempo: a clock with one meter reports the meter it was
+        // given, so a setMeter is visible at once. With meter changes it
+        // reports the bar that plays.
+        ci.numerator = c.meterChanges.empty() ? c.meter.numerator : v.numerator;
+        ci.denominator = c.meterChanges.empty() ? c.meter.denominator : v.denominator;
         if (c.map) {
             ci.map = c.map;
             ci.tempos = c.map->tempos();

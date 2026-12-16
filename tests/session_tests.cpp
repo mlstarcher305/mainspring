@@ -4664,7 +4664,7 @@ TEST_CASE("a style picks the beat, the chord player's part and the bass's togeth
     CHECK(s.partsFromChords(clock, -1.0, -1.0, error, {}, "polka").empty());
     CHECK(error.find("bossa") != std::string::npos);
     CHECK(s.history().undo.size() == steps);
-    CHECK(Session::songStyles().size() == 13);
+    CHECK(Session::songStyles().size() == 16);
 }
 
 TEST_CASE("parts from the chords fill every empty track of the clock") {
@@ -7751,6 +7751,8 @@ TEST_CASE("a chart's first line gives a whole song its key, tempo and meter") {
     CHECK(info.bpm == doctest::Approx(90.0));
     CHECK(info.baseMeter.numerator == 3);  // the meter as set; what plays follows on the audio thread
     CHECK(info.baseMeter.denominator == 4);
+    CHECK(info.numerator == 3);  // and read back at once, before the audio thread has run
+    CHECK(info.denominator == 4);
     CHECK(info.keyAt(0.0).first == 9);
     CHECK(info.keyAt(0.0).second == "minor");
     CHECK(end == doctest::Approx(24.0));  // eight bars of three quarters
