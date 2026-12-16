@@ -709,6 +709,16 @@ std::string Session::soloInSection(const std::string& markerId, const std::strin
         error = "No chord sounds in this section: write some on the chord lane first";
         return {};
     }
+    // Where the track usually plays, to keep a bass's solo out of the flute's octave.
+    double home = 0.0;
+    {
+        double sum = 0.0;
+        int count = 0;
+        for (const auto& c : info->clips)
+            if (c.type == Clip::Type::Midi)
+                for (const auto& n : c.notes) sum += n.pitch, ++count;
+        if (count > 0) home = sum / count;
+    }
     EditScope editScope(*this, "A solo in this section");
     if (!here.empty()) splitClipsAt(here, {from, to});
     std::vector<std::string> inside;
@@ -719,6 +729,24 @@ std::string Session::soloInSection(const std::string& markerId, const std::strin
     const std::string clip = clipFromChords(pick, ChordPart::Melody, qa, qb, error, std::clamp(variation, 0, 7));
     if (clip.empty()) return {};
     renameClip(pick, clip, "Solo");
+    // The tune is written where a lead sings. A part that lives much lower takes it down by octaves, to within
+    // an octave and a half above its usual notes.
+    if (home > 0.0)
+        if (const TrackModel* m = findModel(pick))
+            for (const auto& c : m->clips) {
+                if (c.id != clip || c.notes.empty()) continue;
+                std::vector<ClipNote> notes = c.notes;
+                double sum = 0.0;
+                for (const auto& n : notes) sum += n.pitch;
+                double mean = sum / static_cast<double>(notes.size());
+                int down = 0;
+                while (mean - 12.0 * down - home > 18.0) ++down;
+                if (down > 0) {
+                    for (auto& n : notes) n.pitch = std::max(0, n.pitch - 12 * down);
+                    setClipNotes(pick, clip, notes);
+                }
+                break;
+            }
     track = pick;
     return clip;
 }
@@ -914,6 +942,38 @@ std::vector<std::string> Session::sketchSong(const std::string& markerId, std::s
         // Never a silent section: something has to be left playing.
         if (out.size() >= playing.size()) continue;
         for (const auto& track : out) muteSectionTrack(ids[i], track, true, error);
+    }
+    // With a key and chords under the loop, three names bring more than a copy: a pre-chorus climbs to the
+    // dominant, a bridge goes somewhere else, and in a solo the lead plays a tune of its own over the chords.
+    const auto clocks = state().clocks;
+    if (!clocks.empty() && !clocks.front().keyScale.empty()) {
+        const ClockInfo& info = clocks.front();
+        bool chorded = false;
+        for (const auto& c : info.chords)
+            if (secondsAt(info.id, c.quarter) < b - 1e-6) chorded = true;
+        const ScaleDef* scale = findScale(info.keyScale);
+        const bool minor = scale && (scale->mask & (1u << 3)) != 0 && (scale->mask & (1u << 4)) == 0;
+        for (size_t i = 0; chorded && i < count; ++i) {
+            std::string lower;
+            for (unsigned char ch : parts[i].name) lower += static_cast<char>(std::tolower(ch));
+            const bool pre = lower.rfind("pre", 0) == 0, bridge = lower.rfind("bridge", 0) == 0 || lower.rfind("middle", 0) == 0;
+            std::string ignored, on;
+            if (lower.rfind("solo", 0) == 0) {
+                if (!lead.empty()) soloInSection(ids[i], lead, on, ignored);
+                continue;
+            }
+            if (!pre && !bridge) continue;
+            double from = 0.0, to = 0.0;
+            if (!sectionRange(ids[i], from, to)) continue;
+            const double q0 = quarterAt(info.id, from), q1 = quarterAt(info.id, to);
+            const double bar = (info.map ? info.map->meterAt(q0 + 1e-6) : Meter{info.numerator, info.denominator}).quartersPerBar();
+            const int bars = std::max(1, static_cast<int>(std::lround((q1 - q0) / bar)));
+            const std::vector<std::string> steps = pre ? (minor ? std::vector<std::string>{"iv", "VI", "VII", "V"} : std::vector<std::string>{"ii", "IV", "V", "V"})
+                                                       : (minor ? std::vector<std::string>{"VI", "VII", "iv", "V"} : std::vector<std::string>{"vi", "IV", "ii", "V"});
+            std::string progression;
+            for (int k = 0; k < bars; ++k) progression += (k ? " | " : "") + steps[bars == 1 ? 3 : static_cast<size_t>(std::min(3, k * 4 / bars))];
+            setSectionChords(ids[i], progression, true, on, ignored);
+        }
     }
     error.clear();
     return ids;

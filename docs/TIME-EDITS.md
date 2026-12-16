@@ -143,7 +143,12 @@ Right-click a marker:
   has no drums). The short song above is `song`. The last item, **A form of your own...**, asks for the
   sections in order (`Intro | Verse | Pre-chorus | Chorus | Solo | Chorus | Outro`) and makes that song: a
   copy of the section for each name, with parts sitting out by what the names say, as **Let parts sit out by
-  section name** below reads them. Over the API the names go in `sections`, a list of 2 to 24.
+  section name** below reads them. Over the API the names go in `sections`, a list of 2 to 24. When the
+  clock has a key and the section has chords, three names get more than a copy: a Pre-chorus takes chords
+  that climb to the one leading home (ii, IV, V and V in a major key, spread over its bars), a Bridge the
+  bridge's (vi, IV, ii and V; in a minor key VI, VII, iv and V), with the parts moved onto them, and in a
+  Solo the lead plays a tune of its own. The stock layouts follow the same rule, so the longer song's
+  bridge leaves the loop's chords.
 - **Let parts sit out by section name** is on the timeline's own menu (right-click a lane) once the song has
   markers. It reads what the sections are called and thins out the ones whose names say so, the way Sketch
   a song does for the sections it makes: no drums and no bass in a section whose name starts with Intro, no
@@ -301,9 +306,12 @@ Right-click a marker:
   called Chorus, and is one undo step. Over the API: `markers.addSolo {before?, style?}`, which returns the
   solo's marker, the chords as written and the clips; `before` names another section for it to lead into.
 - **A solo in this section** (right-click a marker) does it in a section that is there already. What the
-  lead track plays there is cut out at the section's edges and a clip named Solo takes its place, with a
-  tune over the section's chords; picked again it brings another tune. The lead is the track named Lead,
-  Melody, Solo, Flute, Vocal or Voice, and without one the track that sits highest in the section. One
+  track plays there is cut out at the section's edges and a clip named Solo takes its place, with a
+  tune over the section's chords; picked again it brings another tune. Its submenu says who plays it:
+  **On the lead** takes the track named Lead, Melody, Solo, Flute, Vocal or Voice, and without one the
+  track that sits highest in the section, and under it every track that plays notes is listed by name,
+  so the piano or the guitar can take a chorus of their own. A bass gets the tune octaves lower, a
+  little above where it usually plays. One
   undo step. Over the API: `markers.solo {id, track?, variation?}` (eight tunes, 0 to 7), which returns the
   track, the clip and the marker. A chord chart with a section called Solo gets one from
   `project.fromChart` and from **Sketch a song from the chord chart on the clipboard**.
@@ -450,7 +458,8 @@ eighteen, from **As a rock song** and **As a ballad** to **As a tune in 5/4** an
 With no chart to hand, **Sketch a song from scratch** on the same menu (a project without clips) brings one:
 pick a feel and Signalbox writes a chart the style is known for (rock is I V vi IV, a shuffle is a twelve-bar
 blues, house and hip-hop are in a minor key) with an intro, two verses and choruses, a bridge, a last
-chorus and an outro (a blues has no bridge), at a
+chorus and an outro (a blues has a solo in the bridge's place: once more round its twelve bars with a new
+tune on the lead), at a
 tempo that suits it, in the key the clock has or the style's own, and sketches the song from it as above.
 It is one undo step, and the chords are there on the chord lane to change. Each feel has three progressions:
 undo the sketch and pick the feel again, and the next one comes, the first again after the third. Over the

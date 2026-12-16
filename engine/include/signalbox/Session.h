@@ -1037,7 +1037,9 @@ public:
     // `variation` picks among the style's progressions (stockChartCount of
     // them, 0 = the one the style is known for); past the last it wraps.
     // With `bridge` an eight-bar Bridge (vi IV ii V, or VI VII iv V in a
-    // minor key) and a third Chorus follow the second; a blues has none.
+    // minor key) and a third Chorus follow the second; a twelve-bar blues
+    // gets a Solo over the verse's twelve bars there instead, which
+    // project.fromChart hands to the lead (soloInSection).
     static std::string stockChart(const std::string& style, int root, std::string& error, int variation = 0, bool bridge = false);
     static int stockChartCount(const std::string& style);
     // The style a song on this clock is played in, told by its drums: the
@@ -1282,7 +1284,9 @@ public:
     // section's chords, in a clip named Solo (`variation` 0 to 7 picks the
     // tune). With no track the one whose name says it carries the tune
     // (lead, melody, solo, flute, vocal, voice) is taken, else the pitched
-    // MIDI track that sits highest in the section; `track` says which. One
+    // MIDI track that sits highest in the section; `track` says which. A
+    // track whose notes lie far below the tune (a bass) gets it octaves
+    // lower, within an octave and a half above where it usually plays. One
     // undo step, "A solo in this section". Returns the clip; empty with
     // `error` when the marker starts no section, no track fits, the track
     // holds something other than MIDI there, or no chord sounds in it.
@@ -1482,6 +1486,13 @@ public:
     // section per name, in order, and parts sit out by the word each name
     // starts with, as arrangeBySectionNames reads them ("Pre-chorus" has no
     // bass, "Solo" and "Chorus 2" keep every part). Same name, same colour.
+    // When the first clock has a key and chords sound under the section,
+    // three names get more than a copy: a section named Pre... takes
+    // chords that climb to the dominant (ii IV V V; minor iv VI VII V,
+    // spread over its bars) and one named Bridge or Middle the bridge's
+    // (vi IV ii V; minor VI VII iv V), the parts moved onto them as
+    // setSectionChords does; in one named Solo the lead plays another tune
+    // (soloInSection). The stock forms follow the same rule.
     std::vector<std::string> sketchSong(const std::string& markerId, std::string& error, const std::string& form = "song",
                                         const std::vector<std::string>& names = {});
     // The arrangement a song's section names ask for, on a song where every

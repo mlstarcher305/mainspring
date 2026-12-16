@@ -334,8 +334,10 @@ std::string Session::stockChart(const std::string& style, int root, std::string&
     std::string text = std::string(noteName(root, flats)) + (song->minor ? " Minor, " : " Major, ") + std::to_string(song->bpm) + " BPM, " + song->meter + "\n";
     text += "Intro:\n" + rows(verse, verse.size() - 4, false);
     for (int round = 0; round < 2; ++round) text += "Verse:\n" + rows(verse) + "Chorus:\n" + rows(chorus);
-    // The longer form: eight bars that go somewhere else and a last chorus. A twelve-bar blues has no bridge.
+    // The longer form: eight bars that go somewhere else and a last chorus. 
     if (bridge && verse.size() == 4) text += "Bridge:\n" + rows(named(song->minor ? "8: 10: 5:m 7:" : "9:m 5: 2:m 7:")) + "Chorus:\n" + rows(chorus);
+    // A blues takes a solo there instead: one more time round the twelve bars for the lead, then the last chorus.
+    else if (bridge) text += "Solo:\n" + rows(verse) + "Chorus:\n" + rows(chorus);
     text += "Outro:\n" + home + " | " + home + "\n";
     return text;
 }
