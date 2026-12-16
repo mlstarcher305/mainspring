@@ -5807,7 +5807,7 @@ export const commands = [
         "required": false,
         "positional": false,
         "type": "boolean",
-        "description": "Add a Bridge and a third Chorus before the Outro. Default false."
+        "description": "Add a Bridge and a third Chorus before the Outro; a twelve-bar blues (shuffle, twelveeight) gets a Solo over the verse's bars in the bridge's place. Default false."
       }
     ],
     "example": {

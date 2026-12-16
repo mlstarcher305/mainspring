@@ -510,6 +510,26 @@ test('a slow blues: twelve bars in 12/8 from scratch', () =>
     for (const f of fills) assert.equal(f.pattern.text.split(',')[0].trim().split(' ').length, 12, f.pattern.text);
   }));
 
+test('a blues from scratch in the longer form: a solo round the twelve bars where other feels have a bridge', () =>
+  withServer([], async (s) => {
+    await ok(s, 'project.new', {});
+    const stock = await ok(s, 'project.stockChart', { style: 'shuffle', bridge: true });
+    assert.ok(!stock.text.includes('Bridge:'));
+    assert.match(stock.text, /Chorus:\n[^:]+Solo:\n[^:]+Chorus:\n[^:]+Outro:\n/);
+    const song = await ok(s, 'project.fromChart', { text: stock.text, style: 'shuffle', band: true });
+    const outline = (await ok(s, 'markers.outline', {})).sections;
+    assert.deepEqual(outline.map((x) => x.name), ['Intro', 'Verse', 'Chorus', 'Verse', 'Chorus', 'Solo', 'Chorus', 'Outro']);
+    const solo = outline.find((x) => x.name === 'Solo');
+    assert.equal(solo.bars, 12);
+    assert.equal(solo.chords, outline[1].chords);
+    // The lead's clip there is the solo, and it sounds.
+    const lead = song.parts.find((x) => x.part === 'melody').track;
+    const clips = (await ok(s, 'tracks.get', { track: lead })).clips.filter((c) => c.name === 'Solo');
+    assert.equal(clips.length, 1);
+    assert.equal(Math.round(clips[0].start), (solo.bar - 1) * 4);
+    assert.equal(clips[0].muted, false);
+  }));
+
 test('a tune in 5/4 from scratch: the beat, the fills and every part are five beats to the bar', () =>
   withServer([], async (s) => {
     await ok(s, 'project.new', {});

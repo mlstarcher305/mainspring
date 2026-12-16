@@ -5603,7 +5603,7 @@ export const tools = [
         "bridge": {
           "type": "boolean",
           "default": false,
-          "description": "Add a Bridge and a third Chorus before the Outro. Default false."
+          "description": "Add a Bridge and a third Chorus before the Outro; a twelve-bar blues (shuffle, twelveeight) gets a Solo over the verse's bars in the bridge's place. Default false."
         }
       },
       "required": [],

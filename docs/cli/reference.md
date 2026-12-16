@@ -2453,7 +2453,7 @@ signalbox project stock-chart [--style <string>] [--root <integer>] [--variation
 - `--style` ("rock" | "ballad" | "disco" | "reggae" | "bossa" | "swing" | "house" | "hiphop" | "shuffle" | "motown" | "funk" | "reggaeton" | "trap" | "waltz" | "sixeight" | "twelveeight" | "fivefour" | "seveneight"): The style whose progression and tempo to use. Default `rock`.
 - `--root` (integer): The key's first note, 0 (C) to 11 (B). Left out: C for a style in a major key, A for one in a minor key.
 - `--variation` (integer): Which of the style's progressions, counted from 0. Past the last (`variations` in the result) it wraps.
-- `--bridge` (boolean): Add a Bridge and a third Chorus before the Outro. Default false.
+- `--bridge` (boolean): Add a Bridge and a third Chorus before the Outro; a twelve-bar blues (shuffle, twelveeight) gets a Solo over the verse's bars in the bridge's place. Default false.
 
 Example, a bossa nova in D:
 

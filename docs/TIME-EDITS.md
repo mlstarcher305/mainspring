@@ -455,7 +455,8 @@ eighteen, from **As a rock song** and **As a ballad** to **As a tune in 5/4** an
 With no chart to hand, **Sketch a song from scratch** on the same menu (a project without clips) brings one:
 pick a feel and Signalbox writes a chart the style is known for (rock is I V vi IV, a shuffle is a twelve-bar
 blues, house and hip-hop are in a minor key) with an intro, two verses and choruses, a bridge, a last
-chorus and an outro (a blues has no bridge), at a
+chorus and an outro (a blues has a solo in the bridge's place: once more round its twelve bars with a new
+tune on the lead), at a
 tempo that suits it, in the key the clock has or the style's own, and sketches the song from it as above.
 It is one undo step, and the chords are there on the chord lane to change. Each feel has three progressions:
 undo the sketch and pick the feel again, and the next one comes, the first again after the third. Over the

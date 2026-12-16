@@ -3498,7 +3498,7 @@ export interface ProjectStockChartParams {
     root?: number;
     /** Which of the style's progressions, counted from 0. Past the last (`variations` in the result) it wraps. */
     variation?: number;
-    /** Add a Bridge and a third Chorus before the Outro. Default false. */
+    /** Add a Bridge and a third Chorus before the Outro; a twelve-bar blues (shuffle, twelveeight) gets a Solo over the verse's bars in the bridge's place. Default false. */
     bridge?: boolean;
 }
 /** Result of project.stockChart. */

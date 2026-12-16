@@ -7364,10 +7364,18 @@ TEST_CASE("every style has a chart to start from, in any key, that the chart rea
     CHECK(keyName(3, "major") == "Eb Major");
     CHECK(chordName(10, "m7", 1, true) == "Bbm7/Db");
     CHECK(chordName(10, "m7", 1) == "A#m7/C#");
-    // The longer form: a bridge and a third chorus before the outro; a blues stays as it is.
+    // The longer form: a bridge and a third chorus before the outro; a blues has a solo there.
     CHECK(Session::stockChart("rock", -1, error, 0, true).find("Chorus:\nF | C | G | G\nF | C | G | G\nBridge:\nAm | F | Dm | G\nAm | F | Dm | G\nChorus:\nF | C | G | G\nF | C | G | G\nOutro:\nC | C\n") != std::string::npos);
     CHECK(Session::stockChart("house", -1, error, 0, true).find("Bridge:\nF | G | Dm | E\n") != std::string::npos);
-    CHECK(Session::stockChart("shuffle", -1, error, 0, true) == Session::stockChart("shuffle", -1, error));
+    {
+        const std::string blues = Session::stockChart("shuffle", -1, error, 0, true), plain = Session::stockChart("shuffle", -1, error);
+        CHECK(blues.find("Bridge:") == std::string::npos);
+        const auto verse = plain.find("Verse:\n"), chorus = plain.find("Chorus:\n");
+        REQUIRE((verse != std::string::npos && chorus != std::string::npos && chorus > verse));
+        // The solo goes once round the verse's twelve bars, before a third chorus.
+        CHECK(blues.find("Solo:\n" + plain.substr(verse + 7, chorus - verse - 7) + "Chorus:\n") != std::string::npos);
+        CHECK(blues.size() > plain.size());
+    }
     {
         Session s;
         s.prepare(kRate, kBlock, 0, 2);

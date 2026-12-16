@@ -1037,7 +1037,9 @@ public:
     // `variation` picks among the style's progressions (stockChartCount of
     // them, 0 = the one the style is known for); past the last it wraps.
     // With `bridge` an eight-bar Bridge (vi IV ii V, or VI VII iv V in a
-    // minor key) and a third Chorus follow the second; a blues has none.
+    // minor key) and a third Chorus follow the second; a twelve-bar blues
+    // gets a Solo over the verse's twelve bars there instead, which
+    // project.fromChart hands to the lead (soloInSection).
     static std::string stockChart(const std::string& style, int root, std::string& error, int variation = 0, bool bridge = false);
     static int stockChartCount(const std::string& style);
     // The style a song on this clock is played in, told by its drums: the
