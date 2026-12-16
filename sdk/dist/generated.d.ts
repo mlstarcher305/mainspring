@@ -3476,6 +3476,19 @@ export type ProjectFromChartResult = {
         slot: number;
     }[];
 };
+/** Parameters of project.stockChart. */
+export interface ProjectStockChartParams {
+    /** The style whose progression and tempo to use. Default `rock`. */
+    style?: "rock" | "ballad" | "disco" | "reggae" | "bossa" | "swing" | "house" | "hiphop" | "shuffle" | "motown";
+    /** The key's first note, 0 (C) to 11 (B). Left out: C for a style in a major key, A for one in a minor key. */
+    root?: number;
+}
+/** Result of project.stockChart. */
+export type ProjectStockChartResult = {
+    style: "rock" | "ballad" | "disco" | "reggae" | "bossa" | "swing" | "house" | "hiphop" | "shuffle" | "motown";
+    /** The chart: a first line with key, tempo and meter, then a section name or a row of four bars per line. */
+    text: string;
+};
 /** Parameters of project.restyle. */
 export interface ProjectRestyleParams {
     /** The style to play the song in, as on `clips.partsFromChords`. */
@@ -4432,6 +4445,8 @@ export type MarkersOutlineResult = {
     }>;
     /** The outline as text, one line a section. */
     text: string;
+    /** The style the song is played in, told by its drums: the one whose stock beat names a drum clip on the clock (see `clips.partsFromChords`). Left out when no drum clip is named for a style's beat. `project.restyle` changes it. */
+    style?: "rock" | "ballad" | "disco" | "reggae" | "bossa" | "swing" | "house" | "hiphop" | "shuffle" | "motown";
 };
 /** Parameters of markers.update. */
 export interface MarkersUpdateParams {
@@ -4737,6 +4752,23 @@ export type MarkersTurnaroundResult = {
     /** Where it starts, in quarters of the clock. */
     at: number;
     /** How many notes were moved onto it. */
+    notes: number;
+    marker: Marker;
+};
+/** Parameters of markers.setChords. */
+export interface MarkersSetChordsParams {
+    /** The marker the section starts at. */
+    id: MarkerId;
+    /** The progression, bar by bar. It repeats until the section is full. */
+    chords: string;
+    /** Move the notes the pitched parts play in the section onto the new chords. Default true. */
+    fit?: boolean;
+}
+/** Result of markers.setChords. */
+export type MarkersSetChordsResult = {
+    /** Every bar of the section as written. */
+    chords: string;
+    /** How many notes were moved onto the new chords. */
     notes: number;
     marker: Marker;
 };
@@ -6533,6 +6565,10 @@ export interface Methods {
         params: ProjectFromChartParams;
         result: ProjectFromChartResult;
     };
+    "project.stockChart": {
+        params: ProjectStockChartParams;
+        result: ProjectStockChartResult;
+    };
     "project.restyle": {
         params: ProjectRestyleParams;
         result: ProjectRestyleResult;
@@ -6960,6 +6996,10 @@ export interface Methods {
     "markers.turnaround": {
         params: MarkersTurnaroundParams;
         result: MarkersTurnaroundResult;
+    };
+    "markers.setChords": {
+        params: MarkersSetChordsParams;
+        result: MarkersSetChordsResult;
     };
     "markers.pickup": {
         params: MarkersPickupParams;
@@ -8726,6 +8766,12 @@ export declare class GeneratedApi {
          */
         fromChart: (params: ProjectFromChartParams) => Promise<ProjectFromChartResult>;
         /**
+         * A chord chart to start a song from, in a style and a key.
+         * For the blank page: a chart with a progression the style is known for, ready to hand to `project.fromChart` (with the same `style`, and `band: true` on a new project) or `clocks.writeChart`. The first line gives the key, a tempo that suits the style and 4/4; then come Intro (four bars), Verse, Chorus, Verse, Chorus (eight bars each) and a two-bar Outro on the home chord. `rock` is I V vi IV with a chorus on IV I V V, `ballad` I vi IV V, `reggae` I IV I V, `bossa` and `swing` turn through seventh chords (I vi7 ii7 V7), `motown` is I vi IV V, `shuffle` is a twelve-bar blues on seventh chords (so its verses and choruses are twelve bars), and `disco`, `house` and `hiphop` are in a minor key. Nothing in the project changes: the call only returns text, to use as it is or to edit first. The app has this on the timeline's menu of a project without clips as Sketch a song from scratch, which writes the chart in the key the clock has (or the style's own) and sketches the song from it.
+         * Errors: InvalidValue.
+         */
+        stockChart: (params?: ProjectStockChartParams) => Promise<ProjectStockChartResult>;
+        /**
          * Play a song that already exists in another style: the beat, the chords and the bass are written again where they stand.
          * A song sketched as a rock song can be heard as a swing tune or a bossa nova without starting over. On the clock's tracks, every drum clip named for a stock beat a style uses (Backbeat, Half-time, Disco, One drop, Bossa nova, Ride swing, Four on the floor, Boom bap, Shuffle, Motown) gets the new style's beat, every clip named Chords gets the style's chord part and every clip named Bass line its bass, each from the chords under it and in its own place, so the sections, the rests and the clips' lengths stay as they are. A drum clip that was thinned to its kick and snare, or had its hats moved to the ride, is thinned or moved the same way again. Everything else is left: the tune, a strum, an arpeggio, fills, crashes, and pitched clips that are looped, linked or written as a pattern. Notes changed by hand in a clip named Chords or Bass line are replaced, and so are their dynamics (`markers.dynamicsByName` puts those back). Going to `swing` or `shuffle` gives the clock's pitched MIDI tracks that play straight swung eighths, a third of the way; leaving them for a straight style straightens the tracks swung that way (those tracks then send `track.changed` as well). One undo step ("Song style"). `was` is the style the drums played before (null when no drum clip was named for a style's beat). Refused when the clock has no chords, when the song already plays in that style, or when it has nothing a style decides. The app has this on the timeline's menu as Play the song as.
          * Errors: NotFound, InvalidValue, ShowLocked.
@@ -8997,7 +9043,7 @@ export declare class GeneratedApi {
         form: (params?: MarkersFormParams) => Promise<MarkersFormResult>;
         /**
          * Read the song as sections: where each is, its chords and which tracks play in it.
-         * The whole arrangement in one read, for an agent (or a script) to take in before changing anything. Each marker starts a section that runs to the next marker, to its own end marker, or to the end of the last clip; what lies before the first marker is a section without a marker, and a song without markers is one section. Every section has its place in seconds, its first bar (counted from 1) and its length in bars of the clock, the chords sounding in it written bar by bar (`Am F | C G`, at most 64 bars; a bar without a new chord repeats the one still sounding; empty without chords) and the ids of the tracks that sound in it: those with a clip there that is not muted. `text` says the same in one line a section. Changes nothing.
+         * The whole arrangement in one read, for an agent (or a script) to take in before changing anything. Each marker starts a section that runs to the next marker, to its own end marker, or to the end of the last clip; what lies before the first marker is a section without a marker, and a song without markers is one section. Every section has its place in seconds, its first bar (counted from 1) and its length in bars of the clock, the chords sounding in it written bar by bar (`Am F | C G`, at most 64 bars; a bar without a new chord repeats the one still sounding; empty without chords) and the ids of the tracks that sound in it: those with a clip there that is not muted. `text` says the same in one line a section. Changes nothing. `style` names the feel the song is played in when its drums play one of the styles' stock beats, so a part added later (`markers.addBridge`, `clips.partsFromChords` with the same `style`) can match.
          * Errors: NotFound, InvalidValue.
          */
         outline: (params?: MarkersOutlineParams) => Promise<MarkersOutlineResult>;
@@ -9133,6 +9179,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         turnaround: (params: MarkersTurnaroundParams) => Promise<MarkersTurnaroundResult>;
+        /**
+         * Give one section other chords, and move its parts onto them.
+         * Try a different progression under a chorus without touching the rest of the song. `chords` is written bar by bar, separated by `|`, by name (`C G | Am | F`) or by their place in the key at the marker (`I | V | vi | IV`, as `clocks.writeChords` reads them). It is repeated to fill the section's bars on the first clock and cut where the section ends, replacing the chords that were there; the chords before and after stay. With `fit` (the default) the notes the pitched parts play in the section are moved onto the new chords, as `clocks.fitParts` does, so the bass, the chords and the tune follow; drums are left. One undo step ("Section chords"). `chords` in the result is every bar as written. The app has this on a marker's menu as Other chords for this section, with progressions of the key to pick from. Refused when the marker starts no section, the section is shorter than a bar, or the text is not chords (places in a key need a key).
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        setChords: (params: MarkersSetChordsParams) => Promise<MarkersSetChordsResult>;
         /**
          * Lead one track into a section: three notes that walk up to its first note there.
          * A pickup is the few notes a player adds before the bar line so a section does not start cold. The track gets three eighth notes in the last beat and a half before the marker, walking up the scale into the first note it plays in the section (the top note when it starts on a chord; the note must start within the section's first bar). The scale is the key at the marker, or on a clock without a key the major or minor scale of the chord sounding there. What the track played in that beat and a half is cut away, and the notes go in a new clip named "Pickup", a little softer than the note they lead to. One undo step. Refused for a track that is not a pitched MIDI track, when the track plays nothing in the section's first bar, when there is no room before the marker, and when the clock has neither a key nor chords.

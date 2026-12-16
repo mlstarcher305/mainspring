@@ -145,7 +145,11 @@ void SessionApi::bindMarkers() {
         const std::string clockId = p.contains("clock") ? clock(state, p["clock"]).id : state.clocks.front().id;
         std::string text;
         const json sections = outline(state, clockId, text);
-        return json{{"clock", clockId}, {"sections", sections}, {"text", text}};
+        json out{{"clock", clockId}, {"sections", sections}, {"text", text}};
+        // The feel the drums play, when they play a stock beat a style uses.
+        const std::string style = session_.songStyleInUse(clockId);
+        if (!style.empty()) out["style"] = style;
+        return out;
     });
     // The whole project in a few lines, for a script or an agent that has just connected.
     api_.on("project.describe", [this, outline](const json&, CallContext&) {
@@ -658,6 +662,13 @@ void SessionApi::bindMarkers() {
         done["effects"] = effects;
         return done;
     });
+    api_.on("project.stockChart", [](const json& p, CallContext&) {
+        const std::string style = p.value("style", std::string("rock"));
+        std::string error;
+        const std::string text = Session::stockChart(style, p.value("root", -1), error);
+        if (text.empty()) throw ApiError(errc::InvalidValue, error);
+        return json{{"style", style}, {"text", text}};
+    });
     api_.on("project.restyle", [this](const json& p, CallContext&) {
         const SessionState state = session_.state();
         if (state.clocks.empty()) throw ApiError(errc::InvalidValue, "The project has no clock");
@@ -897,6 +908,14 @@ void SessionApi::bindMarkers() {
         const int notes = session_.turnaroundBeforeSection(id, p.value("fit", true), chord, error);
         if (notes < 0) throw ApiError(errc::InvalidValue, error);
         return json{{"chord", chordName(chord.root, chord.type)}, {"at", chord.quarter}, {"notes", notes}, {"marker", markerJson(find(id))}};
+    });
+    api_.on("markers.setChords", [this, find](const json& p, CallContext&) {
+        const std::string id = p["id"].get<std::string>();
+        find(id);
+        std::string error, written;
+        const int notes = session_.setSectionChords(id, p["chords"].get<std::string>(), p.value("fit", true), written, error);
+        if (notes < 0) throw ApiError(errc::InvalidValue, error);
+        return json{{"chords", written}, {"notes", notes}, {"marker", markerJson(find(id))}};
     });
     api_.on("markers.pickup", [this, find](const json& p, CallContext&) {
         const std::string id = p["id"].get<std::string>();

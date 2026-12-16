@@ -5735,6 +5735,54 @@ export const commands = [
   },
   {
     "namespace": "project",
+    "verb": "stock-chart",
+    "method": "project.stockChart",
+    "summary": "A chord chart to start a song from, in a style and a key.",
+    "description": "For the blank page: a chart with a progression the style is known for, ready to hand to `project.fromChart` (with the same `style`, and `band: true` on a new project) or `clocks.writeChart`. The first line gives the key, a tempo that suits the style and 4/4; then come Intro (four bars), Verse, Chorus, Verse, Chorus (eight bars each) and a two-bar Outro on the home chord. `rock` is I V vi IV with a chorus on IV I V V, `ballad` I vi IV V, `reggae` I IV I V, `bossa` and `swing` turn through seventh chords (I vi7 ii7 V7), `motown` is I vi IV V, `shuffle` is a twelve-bar blues on seventh chords (so its verses and choruses are twelve bars), and `disco`, `house` and `hiphop` are in a minor key. Nothing in the project changes: the call only returns text, to use as it is or to edit first. The app has this on the timeline's menu of a project without clips as Sketch a song from scratch, which writes the chart in the key the clock has (or the style's own) and sketches the song from it.",
+    "params": [
+      {
+        "name": "style",
+        "flag": "style",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "enum": [
+          "rock",
+          "ballad",
+          "disco",
+          "reggae",
+          "bossa",
+          "swing",
+          "house",
+          "hiphop",
+          "shuffle",
+          "motown"
+        ],
+        "description": "The style whose progression and tempo to use. Default `rock`."
+      },
+      {
+        "name": "root",
+        "flag": "root",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "The key's first note, 0 (C) to 11 (B). Left out: C for a style in a major key, A for one in a minor key."
+      }
+    ],
+    "example": {
+      "name": "A bossa nova in D",
+      "argv": [
+        "project",
+        "stock-chart",
+        "--style",
+        "bossa",
+        "--root",
+        "2"
+      ]
+    }
+  },
+  {
+    "namespace": "project",
     "verb": "restyle",
     "method": "project.restyle",
     "summary": "Play a song that already exists in another style: the beat, the chords and the bass are written again where they stand.",
@@ -8689,7 +8737,7 @@ export const commands = [
     "verb": "outline",
     "method": "markers.outline",
     "summary": "Read the song as sections: where each is, its chords and which tracks play in it.",
-    "description": "The whole arrangement in one read, for an agent (or a script) to take in before changing anything. Each marker starts a section that runs to the next marker, to its own end marker, or to the end of the last clip; what lies before the first marker is a section without a marker, and a song without markers is one section. Every section has its place in seconds, its first bar (counted from 1) and its length in bars of the clock, the chords sounding in it written bar by bar (`Am F | C G`, at most 64 bars; a bar without a new chord repeats the one still sounding; empty without chords) and the ids of the tracks that sound in it: those with a clip there that is not muted. `text` says the same in one line a section. Changes nothing.",
+    "description": "The whole arrangement in one read, for an agent (or a script) to take in before changing anything. Each marker starts a section that runs to the next marker, to its own end marker, or to the end of the last clip; what lies before the first marker is a section without a marker, and a song without markers is one section. Every section has its place in seconds, its first bar (counted from 1) and its length in bars of the clock, the chords sounding in it written bar by bar (`Am F | C G`, at most 64 bars; a bar without a new chord repeats the one still sounding; empty without chords) and the ids of the tracks that sound in it: those with a clip there that is not muted. `text` says the same in one line a section. Changes nothing. `style` names the feel the song is played in when its drums play one of the styles' stock beats, so a part added later (`markers.addBridge`, `clips.partsFromChords` with the same `style`) can match.",
     "params": [
       {
         "name": "clock",
@@ -9540,6 +9588,48 @@ export const commands = [
         "markers",
         "turnaround",
         "m1"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
+    "verb": "set-chords",
+    "method": "markers.setChords",
+    "summary": "Give one section other chords, and move its parts onto them.",
+    "description": "Try a different progression under a chorus without touching the rest of the song. `chords` is written bar by bar, separated by `|`, by name (`C G | Am | F`) or by their place in the key at the marker (`I | V | vi | IV`, as `clocks.writeChords` reads them). It is repeated to fill the section's bars on the first clock and cut where the section ends, replacing the chords that were there; the chords before and after stay. With `fit` (the default) the notes the pitched parts play in the section are moved onto the new chords, as `clocks.fitParts` does, so the bass, the chords and the tune follow; drums are left. One undo step (\"Section chords\"). `chords` in the result is every bar as written. The app has this on a marker's menu as Other chords for this section, with progressions of the key to pick from. Refused when the marker starts no section, the section is shorter than a bar, or the text is not chords (places in a key need a key).",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The marker the section starts at."
+      },
+      {
+        "name": "chords",
+        "flag": "chords",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The progression, bar by bar. It repeats until the section is full."
+      },
+      {
+        "name": "fit",
+        "flag": "fit",
+        "required": false,
+        "positional": false,
+        "type": "boolean",
+        "description": "Move the notes the pitched parts play in the section onto the new chords. Default true."
+      }
+    ],
+    "example": {
+      "name": "A chorus on IV I V vi",
+      "argv": [
+        "markers",
+        "set-chords",
+        "m1",
+        "IV | I | V | vi"
       ]
     }
   },

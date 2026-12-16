@@ -1047,6 +1047,11 @@ describe("project.fromChart", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "project.fromChart", { notAParam: 1 }, -32602)));
 });
 
+describe("project.stockChart", () => {
+  test("example: A bossa nova in D", () => withServer([], (s) => expectResult(s, "project.stockChart", {"style":"bossa","root":2}, {"style":"bossa","text":"D Major, 132 BPM, 4/4\nIntro:\nDmaj7 | Bm7 | Em7 | A7\nVerse:\nDmaj7 | Bm7 | Em7 | A7\nDmaj7 | Bm7 | Em7 | A7\nChorus:\nGmaj7 | F#m7 | Em7 | A7\nGmaj7 | F#m7 | Em7 | A7\nVerse:\nDmaj7 | Bm7 | Em7 | A7\nDmaj7 | Bm7 | Em7 | A7\nChorus:\nGmaj7 | F#m7 | Em7 | A7\nGmaj7 | F#m7 | Em7 | A7\nOutro:\nDmaj7 | Dmaj7\n"}, [])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "project.stockChart", { notAParam: 1 }, -32602)));
+});
+
 describe("project.restyle", () => {
   test("example: The same song as a disco track", () => withServer([{"method":"clocks.writeChords","params":{"clock":"a","text":"C F | G C"}},{"method":"clips.partsFromChords","params":{"clock":"a"}}], (s) => expectResult(s, "project.restyle", {"style":"disco"}, {"clips":[{"clip":"c1","part":"beat","track":"drums"}],"clock":"a","style":"disco","was":"rock"}, ["/clock","/style","/was","/clips/0/part","/clips/0/track"])));
   test("emits clips.changed", () => withServer([{"method":"clocks.writeChords","params":{"clock":"a","text":"C F | G C"}},{"method":"clips.partsFromChords","params":{"clock":"a"}}], (s) => expectEvent(s, "project.restyle", {"style":"disco"}, "clips.changed")));
@@ -1857,6 +1862,14 @@ describe("markers.turnaround", () => {
   test("example: An unknown marker is not found", () => withServer([], (s) => expectError(s, "markers.turnaround", {"id":"m9"}, 1001)));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "markers.turnaround", {}, -32602)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "markers.turnaround", { notAParam: 1 }, -32602)));
+});
+
+describe("markers.setChords", () => {
+  test("example: A chorus on IV I V vi", () => withServer([{"method":"clocks.setKey","params":{"clock":"a","root":0,"scale":"major"}},{"method":"clocks.writeChords","params":{"clock":"a","text":"C | G | Am | F | C | G | Am | F"}},{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":32}},{"method":"markers.add","params":{"seconds":8,"name":"Chorus"}}], (s) => expectResult(s, "markers.setChords", {"id":"m1","chords":"IV | I | V | vi"}, {"chords":"IV | I | V | vi","marker":{"colour":null,"end":null,"id":"m1","name":"Chorus","seconds":8},"notes":0}, ["/chords","/notes"])));
+  test("emits clocks.changed", () => withServer([{"method":"clocks.setKey","params":{"clock":"a","root":0,"scale":"major"}},{"method":"clocks.writeChords","params":{"clock":"a","text":"C | G | Am | F | C | G | Am | F"}},{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":32}},{"method":"markers.add","params":{"seconds":8,"name":"Chorus"}}], (s) => expectEvent(s, "markers.setChords", {"id":"m1","chords":"IV | I | V | vi"}, "clocks.changed")));
+  test("example: An unknown marker is not found", () => withServer([], (s) => expectError(s, "markers.setChords", {"id":"m9","chords":"C"}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "markers.setChords", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "markers.setChords", { notAParam: 1 }, -32602)));
 });
 
 describe("markers.pickup", () => {

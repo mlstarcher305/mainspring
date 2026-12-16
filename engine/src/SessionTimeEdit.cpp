@@ -307,6 +307,66 @@ int Session::repeatSectionLifted(const std::string& markerId, int semitones, std
     return transposeSection(marker, semitones, error, true, true);
 }
 
+int Session::setSectionChords(const std::string& markerId, const std::string& progression, bool fitParts, std::string& written,
+                              std::string& error) {
+    written.clear();
+    double a = 0.0, b = 0.0;
+    if (!sectionRange(markerId, a, b)) {
+        error = "No section starts at marker '" + markerId + "'";
+        return -1;
+    }
+    const auto clocks = state().clocks;
+    if (clocks.empty()) {
+        error = "The project has no clock";
+        return -1;
+    }
+    const ClockInfo& info = clocks.front();
+    // A marker on a bar line: seconds and back leaves a hair of error.
+    const auto snapped = [&](double seconds) {
+        double q = quarterAt(info.id, seconds);
+        if (info.map) {
+            const double line = info.map->nextBarAtOrAfter(q - 1e-6);
+            if (std::abs(line - q) < 1e-6) q = line;
+        }
+        return q;
+    };
+    const double from = snapped(a), to = snapped(b);
+    const double bar = (info.map ? info.map->meterAt(from) : Meter{info.numerator, info.denominator}).quartersPerBar();
+    const int bars = static_cast<int>(std::ceil((to - from) / bar - 1e-6));
+    if (bars < 1) {
+        error = "The section is shorter than a bar";
+        return -1;
+    }
+    std::vector<std::string> cells;
+    std::string cell;
+    for (const char ch : progression + "|") {
+        if (ch != '|') {
+            cell += ch;
+            continue;
+        }
+        while (!cell.empty() && std::isspace(static_cast<unsigned char>(cell.back()))) cell.pop_back();
+        size_t lead = 0;
+        while (lead < cell.size() && std::isspace(static_cast<unsigned char>(cell[lead]))) ++lead;
+        if (lead < cell.size()) cells.push_back(cell.substr(lead));
+        cell.clear();
+    }
+    if (cells.empty()) {
+        error = "No chords in the text: write them bar by bar, like C G | Am | F or I | V | vi | IV";
+        return -1;
+    }
+    for (int i = 0; i < bars; ++i) written += (i ? " | " : "") + cells[static_cast<size_t>(i) % cells.size()];
+    EditScope editScope(*this, "Section chords");
+    double end = from;
+    if (!writeChords(info.id, written, from, end, error)) {
+        written.clear();
+        return -1;
+    }
+    int clips = 0, notes = 0;
+    std::string ignored;  // a section with no pitched part still gets its chords
+    if (fitParts) fitPartsToChords(info.id, from, std::min(to, end), clips, notes, ignored);
+    return notes;
+}
+
 std::string Session::addBridge(const std::string& beforeMarkerId, int bars, std::vector<ChordPartClip>& parts, std::string& chords,
                                std::string& error, const std::string& style) {
     parts.clear();

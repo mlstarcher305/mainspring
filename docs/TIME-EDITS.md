@@ -180,6 +180,14 @@ Right-click a marker:
   Over the API this is `markers.turnaround` with the marker's `id` (and `fit: false`
   to leave the notes alone); it returns the `chord` written, where it starts (`at`) and how many `notes`
   moved.
+- **Other chords for this section** tries a different progression under one section and leaves the rest of
+  the song alone. The submenu lists common ones for the key at the marker, by their places in it (I V vi IV,
+  vi IV I V, ii V I I and so on; i VI III VII and its kin in a minor key). The one you pick is repeated to
+  fill the section, written over the chords that were there, and the notes the pitched parts play in the
+  section are moved onto the new chords, so the bass and the tune follow. It needs a key (the key button)
+  and is one undo step. Over the API this is `markers.setChords` with the marker's `id` and `chords`
+  written bar by bar, by name or by place in the key (`"F | Dm"`, `"IV | ii"`), and `fit: false` to leave
+  the notes alone; it returns every bar as written (`chords`) and how many `notes` moved.
 - **A pickup into this section on** is one player's way in. Pick a track from the submenu (the pitched
   MIDI tracks that play in the section) and it gets three eighth notes in the last beat and a half before
   the marker, walking up the scale into the first note it plays in the section (the top note when it
@@ -316,7 +324,9 @@ hand back to `markers.writeForm` with `replace: true`, which also clears the mar
 it is in seconds, its first bar and length in bars, the chords sounding in it bar by bar, and the ids of the
 tracks that sound in it (a clip there that is not muted). A section with notes also has a `level`, the
 mean velocity of the notes that start in it from 0 to 1, so the dynamics can be read across the song. What lies before the first marker is a section
-without a marker, and a song with no markers is one section. `text` says the same in a line a section:
+without a marker, and a song with no markers is one section. When the drums play one of the styles' stock
+beats the result also has `style` (`rock`, `swing` and so on), the feel a part added later should match.
+`text` says the same in a line a section:
 
 ```
 Intro: bars 1 to 4. Am F | C G | Am F | C E7. Guitar, Piano.
@@ -407,6 +417,17 @@ Each is a beat, a part for the chord player and a way for the bass to move (the 
 [CHORDS.md](CHORDS.md#a-part-on-every-empty-track)); `swing` and `shuffle` also give the pitched tracks
 swung eighths, a third of the way, as their beats play them. In the app the menu item is a submenu with the
 ten, from **As a rock song** and **As a ballad** to **As a shuffle** and **As a Motown song**.
+
+With no chart to hand, **Sketch a song from scratch** on the same menu (a project without clips) brings one:
+pick a feel and Signalbox writes a chart the style is known for (rock is I V vi IV, a shuffle is a twelve-bar
+blues, house and hip-hop are in a minor key) with an intro, two verses, two choruses and an outro, at a
+tempo that suits it, in the key the clock has or the style's own, and sketches the song from it as above.
+It is one undo step, and the chords are there on the chord lane to change. Over the API the chart is
+`project.stockChart {style?, root?}`, which only returns text to pass to `project.fromChart`:
+
+```sh
+signalbox call project.stockChart '{"style": "shuffle", "root": 4}'
+```
 
 A song that already plays can change its feel without starting over. **Play the song as** (right-click the
 timeline; it is there once the drums play one of the styles' beats, with a tick beside the feel the song has

@@ -2442,6 +2442,23 @@ Outro:
 C | G'
 ```
 
+### signalbox project stock-chart
+
+A chord chart to start a song from, in a style and a key.
+
+```
+signalbox project stock-chart [--style <string>] [--root <integer>]
+```
+
+- `--style` ("rock" | "ballad" | "disco" | "reggae" | "bossa" | "swing" | "house" | "hiphop" | "shuffle" | "motown"): The style whose progression and tempo to use. Default `rock`.
+- `--root` (integer): The key's first note, 0 (C) to 11 (B). Left out: C for a style in a major key, A for one in a minor key.
+
+Example, a bossa nova in D:
+
+```sh
+signalbox project stock-chart --style bossa --root 2
+```
+
 ### signalbox project restyle
 
 Play a song that already exists in another style: the beat, the chords and the bass are written again where they stand.
@@ -4251,6 +4268,24 @@ Example, g7 before a chorus on C:
 
 ```sh
 signalbox markers turnaround m1
+```
+
+### signalbox markers set-chords
+
+Give one section other chords, and move its parts onto them.
+
+```
+signalbox markers set-chords <id> <chords> [--fit]
+```
+
+- `<id>` (string): The marker the section starts at.
+- `<chords>` (string): The progression, bar by bar. It repeats until the section is full.
+- `--fit` (boolean): Move the notes the pitched parts play in the section onto the new chords. Default true.
+
+Example, a chorus on IV I V vi:
+
+```sh
+signalbox markers set-chords m1 'IV | I | V | vi'
 ```
 
 ### signalbox markers pickup

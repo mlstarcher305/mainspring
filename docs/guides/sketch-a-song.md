@@ -176,6 +176,14 @@ In the app: copy the chart and open **Sketch a song from the chord chart on the 
 the timeline; it is offered while no track has a clip), then pick the feel, from **As a rock song** to
 **As a swing tune**. On a new project it adds the band; on a template it uses the tracks that are there.
 
+No chart yet? `project.stockChart` writes one a style is known for, in any key, and the same two calls make a
+song of it (in the app: **Sketch a song from scratch**, on the same menu):
+
+```js
+const { text } = await sb.project.stockChart({ style: 'reggae', root: 7 });   // "G Major, 76 BPM, 4/4\nIntro:\n..."
+await sb.project.fromChart({ text, style: 'reggae', band: true });
+```
+
 Changed your mind once the song is there? `project.restyle` plays the finished song in another style where
 it stands (in the app: **Play the song as**, on the same menu):
 
@@ -259,6 +267,13 @@ higher** and **With the parts doubled an octave up**, and **A break before this 
 hits beat one, then silence**; the one call is **Set the verses and the last chorus apart** (right-click
 the timeline). The fills of the finishing touches below leave the stop alone: a fill
 before every section skips a bar the drums were cut out of.
+
+A section can take other chords too, without the rest of the song changing: the parts that play there move
+onto them (in the app: **Other chords for this section**, on a marker's menu).
+
+```js
+await sb.markers.setChords({ id: lastChorus.id, chords: 'IV | I | V | vi' });   // repeated to fill the section
+```
 
 ## Finishing touches
 
