@@ -11547,14 +11547,15 @@ await ms.project.fromChart({ text: "Verse:" });
 
 ### project.stockChart
 
-A chord chart to start a song from, in a style and a key. For the blank page: a chart with a progression the style is known for, ready to hand to `project.fromChart` (with the same `style`, and `band: true` on a new project) or `clocks.writeChart`. The first line gives the key, a tempo that suits the style and the meter (4/4, 3/4 for `waltz`, 6/8 for `sixeight`); then come Intro (four bars), Verse, Chorus, Verse, Chorus (eight bars each) and a two-bar Outro on the home chord. `rock` is I V vi IV with a chorus on IV I V V, `ballad` I vi IV V, `reggae` I IV I V, `bossa` and `swing` turn through seventh chords (I vi7 ii7 V7), `motown` is I vi IV V, `shuffle` is a twelve-bar blues on seventh chords (so its verses and choruses are twelve bars), and `disco`, `house` and `hiphop` are in a minor key. `waltz` is I vi IV V in 3/4. `sixeight` is I iii IV V in 6/8. Nothing in the project changes: the call only returns text, to use as it is or to edit first. The app has this on the timeline's menu of a project without clips as Sketch a song from scratch, which writes the chart in the key the clock has (or the style's own) and sketches the song from it.
+A chord chart to start a song from, in a style and a key. For the blank page: a chart with a progression the style is known for, ready to hand to `project.fromChart` (with the same `style`, and `band: true` on a new project) or `clocks.writeChart`. The first line gives the key, a tempo that suits the style and the meter (4/4, 3/4 for `waltz`, 6/8 for `sixeight`); then come Intro (four bars), Verse, Chorus, Verse, Chorus (eight bars each) and a two-bar Outro on the home chord. `rock` is I V vi IV with a chorus on IV I V V, `ballad` I vi IV V, `reggae` I IV I V, `bossa` and `swing` turn through seventh chords (I vi7 ii7 V7), `motown` is I vi IV V, `shuffle` is a twelve-bar blues on seventh chords (so its verses and choruses are twelve bars), and `disco`, `house` and `hiphop` are in a minor key. `waltz` is I vi IV V in 3/4. `sixeight` is I iii IV V in 6/8. Each style has three progressions: `variation` 0 (the default) is the one named here, 1 and 2 are others in the same key, tempo and meter, and a number past the last starts over. Nothing in the project changes: the call only returns text, to use as it is or to edit first. The app has this on the timeline's menu of a project without clips as Sketch a song from scratch, which writes the chart in the key the clock has (or the style's own) and sketches the song from it; asking for the same feel again (after an undo) brings the style's next progression.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `style` | `"rock" \| "ballad" \| "disco" \| "reggae" \| "bossa" \| "swing" \| "house" \| "hiphop" \| "shuffle" \| "motown" \| "waltz" \| "sixeight"` | no | The style whose progression and tempo to use. Default `rock`. (one of "rock", "ballad", "disco", "reggae", "bossa", "swing", "house", "hiphop", "shuffle", "motown", "waltz", "sixeight") |
 | `root` | `number` | no | The key's first note, 0 (C) to 11 (B). Left out: C for a style in a major key, A for one in a minor key. (≥ 0, ≤ 11) |
+| `variation` | `number` | no | Which of the style's progressions, counted from 0. Past the last (`variations` in the result) it wraps. (≥ 0) |
 
-Result: `{ style: "rock" | "ballad" | "disco" | "reggae" | "bossa" | "swing" | "house" | "hiphop" | "shuffle" | "motown" | "waltz" | "sixeight"; /** The chart: a first line with key, tempo and meter, then a section name or a row of four bars per line. */ text: string; }`
+Result: `{ style: "rock" | "ballad" | "disco" | "reggae" | "bossa" | "swing" | "house" | "hiphop" | "shuffle" | "motown" | "waltz" | "sixeight"; /** The chart: a first line with key, tempo and meter, then a section name or a row of four bars per line. */ text: string; /** The progression given, counted from 0. */ variation: number; /** How many progressions the style has. */ variations: number; }`
 
 Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
 
@@ -11581,7 +11582,9 @@ await ms.project.stockChart({ style: "bossa", root: 2 });
 ```json
 {
   "style": "bossa",
-  "text": "D Major, 132 BPM, 4/4\nIntro:\nDmaj7 | Bm7 | Em7 | A7\nVerse:\nDmaj7 | Bm7 | Em7 | A7\nDmaj7 | Bm7 | Em7 | A7\nChorus:\nGmaj7 | F#m7 | Em7 | A7\nGmaj7 | F#m7 | Em7 | A7\nVerse:\nDmaj7 | Bm7 | Em7 | A7\nDmaj7 | Bm7 | Em7 | A7\nChorus:\nGmaj7 | F#m7 | Em7 | A7\nGmaj7 | F#m7 | Em7 | A7\nOutro:\nDmaj7 | Dmaj7\n"
+  "text": "D Major, 132 BPM, 4/4\nIntro:\nDmaj7 | Bm7 | Em7 | A7\nVerse:\nDmaj7 | Bm7 | Em7 | A7\nDmaj7 | Bm7 | Em7 | A7\nChorus:\nGmaj7 | F#m7 | Em7 | A7\nGmaj7 | F#m7 | Em7 | A7\nVerse:\nDmaj7 | Bm7 | Em7 | A7\nDmaj7 | Bm7 | Em7 | A7\nChorus:\nGmaj7 | F#m7 | Em7 | A7\nGmaj7 | F#m7 | Em7 | A7\nOutro:\nDmaj7 | Dmaj7\n",
+  "variation": 0,
+  "variations": 3
 }
 ```
 

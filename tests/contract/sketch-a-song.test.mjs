@@ -446,6 +446,27 @@ test('a waltz: the chart is read in 3/4 and the band plays the one and the two b
     assert.equal((await s.rpc('clips.partsFromChords', { clock: song.clock, style: 'waltz' })).error?.code, 1004);
   }));
 
+test('a style has three charts to start from, and each sketches a whole song', () =>
+  withServer([], async (s) => {
+    const texts = [];
+    for (const variation of [0, 1, 2]) {
+      await ok(s, 'project.new', {});
+      const stock = await ok(s, 'project.stockChart', { style: 'ballad', variation });
+      assert.equal(stock.variation, variation);
+      assert.equal(stock.variations, 3);
+      assert.ok(stock.text.startsWith('C Major, 72 BPM, 4/4\nIntro:\n'), stock.text);
+      texts.push(stock.text);
+      const song = await ok(s, 'project.fromChart', { text: stock.text, style: 'ballad', band: true });
+      assert.equal(song.end, (4 + 32 + 2) * 4);
+      assert.ok(song.parts.length >= 3);
+    }
+    assert.equal(new Set(texts).size, 3);
+    // Past the last it starts over.
+    const again = await ok(s, 'project.stockChart', { style: 'ballad', variation: 3 });
+    assert.equal(again.variation, 0);
+    assert.equal(again.text, texts[0]);
+  }));
+
 test('a 6/8 ballad: the chart is read in 6/8 and the keys roll the chord in eighths', () =>
   withServer([], async (s) => {
     await ok(s, 'project.new', { template: 'band' });

@@ -1018,7 +1018,10 @@ public:
     // (C..B); -1 takes C for a major style and A for a minor one. The text
     // is what writeChordChart and project.fromChart read. Empty with `error`
     // for an unknown style or root.
-    static std::string stockChart(const std::string& style, int root, std::string& error);
+    // `variation` picks among the style's progressions (stockChartCount of
+    // them, 0 = the one the style is known for); past the last it wraps.
+    static std::string stockChart(const std::string& style, int root, std::string& error, int variation = 0);
+    static int stockChartCount(const std::string& style);
     // The style a song on this clock is played in, told by its drums: the
     // style whose stock beat names a clip on one of the clock's MIDI tracks
     // (a song sketched as a swing tune has a clip named "Ride swing"). Empty

@@ -185,6 +185,9 @@ const { text } = await sb.project.stockChart({ style: 'reggae', root: 7 });   //
 await sb.project.fromChart({ text, style: 'reggae', band: true });
 ```
 
+Each style has three progressions. `variation: 1` or `2` gives another song in the same key, tempo and meter,
+and the result's `variations` says how many there are.
+
 Changed your mind once the song is there? `project.restyle` plays the finished song in another style where
 it stands (in the app: **Play the song as**, on the same menu):
 

@@ -6923,12 +6923,21 @@ TEST_CASE("every style has a chart to start from, in any key, that the chart rea
     CHECK(keyName(3, "major") == "Eb Major");
     CHECK(chordName(10, "m7", 1, true) == "Bbm7/Db");
     CHECK(chordName(10, "m7", 1) == "A#m7/C#");
+    // Three progressions a style: different songs, and past the last the first comes round again.
+    CHECK(Session::stockChart("rock", -1, error, 1).rfind("C Major, 120 BPM, 4/4\nIntro:\nC | F | G | F\n", 0) == 0);
+    CHECK(Session::stockChartCount("polka") == 0);
+    for (const auto& style : Session::songStyles()) {
+        CHECK_MESSAGE(Session::stockChartCount(style) == 3, style);
+        CHECK(Session::stockChart(style, -1, error, 3) == Session::stockChart(style, -1, error));
+        if (style != "shuffle") CHECK(Session::stockChart(style, -1, error, 1) != Session::stockChart(style, -1, error, 2));
+        CHECK(Session::stockChart(style, -1, error, 1) != Session::stockChart(style, -1, error));
+    }
     for (const auto& style : Session::songStyles())
         for (const int root : {-1, 1, 3, 6, 10, 11}) {
             Session s;
             s.prepare(kRate, kBlock, 0, 2);
             const std::string clock = s.state().tracks.front().clock;
-            const std::string chart = Session::stockChart(style, root, error);
+            const std::string chart = Session::stockChart(style, root, error, root < 0 ? 0 : root % 3);
             REQUIRE_MESSAGE(!chart.empty(), style);
             std::vector<std::string> markers;
             double end = 0.0;

@@ -194,9 +194,48 @@ const StockSong kStockSongs[] = {
     {"waltz", false, 96, "0: 9:m 5: 7:", "5: 7: 0: 0:", "3/4"},
     {"sixeight", false, 84, "0: 4:m 5: 7:", "9:m 5: 0: 7:", "6/8"},
 };
+// Two more progressions per style, for the second and third song from scratch. Key, tempo and meter are the style's.
+struct OtherSong {
+    const char* id;
+    const char* verse;
+    const char* chorus;
+};
+const OtherSong kOtherSongs[] = {
+    {"rock", "0: 5: 7: 5:", "9:m 5: 0: 7:"},
+    {"rock", "0: 10: 5: 0:", "5: 7: 0: 9:m"},
+    {"ballad", "0: 7: 9:m 5:", "5: 7: 0: 9:m"},
+    {"ballad", "0: 4:m 5: 7:", "2:m 7: 0: 9:m"},
+    {"disco", "0:m 3: 10: 5:m", "8: 3: 10: 0:m"},
+    {"disco", "0:m 10: 8: 10:", "5:m 10: 3: 8:"},
+    {"reggae", "0: 0: 5: 7:", "9:m 5: 0: 7:"},
+    {"reggae", "0: 2:m 0: 2:m", "5: 7: 0: 9:m"},
+    {"bossa", "0:maj7 9:7 2:m7 7:7", "4:m7 9:7 2:m7 7:7"},
+    {"bossa", "0:maj7 5:maj7 2:m7 7:7", "9:m7 2:m7 7:7 0:maj7"},
+    {"swing", "0: 0:7 5: 5:m", "2:m7 7:7 0: 9:7"},
+    {"swing", "0: 9:7 2:m7 7:7", "4:m7 9:7 2:m7 7:7"},
+    {"house", "0:m 10: 8: 10:", "8: 3: 10: 0:m"},
+    {"house", "0:m 5:m 8: 10:", "3: 10: 0:m 8:"},
+    {"hiphop", "0:m 8: 3: 10:", "0:m 5:m 8: 7:"},
+    {"hiphop", "0:m 10: 8: 7:", "5:m 0:m 3: 10:"},
+    {"shuffle", "0:7 5:7 0:7 0:7 5:7 5:7 0:7 0:7 7:7 5:7 0:7 7:7", "0:7 5:7 0:7 0:7 5:7 5:7 0:7 0:7 7:7 5:7 0:7 7:7"},
+    {"shuffle", "0:7 0:7 0:7 0:7 5:7 5:7 0:7 0:7 7:7 7:7 0:7 7:7", "0:7 0:7 0:7 0:7 5:7 5:7 0:7 0:7 7:7 7:7 0:7 7:7"},
+    {"motown", "0: 5: 0: 7:", "9:m 2:m 5: 7:"},
+    {"motown", "0: 4:m 5: 7:", "5: 7: 4:m 9:m"},
+    {"waltz", "0: 5: 7: 0:", "9:m 2:m 7: 0:"},
+    {"waltz", "0: 4:m 9:m 7:", "5: 0: 7: 0:"},
+    {"sixeight", "0: 9:m 5: 7:", "5: 7: 0: 9:m"},
+    {"sixeight", "0: 7: 9:m 5:", "2:m 7: 0: 0:"},
+};
 }  // namespace
 
-std::string Session::stockChart(const std::string& style, int root, std::string& error) {
+int Session::stockChartCount(const std::string& style) {
+    int count = 0;
+    for (const auto& s : kStockSongs) count += style == s.id ? 1 : 0;
+    for (const auto& s : kOtherSongs) count += style == s.id ? 1 : 0;
+    return count;
+}
+
+std::string Session::stockChart(const std::string& style, int root, std::string& error, int variation) {
     std::string lower;
     for (char ch : style) lower += static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
     if (lower.empty()) lower = "rock";
@@ -243,7 +282,18 @@ std::string Session::stockChart(const std::string& style, int root, std::string&
         for (size_t i = from; i < chords.size(); ++i) out += chords[i] + ((i - from) % 4 == 3 || i + 1 == chords.size() ? "\n" : " | ");
         return out;
     };
-    const auto verse = named(song->verse), chorus = named(song->chorus);
+    // The style's own progression first, then the others in turn; past the last it starts over.
+    const char* verseTokens = song->verse;
+    const char* chorusTokens = song->chorus;
+    {
+        std::vector<const OtherSong*> others;
+        for (const auto& o : kOtherSongs)
+            if (lower == o.id) others.push_back(&o);
+        const int count = 1 + static_cast<int>(others.size());
+        const int turn = ((variation % count) + count) % count;
+        if (turn > 0) verseTokens = others[static_cast<size_t>(turn - 1)]->verse, chorusTokens = others[static_cast<size_t>(turn - 1)]->chorus;
+    }
+    const auto verse = named(verseTokens), chorus = named(chorusTokens);
     const std::string home = verse.front();
     std::string text = std::string(noteName(root, flats)) + (song->minor ? " Minor, " : " Major, ") + std::to_string(song->bpm) + " BPM, " + song->meter + "\n";
     text += "Intro:\n" + rows(verse, verse.size() - 4, false);

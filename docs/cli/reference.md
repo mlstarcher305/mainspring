@@ -2447,11 +2447,12 @@ C | G'
 A chord chart to start a song from, in a style and a key.
 
 ```
-signalbox project stock-chart [--style <string>] [--root <integer>]
+signalbox project stock-chart [--style <string>] [--root <integer>] [--variation <integer>]
 ```
 
 - `--style` ("rock" | "ballad" | "disco" | "reggae" | "bossa" | "swing" | "house" | "hiphop" | "shuffle" | "motown" | "waltz" | "sixeight"): The style whose progression and tempo to use. Default `rock`.
 - `--root` (integer): The key's first note, 0 (C) to 11 (B). Left out: C for a style in a major key, A for one in a minor key.
+- `--variation` (integer): Which of the style's progressions, counted from 0. Past the last (`variations` in the result) it wraps.
 
 Example, a bossa nova in D:
 

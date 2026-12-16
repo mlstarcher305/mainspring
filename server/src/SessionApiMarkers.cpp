@@ -709,9 +709,11 @@ void SessionApi::bindMarkers() {
     api_.on("project.stockChart", [](const json& p, CallContext&) {
         const std::string style = p.value("style", std::string("rock"));
         std::string error;
-        const std::string text = Session::stockChart(style, p.value("root", -1), error);
+        const int variation = p.value("variation", 0);
+        const std::string text = Session::stockChart(style, p.value("root", -1), error, variation);
         if (text.empty()) throw ApiError(errc::InvalidValue, error);
-        return json{{"style", style}, {"text", text}};
+        const int count = std::max(1, Session::stockChartCount(style));
+        return json{{"style", style}, {"text", text}, {"variation", variation % count}, {"variations", count}};
     });
     api_.on("project.restyle", [this](const json& p, CallContext&) {
         const SessionState state = session_.state();
