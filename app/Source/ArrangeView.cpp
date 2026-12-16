@@ -5474,6 +5474,17 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
             safe->markerLane_->repaint();
             safe->repaint();
         });
+    // A verse's worth of bars before the last chorus where the lead plays another tune over the verse's chords.
+    if (!host_.session().markers().empty())
+        m.addItem("Add a solo before the last chorus", open, false, [safe] {
+            if (!safe) return;
+            std::vector<signalbox::Session::ChordPartClip> written;
+            std::string chords, error;
+            if (safe->host_.session().addSolo({}, written, chords, error).empty()) safe->host_.log("Solo: " + juce::String(error));
+            else safe->host_.log("Solo: " + juce::String(chords));
+            safe->markerLane_->repaint();
+            safe->repaint();
+        });
     // The last chorus once more, a step higher, and the song stays up there.
     if (!host_.session().markers().empty()) {
         juce::PopupMenu lift;

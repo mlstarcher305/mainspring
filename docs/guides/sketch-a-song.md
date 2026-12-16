@@ -227,6 +227,10 @@ with `bars: 2`) before every chorus a verse leads into and writes chords that cl
 in a major key), with a part on every track in the song's feel. In the app it is **Add a pre-chorus before
 each chorus** on the same menu.
 
+A fourth, `markers.addSolo`, opens a section named Solo before the last chorus, as long as the first verse
+and over its chords, where the lead track plays a tune of its own. In the app it is **Add a solo before the
+last chorus**.
+
 ```js
 const pre = await sb.markers.addPreChorus({});    // { markers: [...], chords: 'ii | IV | V | V', clips: [...] }
 ```

@@ -4649,6 +4649,26 @@ export type MarkersAddPreChorusResult = {
     /** The new markers, in song order. */
     markers: Marker[];
 };
+/** Parameters of markers.addSolo. */
+export interface MarkersAddSoloParams {
+    /** The marker the solo leads into. Left out: the last marker named Chorus, Refrain or Hook. */
+    before?: MarkerId;
+    /** The feel the solo's parts are played in, as on `markers.addBridge`. Left out, the style the song's drums already play, else `rock`. */
+    style?: "rock" | "ballad" | "disco" | "reggae" | "bossa" | "swing" | "house" | "hiphop" | "shuffle" | "motown" | "funk" | "reggaeton" | "trap" | "waltz" | "sixeight" | "twelveeight" | "fivefour" | "seveneight";
+}
+/** Result of markers.addSolo. */
+export type MarkersAddSoloResult = {
+    /** The solo's marker. */
+    marker: Marker;
+    /** The chords written, bar by bar, by name. */
+    chords: string;
+    /** What was written, one entry per track. */
+    clips: Array<{
+        track: TrackId;
+        part: "chords" | "arpeggio" | "melody" | "strum" | "line" | "bassFifths" | "beat" | "offbeat" | "stabs" | "bass" | "bassOctaves" | "bassWalk" | "afterbeats";
+        clip: Clip;
+    }>;
+};
 /** Parameters of markers.muteTrack. */
 export interface MarkersMuteTrackParams {
     /** The marker the section starts at. */
@@ -7025,6 +7045,10 @@ export interface Methods {
         params: MarkersAddPreChorusParams;
         result: MarkersAddPreChorusResult;
     };
+    "markers.addSolo": {
+        params: MarkersAddSoloParams;
+        result: MarkersAddSoloResult;
+    };
     "markers.muteTrack": {
         params: MarkersMuteTrackParams;
         result: MarkersMuteTrackResult;
@@ -9195,6 +9219,12 @@ export declare class GeneratedApi {
          * Errors: InvalidValue, ShowLocked.
          */
         addPreChorus: (params?: MarkersAddPreChorusParams) => Promise<MarkersAddPreChorusResult>;
+        /**
+         * Add a solo before the last chorus: a verse's worth of bars over the verse's chords, with another tune on the lead.
+         * An instrumental turn before the song's last chorus. This opens an empty section named Solo before the marker `before` (left out: the last marker whose name starts with Chorus, Refrain or Hook), as long as the first section whose name starts with Verse, as `markers.insertSection` does, so everything from there on moves later. It writes that verse's chords over it bar for bar (`chords` returns them by name), and every track gets a part from those chords, as `clips.partsFromChords` does, in the song's own style or the `style` asked for. The track that would play the verse's tune again gets another tune instead (the `melody` part's `variation` 5), in a clip named Solo, so the solo is new over harmony the listener already knows. `clips` lists what was written. One undo step. The app has this on the timeline's menu as Add a solo before the last chorus. Refused when no section is named for a verse, when none is named for a chorus and no `before` is given, or when the first verse has no chord at the start of one of its bars.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        addSolo: (params?: MarkersAddSoloParams) => Promise<MarkersAddSoloResult>;
         /**
          * Silence one track over a section, or bring it back: drop the drums in the intro.
          * A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The track's clips that cross the section's edges are cut there, and its clips inside the section are muted (or, with `muted: false`, unmuted). The rest of the track plays as before, and nothing is removed, so the part can come back. One undo step; none when the clips were already so. Refused when the marker starts no section.

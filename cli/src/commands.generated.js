@@ -9257,6 +9257,58 @@ export const commands = [
   },
   {
     "namespace": "markers",
+    "verb": "add-solo",
+    "method": "markers.addSolo",
+    "summary": "Add a solo before the last chorus: a verse's worth of bars over the verse's chords, with another tune on the lead.",
+    "description": "An instrumental turn before the song's last chorus. This opens an empty section named Solo before the marker `before` (left out: the last marker whose name starts with Chorus, Refrain or Hook), as long as the first section whose name starts with Verse, as `markers.insertSection` does, so everything from there on moves later. It writes that verse's chords over it bar for bar (`chords` returns them by name), and every track gets a part from those chords, as `clips.partsFromChords` does, in the song's own style or the `style` asked for. The track that would play the verse's tune again gets another tune instead (the `melody` part's `variation` 5), in a clip named Solo, so the solo is new over harmony the listener already knows. `clips` lists what was written. One undo step. The app has this on the timeline's menu as Add a solo before the last chorus. Refused when no section is named for a verse, when none is named for a chorus and no `before` is given, or when the first verse has no chord at the start of one of its bars.",
+    "params": [
+      {
+        "name": "before",
+        "flag": "before",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "The marker the solo leads into. Left out: the last marker named Chorus, Refrain or Hook."
+      },
+      {
+        "name": "style",
+        "flag": "style",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "enum": [
+          "rock",
+          "ballad",
+          "disco",
+          "reggae",
+          "bossa",
+          "swing",
+          "house",
+          "hiphop",
+          "shuffle",
+          "motown",
+          "funk",
+          "reggaeton",
+          "trap",
+          "waltz",
+          "sixeight",
+          "twelveeight",
+          "fivefour",
+          "seveneight"
+        ],
+        "description": "The feel the solo's parts are played in, as on `markers.addBridge`. Left out, the style the song's drums already play, else `rock`."
+      }
+    ],
+    "example": {
+      "name": "A solo over the verse's two bars",
+      "argv": [
+        "markers",
+        "add-solo"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
     "verb": "mute-track",
     "method": "markers.muteTrack",
     "summary": "Silence one track over a section, or bring it back: drop the drums in the intro.",

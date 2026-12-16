@@ -9202,6 +9202,53 @@ export const tools = [
     }
   },
   {
+    "name": "markers_addSolo",
+    "method": "markers.addSolo",
+    "description": "Add a solo before the last chorus: a verse's worth of bars over the verse's chords, with another tune on the lead.\n\nAn instrumental turn before the song's last chorus. This opens an empty section named Solo before the marker `before` (left out: the last marker whose name starts with Chorus, Refrain or Hook), as long as the first section whose name starts with Verse, as `markers.insertSection` does, so everything from there on moves later. It writes that verse's chords over it bar for bar (`chords` returns them by name), and every track gets a part from those chords, as `clips.partsFromChords` does, in the song's own style or the `style` asked for. The track that would play the verse's tune again gets another tune instead (the `melody` part's `variation` 5), in a clip named Solo, so the solo is new over harmony the listener already knows. `clips` lists what was written. One undo step. The app has this on the timeline's menu as Add a solo before the last chorus. Refused when no section is named for a verse, when none is named for a chorus and no `before` is given, or when the first verse has no chord at the start of one of its bars.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "before": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The marker the solo leads into. Left out: the last marker named Chorus, Refrain or Hook."
+        },
+        "style": {
+          "type": "string",
+          "enum": [
+            "rock",
+            "ballad",
+            "disco",
+            "reggae",
+            "bossa",
+            "swing",
+            "house",
+            "hiphop",
+            "shuffle",
+            "motown",
+            "funk",
+            "reggaeton",
+            "trap",
+            "waltz",
+            "sixeight",
+            "twelveeight",
+            "fivefour",
+            "seveneight"
+          ],
+          "description": "The feel the solo's parts are played in, as on `markers.addBridge`. Left out, the style the song's drums already play, else `rock`."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "markers_muteTrack",
     "method": "markers.muteTrack",
     "description": "Silence one track over a section, or bring it back: drop the drums in the intro.\n\nA section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The track's clips that cross the section's edges are cut there, and its clips inside the section are muted (or, with `muted: false`, unmuted). The rest of the track plays as before, and nothing is removed, so the part can come back. One undo step; none when the clips were already so. Refused when the marker starts no section.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (No drums in the chorus): {\"id\":\"m1\",\"track\":\"drums\"}",

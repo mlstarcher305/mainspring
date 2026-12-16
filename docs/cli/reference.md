@@ -4097,6 +4097,23 @@ Example, two bars into the chorus:
 signalbox markers add-pre-chorus --bars 2
 ```
 
+### signalbox markers add-solo
+
+Add a solo before the last chorus: a verse's worth of bars over the verse's chords, with another tune on the lead.
+
+```
+signalbox markers add-solo [--before <string>] [--style <string>]
+```
+
+- `--before` (string): The marker the solo leads into. Left out: the last marker named Chorus, Refrain or Hook.
+- `--style` ("rock" | "ballad" | "disco" | "reggae" | "bossa" | "swing" | "house" | "hiphop" | "shuffle" | "motown" | "funk" | "reggaeton" | "trap" | "waltz" | "sixeight" | "twelveeight" | "fivefour" | "seveneight"): The feel the solo's parts are played in, as on `markers.addBridge`. Left out, the style the song's drums already play, else `rock`.
+
+Example, a solo over the verse's two bars:
+
+```sh
+signalbox markers add-solo
+```
+
 ### signalbox markers mute-track
 
 Silence one track over a section, or bring it back: drop the drums in the intro.

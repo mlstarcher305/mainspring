@@ -18577,6 +18577,151 @@ await ms.markers.addPreChorus({ bars: 2 });
 }
 ```
 
+### markers.addSolo
+
+Add a solo before the last chorus: a verse's worth of bars over the verse's chords, with another tune on the lead. An instrumental turn before the song's last chorus. This opens an empty section named Solo before the marker `before` (left out: the last marker whose name starts with Chorus, Refrain or Hook), as long as the first section whose name starts with Verse, as `markers.insertSection` does, so everything from there on moves later. It writes that verse's chords over it bar for bar (`chords` returns them by name), and every track gets a part from those chords, as `clips.partsFromChords` does, in the song's own style or the `style` asked for. The track that would play the verse's tune again gets another tune instead (the `melody` part's `variation` 5), in a clip named Solo, so the solo is new over harmony the listener already knows. `clips` lists what was written. One undo step. The app has this on the timeline's menu as Add a solo before the last chorus. Refused when no section is named for a verse, when none is named for a chorus and no `before` is given, or when the first verse has no chord at the start of one of its bars.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `before` | `MarkerId` | no | The marker the solo leads into. Left out: the last marker named Chorus, Refrain or Hook. (1 to 64 characters) |
+| `style` | `"rock" \| "ballad" \| "disco" \| "reggae" \| "bossa" \| "swing" \| "house" \| "hiphop" \| "shuffle" \| "motown" \| "funk" \| "reggaeton" \| "trap" \| "waltz" \| "sixeight" \| "twelveeight" \| "fivefour" \| "seveneight"` | no | The feel the solo's parts are played in, as on `markers.addBridge`. Left out, the style the song's drums already play, else `rock`. (one of "rock", "ballad", "disco", "reggae", "bossa", "swing", "house", "hiphop", "shuffle", "motown", "funk", "reggaeton", "trap", "waltz", "sixeight", "twelveeight", "fivefour", "seveneight") |
+
+Result: `{ /** The solo's marker. */ marker: Marker; /** The chords written, bar by bar, by name. */ chords: string; /** What was written, one entry per track. */ clips: Array<{ track: TrackId; part: "chords" | "arpeggio" | "melody" | "strum" | "line" | "bassFifths" | "beat" | "offbeat" | "stabs" | "bass" | "bassOctaves" | "bassWalk" | "afterbeats"; clip: Clip; }>; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`, `markers.changed`, `clocks.changed`
+
+Example, A solo over the verse's two bars (after clocks.writeChords, markers.add, markers.add):
+
+```ts
+await ms.markers.addSolo();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.addSolo",
+  "params": {}
+}
+```
+
+```json
+{
+  "chords": "C | F",
+  "clips": [
+    {
+      "clip": {
+        "id": "c1",
+        "lane": 0,
+        "length": 8,
+        "loop": 4,
+        "muted": false,
+        "name": "Backbeat",
+        "notes": [
+          {
+            "length": 1,
+            "pitch": 36,
+            "start": 0,
+            "velocity": 0.8
+          },
+          {
+            "length": 0.5,
+            "pitch": 42,
+            "start": 0,
+            "velocity": 0.8
+          },
+          {
+            "length": 0.5,
+            "pitch": 42,
+            "start": 0.5,
+            "velocity": 0.8
+          },
+          {
+            "length": 1,
+            "pitch": 38,
+            "start": 1,
+            "velocity": 0.8
+          },
+          {
+            "length": 0.5,
+            "pitch": 42,
+            "start": 1,
+            "velocity": 0.8
+          },
+          {
+            "length": 0.5,
+            "pitch": 42,
+            "start": 1.5,
+            "velocity": 0.8
+          },
+          {
+            "length": 0.5,
+            "pitch": 36,
+            "start": 2,
+            "velocity": 0.8
+          },
+          {
+            "length": 0.5,
+            "pitch": 42,
+            "start": 2,
+            "velocity": 0.8
+          },
+          {
+            "length": 0.5,
+            "pitch": 36,
+            "start": 2.5,
+            "velocity": 0.8
+          },
+          {
+            "length": 0.5,
+            "pitch": 42,
+            "start": 2.5,
+            "velocity": 0.8
+          },
+          {
+            "length": 1,
+            "pitch": 38,
+            "start": 3,
+            "velocity": 0.8
+          },
+          {
+            "length": 0.5,
+            "pitch": 42,
+            "start": 3,
+            "velocity": 0.8
+          },
+          {
+            "length": 0.5,
+            "pitch": 42,
+            "start": 3.5,
+            "velocity": 0.8
+          }
+        ],
+        "pattern": {
+          "cycle": 4,
+          "text": "bd ~ [bd bd] ~, ~ sn ~ sn, hh*8"
+        },
+        "start": 8,
+        "type": "midi"
+      },
+      "part": "beat",
+      "track": "drums"
+    }
+  ],
+  "marker": {
+    "colour": null,
+    "end": null,
+    "id": "m3",
+    "name": "Solo",
+    "seconds": 4
+  }
+}
+```
+
 ### markers.muteTrack
 
 Silence one track over a section, or bring it back: drop the drums in the intro. A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The track's clips that cross the section's edges are cut there, and its clips inside the section are muted (or, with `muted: false`, unmuted). The rest of the track plays as before, and nothing is removed, so the part can come back. One undo step; none when the clips were already so. Refused when the marker starts no section.

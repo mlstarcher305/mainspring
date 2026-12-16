@@ -6994,6 +6994,91 @@ TEST_CASE("a pre-chorus opens before every chorus that a verse leads into, with 
     CHECK(at(first) == doctest::Approx(24.0));
 }
 
+TEST_CASE("a solo opens before the last chorus over the first verse's chords, the lead playing another tune") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string lead = s.addTrack(TrackKind::Midi, "Lead");
+    const std::string clock = s.state().tracks.front().clock;
+    std::string error, chords;
+    std::vector<Session::ChordPartClip> parts;
+    s.addMarker(0.0, "Verse");
+    CHECK(s.addSolo({}, parts, chords, error).empty());  // no chorus by name
+    const std::string first = s.addMarker(s.secondsAt(clock, 16.0), "Chorus");
+    const std::string last = s.addMarker(s.secondsAt(clock, 32.0), "Chorus");
+    CHECK(s.addSolo({}, parts, chords, error).empty());  // the verse has no chords
+    CHECK(error.find("chords") != std::string::npos);
+    double end = 0.0;
+    REQUIRE_MESSAGE(s.writeChords(clock, "C | Am | F | G | F | G | C | Am | F | G | C | C", 0.0, end, error), error);
+    REQUIRE(s.partsFromChords(clock, 0.0, 48.0, error).size() == 2);
+    CHECK(s.addSolo({}, parts, chords, error, "polka").empty());
+    CHECK(s.addSolo("nope", parts, chords, error).empty());
+    // The verse's tune, to tell the solo from.
+    const auto tune = [&](double from, double to) {
+        std::vector<std::pair<int, int>> heard;
+        for (const auto& t : s.state().tracks)
+            if (t.id == lead)
+                for (const auto& c : t.clips)
+                    for (const auto& n : c.notes) {
+                        const double q = c.start - c.offset + n.start;
+                        if (q >= from - 1e-6 && q < to - 1e-6) heard.emplace_back(static_cast<int>(std::lround((q - from) * 8.0)), n.pitch);
+                    }
+        std::sort(heard.begin(), heard.end());
+        return heard;
+    };
+    const auto verseTune = tune(0.0, 16.0);
+    REQUIRE(verseTune.size() > 4);
+    const size_t steps = s.history().undo.size();
+
+    const std::string made = s.addSolo({}, parts, chords, error);
+    REQUIRE_MESSAGE(!made.empty(), error);
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(s.history().undo.back() == "Add a solo");
+    CHECK(chords == "C | Am | F | G");
+    const auto at = [&](const std::string& id) {
+        for (const auto& m : s.markers())
+            if (m.id == id) return s.quarterAt(clock, m.seconds);
+        return -1.0;
+    };
+    CHECK(at(first) == doctest::Approx(16.0));
+    CHECK(at(made) == doctest::Approx(32.0));
+    CHECK(at(last) == doctest::Approx(48.0));
+    for (const auto& m : s.markers())
+        if (m.id == made) CHECK(m.name == "Solo");
+    REQUIRE(parts.size() == 2);
+    bool named = false;
+    for (const auto& part : parts)
+        for (const auto& t : s.state().tracks)
+            for (const auto& c : t.clips)
+                if (c.id == part.clip) {
+                    CHECK(c.start == doctest::Approx(32.0));
+                    CHECK(c.length == doctest::Approx(16.0));
+                    if (part.part == "melody") {
+                        CHECK(t.id == lead);
+                        CHECK(c.name == "Solo");
+                        named = true;
+                    }
+                }
+    CHECK(named);
+    const auto solo = tune(32.0, 48.0);
+    CHECK(solo.size() > 4);
+    CHECK(solo != verseTune);
+    CHECK(tune(0.0, 16.0) == verseTune);
+    // The verse's second bar is A minor, and so is the solo's.
+    bool minor = false;
+    for (const auto& c : s.state().clocks.front().chords)
+        if (std::abs(c.quarter - 36.0) < 1e-6) minor = c.root == 9 && c.type == "min";
+    CHECK(minor);
+    s.undo();
+    CHECK(s.markers().size() == 3);
+    CHECK(at(last) == doctest::Approx(32.0));
+    // Before a named section.
+    REQUIRE(!s.addSolo(first, parts, chords, error).empty());
+    CHECK(at(first) == doctest::Approx(32.0));
+}
+
 TEST_CASE("a section takes other chords, repeated to fill it, and its parts move onto them") {
     using namespace signalbox;
     Session s;

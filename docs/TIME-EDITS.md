@@ -294,6 +294,12 @@ Right-click a marker:
   and is one undo step; **A build into this section** on a chorus's marker afterwards makes the last bar swell. Over
   the API: `markers.addPreChorus {bars?, style?}` with 2 or 4 bars (two bars get IV and V, or VI and V),
   which returns the new markers, the chords as written and the clips.
+- **Add a solo before the last chorus**, the next row, opens a section named Solo as long as the first
+  section called Verse, writes that verse's chords over it bar for bar and gives every track a part from
+  them in the song's feel. A track that plays the tune (one named Lead, Melody, Flute, Vocal or Voice) gets
+  a clip named Solo with another tune than the verse's. It needs a section called Verse with chords and one
+  called Chorus, and is one undo step. Over the API: `markers.addSolo {before?, style?}`, which returns the
+  solo's marker, the chords as written and the clips; `before` names another section for it to lead into.
 
 The last marker's section ends where the last clip ends. Each is one step to undo, and they move exactly
 what the time edits above move.
