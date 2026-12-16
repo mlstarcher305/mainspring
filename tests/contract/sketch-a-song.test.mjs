@@ -503,6 +503,11 @@ test('a slow blues: twelve bars in 12/8 from scratch', () =>
     assert.equal(song.end, (4 + 48 + 2) * 6);
     assert.equal((await ok(s, 'markers.outline', {})).style, 'twelveeight');
     assert.equal((await s.rpc('project.restyle', { style: 'shuffle' })).error?.code, 1004);
+    // The fills are the ones written for 12/8: twelve eighths to the bar, never a four-beat fill stretched over it.
+    const drums = song.parts.find((x) => x.part === 'beat').track;
+    const fills = (await ok(s, 'tracks.get', { track: drums })).clips.filter((c) => c.length === 6 && c.pattern && /sn|ht/.test(c.pattern.text));
+    assert.ok(fills.length >= 3, String(fills.length));
+    for (const f of fills) assert.equal(f.pattern.text.split(',')[0].trim().split(' ').length, 12, f.pattern.text);
   }));
 
 test('funk, reggaeton and trap: each has its beat, its parts and a minor chart', () =>

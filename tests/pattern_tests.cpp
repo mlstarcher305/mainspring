@@ -526,6 +526,41 @@ TEST_CASE("the stock beats keep their places: Backbeat second, fills last, names
     CHECK(beats == 19);
 }
 
+TEST_CASE("the fills for bars in three, 6/8 and 12/8 are a bar of drum notes that ends busy") {
+    using namespace signalbox;
+    for (const auto& m : kMeterFills) {
+        const double bar = m.numerator * 4.0 / m.denominator;
+        for (int i = 0; i < 4; ++i) {
+            CAPTURE(m.numerator);
+            CAPTURE(i);
+            CHECK(fillForMeter(i, m.numerator, m.denominator) == m.patterns[i]);
+            const auto read = patternNotes(m.patterns[i], bar);
+            REQUIRE_MESSAGE(read.ok, read.error);
+            CHECK(read.cycles == 1);
+            int first = 0, last = 0;
+            bool kickOnOne = false;
+            for (const auto& n : read.notes) {
+                CHECK(n.start >= 0.0);
+                CHECK(n.start < bar);
+                CHECK(n.pitch >= 35);
+                CHECK(n.pitch <= 70);
+                kickOnOne = kickOnOne || (n.pitch == 36 && n.start < 1e-9);
+                // Every hit sits on the bar's own grid: eighths or their halves and quarters, never a four-beat step squeezed in.
+                const double steps = n.start * 8.0;
+                CHECK(std::abs(steps - std::round(steps)) < 1e-6);
+                (n.start < bar / 2.0 ? first : last) += n.pitch == 42 ? 0 : 1;
+            }
+            CHECK(kickOnOne);
+            CHECK(last > first);  // the drums other than the hat crowd the end of the bar
+        }
+    }
+    // A bar in four, or in a meter with no fills of its own, gets the stock fill; there are four fills.
+    CHECK(fillForMeter(0, 4, 4) == "bd ~ ~ ~, hh*4 ~ ~, ~ ~ sn*4 sn*8");
+    CHECK(fillForMeter(1, 5, 4).find("[ht ht mt mt]") != std::string::npos);
+    CHECK(fillForMeter(4, 3, 4).empty());
+    CHECK(fillForMeter(-1, 3, 4).empty());
+}
+
 TEST_CASE("every stock beat reads as one bar of drum notes with a kick or a rim in it") {
     using namespace signalbox;
     for (const auto& beat : kStarterBeats) {

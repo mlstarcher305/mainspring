@@ -109,7 +109,9 @@ Right-click a marker:
   do not start alike. A section with a break or a stop before it is passed over, so the silence stays (a
   fill chosen on that marker's own menu is still written). It is one undo step. Over the API both are `markers.fillBefore`: with a marker's `id`
   for one fill (and `fill`: `snareRoll`, `tomRun`, `buildUp` or `lastBeat`), without one for the whole song;
-  `track` names the drum track. It returns the pattern clips it wrote.
+  `track` names the drum track. It returns the pattern clips it wrote. A bar in 3/4, 6/8 or 12/8 gets the
+  fill written for that meter (the same four, counted in the bar's own beats), so a waltz's fill is three
+  beats long and a slow blues rolls in triplets; any other bar gets the four-beat fill fitted to its length.
 - **A crash cymbal on** puts a crash on the first beat of this section, or of every section, on the same
   drum track the fills use. What the drums already played in that beat stays under the crash; the two are
   written together as a one-beat clip named Crash, so it is easy to find and to delete. **Every section's
