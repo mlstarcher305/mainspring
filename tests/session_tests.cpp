@@ -4664,7 +4664,7 @@ TEST_CASE("a style picks the beat, the chord player's part and the bass's togeth
     CHECK(s.partsFromChords(clock, -1.0, -1.0, error, {}, "polka").empty());
     CHECK(error.find("bossa") != std::string::npos);
     CHECK(s.history().undo.size() == steps);
-    CHECK(Session::songStyles().size() == 13);
+    CHECK(Session::songStyles().size() == 16);
 }
 
 TEST_CASE("parts from the chords fill every empty track of the clock") {

@@ -34,6 +34,7 @@ inline constexpr StarterBeat kStarterBeats[] = {
     {"Two-step", "bd ~ ~ ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ ~, ~ sn ~ sn, [hh hh oh hh]*2"},
     {"Twelve-eight", "bd ~ ~ sn ~ ~ bd ~ ~ sn ~ ~, hh*12"},
     {"Ride swing", "bd ~ ~ ~, ~ ph ~ ph, rd [rd ~ rd] rd [rd ~ rd]"},
+    {"Funk", "bd ~ ~ bd ~ ~ bd ~ ~ ~ bd ~ ~ bd ~ ~, ~ sn ~ sn, hh*16"},
     {"Waltz", "bd ~ ~, ~ rim rim, hh*3"},  // three beats to the bar: for a clock in 3/4
     {"Six eight", "bd ~ ~ sd ~ ~, hh*6"},  // six eighths to the bar: for a clock in 6/8
     {"Slow blues", "bd ~ ~ sd ~ ~ bd ~ bd sd ~ ~, hh*12"},  // twelve eighths to the bar: for a clock in 12/8

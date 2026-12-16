@@ -175,6 +175,9 @@ every style:
 | `hiphop` | Boom bap | held `chords` | `bass` |
 | `shuffle` | Shuffle | `stabs` | `bassWalk` |
 | `motown` | Motown | `stabs` | `bassFifths` |
+| `funk` | Funk | `stabs` | `bassOctaves` |
+| `reggaeton` | Dembow | `offbeat` | `bass` |
+| `trap` | Trap | `chords` | `bass` |
 | `waltz` | Waltz | `afterbeats`: the chord on beats two and three | `bass` |
 | `sixeight` | Six eight | `arpeggio`: the chord rolled in eighths | `bass` |
 | `twelveeight` | Slow blues | `arpeggio`: the chord rolled in eighths | `bass` |

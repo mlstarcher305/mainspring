@@ -414,12 +414,12 @@ first effect chain (`tracks.effectsByName`, listed in `effects`), inside the sam
 lists them. A project that has its players, such as a template, is left as it is.
 
 `style` picks the feel of the sketch: `rock` (the default), `ballad`, `disco`, `reggae`, `bossa`, `swing`,
-`house`, `hiphop`, `shuffle`, `motown`, `waltz` (in 3/4), `sixeight` (in 6/8) or `twelveeight` (a slow blues
+`house`, `hiphop`, `shuffle`, `motown`, `funk`, `reggaeton`, `trap`, `waltz` (in 3/4), `sixeight` (in 6/8) or `twelveeight` (a slow blues
 in 12/8; the clock is set to the style's meter when the chart names none).
 Each is a beat, a part for the chord player and a way for the bass to move (the table is in
 [CHORDS.md](CHORDS.md#a-part-on-every-empty-track)); `swing` and `shuffle` also give the pitched tracks
 swung eighths, a third of the way, as their beats play them. In the app the menu item is a submenu with the
-thirteen, from **As a rock song** and **As a ballad** to **As a 6/8 ballad** and **As a slow blues in 12/8**.
+sixteen, from **As a rock song** and **As a ballad** to **As a 6/8 ballad** and **As a slow blues in 12/8**.
 
 With no chart to hand, **Sketch a song from scratch** on the same menu (a project without clips) brings one:
 pick a feel and Signalbox writes a chart the style is known for (rock is I V vi IV, a shuffle is a twelve-bar

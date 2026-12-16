@@ -505,6 +505,23 @@ test('a slow blues: twelve bars in 12/8 from scratch', () =>
     assert.equal((await s.rpc('project.restyle', { style: 'shuffle' })).error?.code, 1004);
   }));
 
+test('funk, reggaeton and trap: each has its beat, its parts and a minor chart', () =>
+  withServer([], async (s) => {
+    const rows = { funk: ['Funk', 'bassOctaves', 'stabs'], reggaeton: ['Dembow', 'bass', 'offbeat'], trap: ['Trap', 'bass', 'chords'] };
+    for (const [style, [beat, bass, chords]] of Object.entries(rows)) {
+      await ok(s, 'project.new', {});
+      const stock = await ok(s, 'project.stockChart', { style });
+      assert.ok(stock.text.startsWith('A Minor, '), stock.text);
+      assert.equal(stock.variations, 3);
+      const song = await ok(s, 'project.fromChart', { text: stock.text, style, band: true });
+      assert.equal((await ok(s, 'markers.outline', {})).style, style);
+      const parts = new Set(song.parts.map((x) => x.part));
+      assert.ok(parts.has(bass) && parts.has(chords), [...parts].join(' '));
+      const drums = song.parts.find((x) => x.part === 'beat').track;
+      assert.ok((await ok(s, 'tracks.get', { track: drums })).clips.some((c) => c.name === beat), beat);
+    }
+  }));
+
 test('a finished song is played in another style where it stands, and back in one undo', () =>
   withServer([], async (s) => {
     await ok(s, 'project.new', { template: 'band' });
