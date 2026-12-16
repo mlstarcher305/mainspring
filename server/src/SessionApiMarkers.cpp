@@ -446,6 +446,30 @@ void SessionApi::bindMarkers() {
                             "markers.setChords");
                 }
             }
+            // Verses and choruses and nothing else in between: two or more of each with clips, in a key (a
+            // bridge is written from the key), and no section that is called a bridge, a break, a solo...
+            {
+                int verses = 0, choruses = 0;
+                bool other = false;
+                std::string lastChorus;
+                for (const auto& s : sections) {
+                    if (s.marker.empty() || s.tracks.empty()) continue;
+                    std::string lower;
+                    for (char ch : s.name) lower += static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+                    const auto starts = [&](std::initializer_list<const char*> words) {
+                        for (const char* w : words)
+                            if (lower.rfind(w, 0) == 0) return true;
+                        return false;
+                    };
+                    if (starts({"verse"})) ++verses;
+                    else if (starts({"chorus", "refrain", "hook"})) ++choruses, lastChorus = s.marker;
+                    else if (starts({"bridge", "middle", "break", "solo", "interlude", "instrumental"})) other = true;
+                }
+                if (verses >= 2 && choruses >= 2 && !other && !state.clocks.empty() && !state.clocks.front().keyAt(0.0).second.empty())
+                    add("noBridge", "The song has " + std::to_string(verses) + " verses and " + std::to_string(choruses) +
+                                        " choruses and no bridge, break or solo between them.",
+                        json{{"marker", lastChorus}}, "markers.addBridge");
+            }
             // A verse that comes round again exactly as it was the first time.
             {
                 std::vector<Session::SectionVariation> would;

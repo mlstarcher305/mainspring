@@ -140,7 +140,7 @@ test('the guide\'s finishing touches: fills, crashes, levels by section name and
     assert.deepEqual([...new Set(balance.tracks.map((t) => t.role))].sort(), ['bass', 'support']);
     const after = (await ok(s, 'project.review', {})).findings.map((f) => f.kind);
     // What is left is the tune: the audio track nobody has recorded on yet, and no part that carries a melody.
-    assert.deepEqual([...after].sort(), ['emptyTracks', 'noTune']);
+    assert.deepEqual([...after].sort(), ['emptyTracks', 'noBridge', 'noTune']);
   }));
 
 test('the guide\'s longer form: a bridge before the last chorus and that chorus again a tone up', () =>
@@ -301,7 +301,7 @@ test('the guide\'s finishing touches in one call: every step once, nothing the s
     const done = await ok(s, 'project.finish', {});
     assert.deepEqual(done.steps.map((x) => x.step), ['setApart', 'fills', 'crashes', 'ending', 'dynamics', 'pans', 'levels']);
     assert.ok(done.steps.every((x) => x.count >= 1 && x.method.includes('.')));
-    assert.deepEqual(done.findings.map((f) => f.kind).sort(), ['emptyTracks', 'noTune']);
+    assert.deepEqual(done.findings.map((f) => f.kind).sort(), ['emptyTracks', 'noBridge', 'noTune']);
     assert.equal((await ok(s, 'project.history', {})).undo.at(-1), 'Finishing touches');
     const tracks = await full();
     assert.ok(tracks.some((t) => t.pan !== 0) && new Set(tracks.filter((t) => t.clips.length).map((t) => t.gain)).size > 1);
@@ -339,7 +339,7 @@ test('the guide\'s one call from a chart to a song: sections, parts, finishing t
     assert.deepEqual(song.parts.map((x) => x.part).sort(), ['bassFifths', 'beat', 'chords', 'line', 'strum']);
     assert.equal(song.end, 80);
     assert.deepEqual(song.steps.map((x) => x.step), ['setApart', 'fills', 'crashes', 'ending', 'dynamics', 'pans', 'levels']);
-    assert.deepEqual(song.findings.map((f) => f.kind).sort(), ['emptyTracks', 'noTune']);
+    assert.deepEqual(song.findings.map((f) => f.kind).sort(), ['emptyTracks', 'noBridge', 'noTune']);
     const history = (await ok(s, 'project.history', {})).undo;
     assert.equal(history.length, steps + 1);
     assert.equal(history.at(-1), 'Song from a chart');

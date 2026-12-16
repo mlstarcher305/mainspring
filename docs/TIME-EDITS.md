@@ -371,7 +371,8 @@ no fill (`markers.fillBefore`), a song that just stops with its parts still play
 or `markers.fadeOutEnding` for a fade), a song that opens with every part at once and no intro
 (`markers.addIntro`), a verse that comes round note for note as it was the first time
 (`markers.varyByName`), a chorus that has the verse's chords bar for bar (`sameChords`; `markers.setChords`
-gives it its own), three or more sections that all play equally hard although
+gives it its own), a song in a key with two or more verses and choruses and no bridge, break or solo
+(`noBridge`; `markers.addBridge`), three or more sections that all play equally hard although
 their names tell a verse from a chorus (`markers.dynamicsByName`), and a mix nobody has started: four or
 more tracks with every fader at one level (`tracks.roughLevels`) or every pan in the middle
 (`tracks.spreadPans`). Each finding names the track, clock or marker

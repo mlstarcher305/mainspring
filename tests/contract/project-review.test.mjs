@@ -316,6 +316,25 @@ test('a chorus on the verse\'s chords is pointed out, and other chords for it cl
     assert.equal(await kind(), undefined);
   }));
 
+test('verses and choruses with nothing else between them: a bridge is suggested, and adding one clears it', () =>
+  withServer([], async (s) => {
+    const kind = async () => (await ok(s, 'project.review', {})).findings.find((f) => f.kind === 'noBridge');
+    const keys = await ok(s, 'tracks.add', { kind: 'midi', name: 'Keys', clock: 'a' });
+    await ok(s, 'clips.addMidi', { track: keys.id, start: 0, length: 32, notes: [{ start: 0, length: 1, pitch: 60, velocity: 0.8 }] });
+    await ok(s, 'clocks.writeChords', { clock: 'a', text: 'C | G | Am | F | F | G | C | C' });
+    // Clock a is 120 BPM in 4/4: a section of two bars every four seconds.
+    const ids = [];
+    for (const [i, name] of ['Verse', 'Chorus', 'Verse 2', 'Chorus'].entries()) ids.push((await ok(s, 'markers.add', { seconds: i * 4, name })).id);
+    assert.equal(await kind(), undefined);   // no key yet, so no bridge could be written
+    await ok(s, 'clocks.setKey', { clock: 'a', root: 0, scale: 'major' });
+    const found = await kind();
+    assert.equal(found.marker, ids[3]);
+    assert.equal(found.method, 'markers.addBridge');
+    assert.equal(found.text, 'The song has 2 verses and 2 choruses and no bridge, break or solo between them.');
+    await ok(s, 'markers.addBridge', { bars: 4 });
+    assert.equal(await kind(), undefined);
+  }));
+
 test('three parts on the default instrument are named, and instruments by name deals with it', () =>
   withServer([], async (s) => {
     const ids = [];
