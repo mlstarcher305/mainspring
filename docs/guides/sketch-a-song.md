@@ -312,7 +312,9 @@ by ear: the last step then starts `tracks.levelByListening`, and `tracks.listeni
 faders have moved.
 
 What the review still lists after these is the tune: the Vocal track is empty (`emptyTracks`) and no part
-carries a melody (`noTune`). Record one, or sketch one as in "A tune and its answer" above.
+carries a melody (`noTune`). Record one, or sketch one as in "A tune and its answer" above. A song of only
+verses and choruses is also told it has no bridge (`noBridge`); `markers.addBridge`, in "A bridge and a
+lifted last chorus" above, writes one.
 
 Write the fills and crashes after the parts sit out, so the crashes land only where the drums really
 come in.
