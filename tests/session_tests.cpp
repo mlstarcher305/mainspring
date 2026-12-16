@@ -4724,25 +4724,30 @@ TEST_CASE("a style picks the beat, the chord player's part and the bass's togeth
     CHECK(s.partsFromChords(clock, -1.0, -1.0, error, {}, "polka").empty());
     CHECK(error.find("bossa") != std::string::npos);
     CHECK(s.history().undo.size() == steps);
-    CHECK(Session::songStyles().size() == 16);
+    CHECK(Session::songStyles().size() == 17);
     CHECK(Session::songStyleForMeter(3, 4) == "waltz");
     CHECK(Session::songStyleForMeter(6, 8) == "sixeight");
     CHECK(Session::songStyleForMeter(12, 8) == "twelveeight");
+    CHECK(Session::songStyleForMeter(5, 4) == "fivefour");
     CHECK(Session::songStyleForMeter(4, 4) == "rock");
     CHECK(Session::songStyleForMeter(0, 0) == "rock");
     CHECK(Session::songStyleFitsMeter("waltz", 3, 4));
     CHECK_FALSE(Session::songStyleFitsMeter("waltz", 4, 4));
     CHECK_FALSE(Session::songStyleFitsMeter("rock", 3, 4));
-    CHECK(Session::songStyleFitsMeter("funk", 5, 4));
+    CHECK(Session::songStyleFitsMeter("funk", 7, 4));
+    CHECK_FALSE(Session::songStyleFitsMeter("funk", 5, 4));
+    CHECK(Session::songStyleFitsMeter("fivefour", 5, 4));
+    CHECK_FALSE(Session::songStyleFitsMeter("fivefour", 4, 4));
     CHECK_FALSE(Session::songStyleFitsMeter("polka", 4, 4));
     const auto styleRows = Session::songStyleList();
-    REQUIRE(styleRows.size() == 16);
+    REQUIRE(styleRows.size() == 17);
     CHECK(styleRows.front().id == "rock");
     CHECK(styleRows.front().beat == "Backbeat");
     CHECK(styleRows.front().bpm == 120);
-    CHECK(styleRows.back().id == "twelveeight");
-    CHECK(styleRows.back().beats == 12);
-    CHECK(styleRows.back().meter == "12/8");
+    CHECK(styleRows.back().id == "fivefour");
+    CHECK(styleRows.back().beats == 5);
+    CHECK(styleRows.back().meter == "5/4");
+    CHECK(styleRows.back().minor);
 }
 
 TEST_CASE("parts from the chords fill every empty track of the clock") {
@@ -7077,7 +7082,7 @@ TEST_CASE("every style has a chart to start from, in any key, that the chart rea
             REQUIRE_MESSAGE(s.writeChordChart(clock, chart, 0.0, markers, end, error, true, true), style << " " << root << ": " << error);
             CHECK(markers.size() == 6);
             // Intro 4, two verses and two choruses of 8 (12 in a blues), outro 2.
-            CHECK(end == doctest::Approx(style == "shuffle" ? (4 + 48 + 2) * 4.0 : style == "twelveeight" ? (4 + 48 + 2) * 6.0 : (4 + 32 + 2) * (style == "waltz" || style == "sixeight" ? 3.0 : 4.0)));
+            CHECK(end == doctest::Approx(style == "shuffle" ? (4 + 48 + 2) * 4.0 : style == "twelveeight" ? (4 + 48 + 2) * 6.0 : (4 + 32 + 2) * (style == "waltz" || style == "sixeight" ? 3.0 : style == "fivefour" ? 5.0 : 4.0)));
         }
 }
 
@@ -7211,6 +7216,25 @@ TEST_CASE("the six eight style rolls the chord in eighths over a kick on one and
     CHECK(s.songStyleInUse(clock) == "twelveeight");
     CHECK(s.restyleSong(clock, "rock", changed, error) == -1);
     CHECK(error.find("12/8") != std::string::npos);
+    // The five four style is for 5/4 and nothing else: its beat is three beats and two, the chords are
+    // short on every beat, and the styles in four are refused there.
+    CHECK(Session::songStyleBeats("fivefour") == 5);
+    CHECK(s.restyleSong(clock, "fivefour", changed, error) == -1);
+    CHECK(error.find("5/4") != std::string::npos);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks))
+        for (const auto& c : decltype(t.clips)(t.clips)) s.removeClip(t.id, c.id);
+    REQUIRE(s.setMeter(clock, 5, 4));
+    REQUIRE(s.writeChords(clock, "Am | Em7", 0.0, end, error));
+    CHECK(end == doctest::Approx(10.0));
+    REQUIRE_MESSAGE(s.partsFromChords(clock, 0.0, 10.0, error, {}, "fivefour").size() == 4, error);
+    for (const auto& t : s.state().tracks)
+        if (t.id == kit) {
+            REQUIRE(t.clips.size() == 1);
+            CHECK(t.clips.front().name == "Five four");
+            CHECK(t.clips.front().patternCycle == doctest::Approx(5.0));
+        }
+    CHECK(s.songStyleInUse(clock) == "fivefour");
+    CHECK(s.restyleSong(clock, "swing", changed, error) == -1);
 }
 
 TEST_CASE("a restyled song takes the style's tempo when asked, in the same undo step") {

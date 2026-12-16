@@ -190,6 +190,7 @@ every style:
 | `waltz` | Waltz | `afterbeats`: the chord on beats two and three | `bass` |
 | `sixeight` | Six eight | `arpeggio`: the chord rolled in eighths | `bass` |
 | `twelveeight` | Slow blues | `arpeggio`: the chord rolled in eighths | `bass` |
+| `fivefour` | Five four | `stabs` | `bass` |
 
 `project.styles` returns this table over the API, with the tempo, meter and mode of each style's stock chart.
 
@@ -198,8 +199,9 @@ of this one is three beats) and is refused on any other; `project.fromChart` set
 chart's first line names no meter. `sixeight` is the same for 6/8: its beat puts the kick on the first
 eighth and the snare on the fourth, the chord player rolls the chord in eighths (a track named for an
 arpeggio holds the chords instead), and it is refused on a clock that is not in 6/8. `twelveeight` is the slow blues, for a clock in 12/8 only:
-four slow beats of three eighths each, with the snare on the second and fourth. On a clock in 3/4, 6/8 or
-12/8 `project.restyle` refuses the styles in four.
+four slow beats of three eighths each, with the snare on the second and fourth. `fivefour` is for a clock in
+5/4 only: its beat counts three beats and two (kick on one and four), the chords are short on every beat and
+the bass holds the root. On a clock in 3/4, 5/4, 6/8 or 12/8 `project.restyle` refuses the styles in four.
 
 ```js
 await sb.clips.partsFromChords({ clock: 'A', style: 'reggae' });   // one drop, offbeat chords, held roots
