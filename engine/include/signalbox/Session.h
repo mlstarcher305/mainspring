@@ -998,6 +998,15 @@ public:
                                                const std::string& beat = {}, const std::string& style = {});
     static std::vector<std::string> songStyles();
     static bool songStyleSwings(const std::string& style);
+    // A chord chart to start from when there is none: a first line with the
+    // key, a tempo that suits the style and 4/4, then Intro, Verse, Chorus,
+    // Verse, Chorus and Outro with a progression the style is known for
+    // (rock: I V vi IV; shuffle: a twelve-bar blues; house and hiphop are in
+    // a minor key, and so is disco). `root` is the key's first note, 0..11
+    // (C..B); -1 takes C for a major style and A for a minor one. The text
+    // is what writeChordChart and project.fromChart read. Empty with `error`
+    // for an unknown style or root.
+    static std::string stockChart(const std::string& style, int root, std::string& error);
     // The style a song on this clock is played in, told by its drums: the
     // style whose stock beat names a clip on one of the clock's MIDI tracks
     // (a song sketched as a swing tune has a clip named "Ride swing"). Empty

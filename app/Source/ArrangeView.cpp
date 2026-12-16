@@ -5316,6 +5316,23 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
                 });
             m.addSubMenu("Sketch a song from the chord chart on the clipboard", styles,
                          open && juce::SystemClipboard::getTextFromClipboard().containsNonWhitespaceChars());
+            // No chart to hand: each style brings a progression it is known for, in the clock's key when it has one.
+            if (!state_.clocks.empty()) {
+                juce::PopupMenu scratch;
+                const auto key = state_.clocks.front().keyAt(0.0);
+                const int root = key.second.empty() ? -1 : ((key.first % 12) + 12) % 12;
+                for (const auto& [label, id] : kStyles)
+                    scratch.addItem(juce::String(label).fromFirstOccurrenceOf("As ", false, false).replaceSection(0, 1, "A"),
+                                    [safe, root, style = std::string(id)] {
+                                        if (!safe) return;
+                                        std::string error;
+                                        const std::string chart = Session::stockChart(style, root, error);
+                                        if (chart.empty()) safe->host_.log("Sketch: " + juce::String(error));
+                                        else safe->host_.songFromChart(chart, style);
+                                        safe->repaint();
+                                    });
+                m.addSubMenu("Sketch a song from scratch", scratch, open);
+            }
         } else if (!state_.clocks.empty()) {
             // A song whose drums play a stock beat can be heard another way: the beat, the chords and the bass change where they stand.
             const std::string clock = state_.clocks.front().id;

@@ -2442,6 +2442,23 @@ Outro:
 C | G'
 ```
 
+### signalbox project stock-chart
+
+A chord chart to start a song from, in a style and a key.
+
+```
+signalbox project stock-chart [--style <string>] [--root <integer>]
+```
+
+- `--style` ("rock" | "ballad" | "disco" | "reggae" | "bossa" | "swing" | "house" | "hiphop" | "shuffle" | "motown"): The style whose progression and tempo to use. Default `rock`.
+- `--root` (integer): The key's first note, 0 (C) to 11 (B). Left out: C for a style in a major key, A for one in a minor key.
+
+Example, a bossa nova in D:
+
+```sh
+signalbox project stock-chart --style bossa --root 2
+```
+
 ### signalbox project restyle
 
 Play a song that already exists in another style: the beat, the chords and the bass are written again where they stand.

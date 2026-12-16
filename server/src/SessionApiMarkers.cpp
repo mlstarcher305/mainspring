@@ -662,6 +662,13 @@ void SessionApi::bindMarkers() {
         done["effects"] = effects;
         return done;
     });
+    api_.on("project.stockChart", [](const json& p, CallContext&) {
+        const std::string style = p.value("style", std::string("rock"));
+        std::string error;
+        const std::string text = Session::stockChart(style, p.value("root", -1), error);
+        if (text.empty()) throw ApiError(errc::InvalidValue, error);
+        return json{{"style", style}, {"text", text}};
+    });
     api_.on("project.restyle", [this](const json& p, CallContext&) {
         const SessionState state = session_.state();
         if (state.clocks.empty()) throw ApiError(errc::InvalidValue, "The project has no clock");

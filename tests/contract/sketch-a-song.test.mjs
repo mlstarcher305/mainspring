@@ -401,6 +401,28 @@ test('a bridge added to a swing tune swings too, unless another style is asked f
     assert.equal((await s.rpc('markers.addBridge', { style: 'polka' })).error?.code, -32602);
   }));
 
+test('a song from scratch: a stock chart in a style and a key, sketched on a new project with its band', () =>
+  withServer([], async (s) => {
+    await ok(s, 'project.new', {});
+    const before = JSON.stringify(await ok(s, 'tracks.list', {}));
+    const { text, style } = await ok(s, 'project.stockChart', { style: 'house', root: 2 });
+    assert.equal(style, 'house');
+    assert.ok(text.startsWith('D Minor, 124 BPM, 4/4\nIntro:\nDm | A# | F | C\nVerse:\n'), text);
+    assert.equal(JSON.stringify(await ok(s, 'tracks.list', {})), before);   // only text comes back
+    assert.ok((await ok(s, 'project.stockChart', {})).text.startsWith('C Major, 120 BPM, 4/4'));
+    assert.equal((await s.rpc('project.stockChart', { style: 'polka' })).error?.code, -32602);
+    assert.equal((await s.rpc('project.stockChart', { root: 12 })).error?.code, -32602);
+    const song = await ok(s, 'project.fromChart', { text, style, band: true });
+    assert.deepEqual(song.markers.map((m) => m.name), ['Intro', 'Verse', 'Chorus', 'Verse', 'Chorus', 'Outro']);
+    assert.equal(song.end, 38 * 4);
+    const parts = song.parts.map((x) => x.part);
+    assert.ok(parts.includes('beat') && parts.includes('offbeat') && parts.includes('bassOctaves'), parts.join(' '));
+    const outline = await ok(s, 'markers.outline', {});
+    assert.equal(outline.style, 'house');
+    const clock = (await ok(s, 'clocks.list', {})).clocks.find((c) => c.id === song.clock);
+    assert.equal(clock.bpm, 124);
+  }));
+
 test('a finished song is played in another style where it stands, and back in one undo', () =>
   withServer([], async (s) => {
     await ok(s, 'project.new', { template: 'band' });

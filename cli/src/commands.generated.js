@@ -5735,6 +5735,54 @@ export const commands = [
   },
   {
     "namespace": "project",
+    "verb": "stock-chart",
+    "method": "project.stockChart",
+    "summary": "A chord chart to start a song from, in a style and a key.",
+    "description": "For the blank page: a chart with a progression the style is known for, ready to hand to `project.fromChart` (with the same `style`, and `band: true` on a new project) or `clocks.writeChart`. The first line gives the key, a tempo that suits the style and 4/4; then come Intro (four bars), Verse, Chorus, Verse, Chorus (eight bars each) and a two-bar Outro on the home chord. `rock` is I V vi IV with a chorus on IV I V V, `ballad` I vi IV V, `reggae` I IV I V, `bossa` and `swing` turn through seventh chords (I vi7 ii7 V7), `motown` is I vi IV V, `shuffle` is a twelve-bar blues on seventh chords (so its verses and choruses are twelve bars), and `disco`, `house` and `hiphop` are in a minor key. Nothing in the project changes: the call only returns text, to use as it is or to edit first. The app has this on the timeline's menu of a project without clips as Sketch a song from scratch, which writes the chart in the key the clock has (or the style's own) and sketches the song from it.",
+    "params": [
+      {
+        "name": "style",
+        "flag": "style",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "enum": [
+          "rock",
+          "ballad",
+          "disco",
+          "reggae",
+          "bossa",
+          "swing",
+          "house",
+          "hiphop",
+          "shuffle",
+          "motown"
+        ],
+        "description": "The style whose progression and tempo to use. Default `rock`."
+      },
+      {
+        "name": "root",
+        "flag": "root",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "The key's first note, 0 (C) to 11 (B). Left out: C for a style in a major key, A for one in a minor key."
+      }
+    ],
+    "example": {
+      "name": "A bossa nova in D",
+      "argv": [
+        "project",
+        "stock-chart",
+        "--style",
+        "bossa",
+        "--root",
+        "2"
+      ]
+    }
+  },
+  {
+    "namespace": "project",
     "verb": "restyle",
     "method": "project.restyle",
     "summary": "Play a song that already exists in another style: the beat, the chords and the bass are written again where they stand.",

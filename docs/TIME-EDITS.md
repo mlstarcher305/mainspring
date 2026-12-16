@@ -410,6 +410,17 @@ Each is a beat, a part for the chord player and a way for the bass to move (the 
 swung eighths, a third of the way, as their beats play them. In the app the menu item is a submenu with the
 ten, from **As a rock song** and **As a ballad** to **As a shuffle** and **As a Motown song**.
 
+With no chart to hand, **Sketch a song from scratch** on the same menu (a project without clips) brings one:
+pick a feel and Signalbox writes a chart the style is known for (rock is I V vi IV, a shuffle is a twelve-bar
+blues, house and hip-hop are in a minor key) with an intro, two verses, two choruses and an outro, at a
+tempo that suits it, in the key the clock has or the style's own, and sketches the song from it as above.
+It is one undo step, and the chords are there on the chord lane to change. Over the API the chart is
+`project.stockChart {style?, root?}`, which only returns text to pass to `project.fromChart`:
+
+```sh
+signalbox call project.stockChart '{"style": "shuffle", "root": 4}'
+```
+
 A song that already plays can change its feel without starting over. **Play the song as** (right-click the
 timeline; it is there once the drums play one of the styles' beats, with a tick beside the feel the song has
 now) writes the beat, the chords and the bass again where they stand: every drum clip named for a style's

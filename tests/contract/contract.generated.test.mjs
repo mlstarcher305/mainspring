@@ -1047,6 +1047,11 @@ describe("project.fromChart", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "project.fromChart", { notAParam: 1 }, -32602)));
 });
 
+describe("project.stockChart", () => {
+  test("example: A bossa nova in D", () => withServer([], (s) => expectResult(s, "project.stockChart", {"style":"bossa","root":2}, {"style":"bossa","text":"D Major, 132 BPM, 4/4\nIntro:\nDmaj7 | Bm7 | Em7 | A7\nVerse:\nDmaj7 | Bm7 | Em7 | A7\nDmaj7 | Bm7 | Em7 | A7\nChorus:\nGmaj7 | F#m7 | Em7 | A7\nGmaj7 | F#m7 | Em7 | A7\nVerse:\nDmaj7 | Bm7 | Em7 | A7\nDmaj7 | Bm7 | Em7 | A7\nChorus:\nGmaj7 | F#m7 | Em7 | A7\nGmaj7 | F#m7 | Em7 | A7\nOutro:\nDmaj7 | Dmaj7\n"}, [])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "project.stockChart", { notAParam: 1 }, -32602)));
+});
+
 describe("project.restyle", () => {
   test("example: The same song as a disco track", () => withServer([{"method":"clocks.writeChords","params":{"clock":"a","text":"C F | G C"}},{"method":"clips.partsFromChords","params":{"clock":"a"}}], (s) => expectResult(s, "project.restyle", {"style":"disco"}, {"clips":[{"clip":"c1","part":"beat","track":"drums"}],"clock":"a","style":"disco","was":"rock"}, ["/clock","/style","/was","/clips/0/part","/clips/0/track"])));
   test("emits clips.changed", () => withServer([{"method":"clocks.writeChords","params":{"clock":"a","text":"C F | G C"}},{"method":"clips.partsFromChords","params":{"clock":"a"}}], (s) => expectEvent(s, "project.restyle", {"style":"disco"}, "clips.changed")));

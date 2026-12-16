@@ -11545,6 +11545,46 @@ await ms.project.fromChart({ text: "Verse:" });
 // error 1004
 ```
 
+### project.stockChart
+
+A chord chart to start a song from, in a style and a key. For the blank page: a chart with a progression the style is known for, ready to hand to `project.fromChart` (with the same `style`, and `band: true` on a new project) or `clocks.writeChart`. The first line gives the key, a tempo that suits the style and 4/4; then come Intro (four bars), Verse, Chorus, Verse, Chorus (eight bars each) and a two-bar Outro on the home chord. `rock` is I V vi IV with a chorus on IV I V V, `ballad` I vi IV V, `reggae` I IV I V, `bossa` and `swing` turn through seventh chords (I vi7 ii7 V7), `motown` is I vi IV V, `shuffle` is a twelve-bar blues on seventh chords (so its verses and choruses are twelve bars), and `disco`, `house` and `hiphop` are in a minor key. Nothing in the project changes: the call only returns text, to use as it is or to edit first. The app has this on the timeline's menu of a project without clips as Sketch a song from scratch, which writes the chart in the key the clock has (or the style's own) and sketches the song from it.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `style` | `"rock" \| "ballad" \| "disco" \| "reggae" \| "bossa" \| "swing" \| "house" \| "hiphop" \| "shuffle" \| "motown"` | no | The style whose progression and tempo to use. Default `rock`. (one of "rock", "ballad", "disco", "reggae", "bossa", "swing", "house", "hiphop", "shuffle", "motown") |
+| `root` | `number` | no | The key's first note, 0 (C) to 11 (B). Left out: C for a style in a major key, A for one in a minor key. (≥ 0, ≤ 11) |
+
+Result: `{ style: "rock" | "ballad" | "disco" | "reggae" | "bossa" | "swing" | "house" | "hiphop" | "shuffle" | "motown"; /** The chart: a first line with key, tempo and meter, then a section name or a row of four bars per line. */ text: string; }`
+
+Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: not available.
+
+Example, A bossa nova in D:
+
+```ts
+await ms.project.stockChart({ style: "bossa", root: 2 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.stockChart",
+  "params": {
+    "style": "bossa",
+    "root": 2
+  }
+}
+```
+
+```json
+{
+  "style": "bossa",
+  "text": "D Major, 132 BPM, 4/4\nIntro:\nDmaj7 | Bm7 | Em7 | A7\nVerse:\nDmaj7 | Bm7 | Em7 | A7\nDmaj7 | Bm7 | Em7 | A7\nChorus:\nGmaj7 | F#m7 | Em7 | A7\nGmaj7 | F#m7 | Em7 | A7\nVerse:\nDmaj7 | Bm7 | Em7 | A7\nDmaj7 | Bm7 | Em7 | A7\nChorus:\nGmaj7 | F#m7 | Em7 | A7\nGmaj7 | F#m7 | Em7 | A7\nOutro:\nDmaj7 | Dmaj7\n"
+}
+```
+
 ### project.restyle
 
 Play a song that already exists in another style: the beat, the chords and the bass are written again where they stand. A song sketched as a rock song can be heard as a swing tune or a bossa nova without starting over. On the clock's tracks, every drum clip named for a stock beat a style uses (Backbeat, Half-time, Disco, One drop, Bossa nova, Ride swing, Four on the floor, Boom bap, Shuffle, Motown) gets the new style's beat, every clip named Chords gets the style's chord part and every clip named Bass line its bass, each from the chords under it and in its own place, so the sections, the rests and the clips' lengths stay as they are. A drum clip that was thinned to its kick and snare, or had its hats moved to the ride, is thinned or moved the same way again. Everything else is left: the tune, a strum, an arpeggio, fills, crashes, and pitched clips that are looped, linked or written as a pattern. Notes changed by hand in a clip named Chords or Bass line are replaced, and so are their dynamics (`markers.dynamicsByName` puts those back). Going to `swing` or `shuffle` gives the clock's pitched MIDI tracks that play straight swung eighths, a third of the way; leaving them for a straight style straightens the tracks swung that way (those tracks then send `track.changed` as well). One undo step ("Song style"). `was` is the style the drums played before (null when no drum clip was named for a style's beat). Refused when the clock has no chords, when the song already plays in that style, or when it has nothing a style decides. The app has this on the timeline's menu as Play the song as.

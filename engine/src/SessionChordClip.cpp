@@ -153,6 +153,83 @@ const SongStyle kSongStyles[] = {
 };
 }  // namespace
 
+namespace {
+// A progression per style, each chord as semitones above the key's first note and the chord's suffix.
+struct StockSong {
+    const char* id;
+    bool minor;
+    int bpm;
+    const char* verse;
+    const char* chorus;
+};
+const StockSong kStockSongs[] = {
+    {"rock", false, 120, "0: 7: 9:m 5:", "5: 0: 7: 7:"},
+    {"ballad", false, 72, "0: 9:m 5: 7:", "9:m 5: 0: 7:"},
+    {"disco", true, 118, "0:m 5:m 10: 3:", "8: 10: 0:m 0:m"},
+    {"reggae", false, 76, "0: 5: 0: 7:", "5: 7: 0: 0:"},
+    {"bossa", false, 132, "0:maj7 9:m7 2:m7 7:7", "5:maj7 4:m7 2:m7 7:7"},
+    {"swing", false, 140, "0: 9:m7 2:m7 7:7", "5: 5:m 0: 7:7"},
+    {"house", true, 124, "0:m 8: 3: 10:", "8: 10: 0:m 0:m"},
+    {"hiphop", true, 90, "0:m 0:m 8: 10:", "5:m 0:m 8: 7:"},
+    {"shuffle", false, 100, "0:7 0:7 0:7 0:7 5:7 5:7 0:7 0:7 7:7 5:7 0:7 7:7", "0:7 0:7 0:7 0:7 5:7 5:7 0:7 0:7 7:7 5:7 0:7 7:7"},
+    {"motown", false, 112, "0: 9:m 5: 7:", "0: 5: 7: 5:"},
+};
+}  // namespace
+
+std::string Session::stockChart(const std::string& style, int root, std::string& error) {
+    std::string lower;
+    for (char ch : style) lower += static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    if (lower.empty()) lower = "rock";
+    const StockSong* song = nullptr;
+    std::string names;
+    for (const auto& s : kStockSongs) {
+        if (lower == s.id) song = &s;
+        names += (names.empty() ? "" : ", ") + std::string(s.id);
+    }
+    if (!song) {
+        error = "No style '" + style + "': the styles are " + names;
+        return {};
+    }
+    if (root < -1 || root > 11) {
+        error = "A key's first note is 0 (C) to 11 (B)";
+        return {};
+    }
+    if (root < 0) root = song->minor ? 9 : 0;
+    const auto named = [root](const char* tokens) {
+        std::vector<std::string> out;
+        std::string word;
+        for (const char* at = tokens;; ++at) {
+            if (*at && *at != ' ') {
+                word += *at;
+                continue;
+            }
+            const auto colon = word.find(':');
+            if (colon != std::string::npos)
+                out.push_back(std::string(kNoteNames[static_cast<size_t>((root + std::stoi(word.substr(0, colon))) % 12)]) + word.substr(colon + 1));
+            word.clear();
+            if (!*at) break;
+        }
+        return out;
+    };
+    // Four bars to a line; a four-bar progression is played twice to make a section.
+    const auto rows = [](std::vector<std::string> chords, size_t from = 0, bool twice = true) {
+        if (twice && chords.size() == 4) {
+            const std::vector<std::string> again = chords;
+            chords.insert(chords.end(), again.begin(), again.end());
+        }
+        std::string out;
+        for (size_t i = from; i < chords.size(); ++i) out += chords[i] + ((i - from) % 4 == 3 || i + 1 == chords.size() ? "\n" : " | ");
+        return out;
+    };
+    const auto verse = named(song->verse), chorus = named(song->chorus);
+    const std::string home = verse.front();
+    std::string text = std::string(kNoteNames[static_cast<size_t>(root)]) + (song->minor ? " Minor, " : " Major, ") + std::to_string(song->bpm) + " BPM, 4/4\n";
+    text += "Intro:\n" + rows(verse, verse.size() - 4, false);
+    for (int round = 0; round < 2; ++round) text += "Verse:\n" + rows(verse) + "Chorus:\n" + rows(chorus);
+    text += "Outro:\n" + home + " | " + home + "\n";
+    return text;
+}
+
 bool Session::songStyleSwings(const std::string& style) {
     for (const auto& s : kSongStyles)
         if (style == s.id) return s.swung;

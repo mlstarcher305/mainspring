@@ -6837,6 +6837,32 @@ TEST_CASE("a bridge is played the way the song's drums already play") {
     check("offbeat", "bassOctaves", "Disco");
 }
 
+TEST_CASE("every style has a chart to start from, in any key, that the chart reader takes whole") {
+    using namespace signalbox;
+    std::string error;
+    CHECK(Session::stockChart("polka", -1, error).empty());
+    CHECK(Session::stockChart("rock", 12, error).empty());
+    CHECK(Session::stockChart("", -1, error) ==
+          "C Major, 120 BPM, 4/4\nIntro:\nC | G | Am | F\nVerse:\nC | G | Am | F\nC | G | Am | F\nChorus:\nF | C | G | G\nF | C | G | G\n"
+          "Verse:\nC | G | Am | F\nC | G | Am | F\nChorus:\nF | C | G | G\nF | C | G | G\nOutro:\nC | C\n");
+    CHECK(Session::stockChart("House", -1, error).rfind("A Minor, 124 BPM, 4/4\nIntro:\nAm | F | C | G\n", 0) == 0);
+    CHECK(Session::stockChart("shuffle", 4, error).rfind("E Major, 100 BPM, 4/4\nIntro:\nB7 | A7 | E7 | B7\nVerse:\nE7 | E7 | E7 | E7\nA7 | A7 | E7 | E7\nB7 | A7 | E7 | B7\nChorus:", 0) == 0);
+    for (const auto& style : Session::songStyles())
+        for (const int root : {-1, 1, 6, 11}) {
+            Session s;
+            s.prepare(kRate, kBlock, 0, 2);
+            const std::string clock = s.state().tracks.front().clock;
+            const std::string chart = Session::stockChart(style, root, error);
+            REQUIRE_MESSAGE(!chart.empty(), style);
+            std::vector<std::string> markers;
+            double end = 0.0;
+            REQUIRE_MESSAGE(s.writeChordChart(clock, chart, 0.0, markers, end, error, true, true), style << " " << root << ": " << error);
+            CHECK(markers.size() == 6);
+            // Intro 4, two verses and two choruses of 8 (12 in a blues), outro 2.
+            CHECK(end == doctest::Approx(style == "shuffle" ? (4 + 48 + 2) * 4.0 : (4 + 32 + 2) * 4.0));
+        }
+}
+
 TEST_CASE("a song that already plays is played in another style where it stands") {
     using namespace signalbox;
     Session s;
