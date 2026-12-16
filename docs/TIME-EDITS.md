@@ -286,6 +286,14 @@ Right-click a marker:
   (Ride swing, Disco, One drop and so on). Over the API: `markers.addBridge {before?, bars?, style?}` with
   4, 8 or 16 bars, which returns the bridge's marker, the chords as written and the clips; `style` asks for
   another feel than the song's own.
+- **Add a pre-chorus before each chorus**, right under it, gives every chorus something to arrive from.
+  Four empty bars named Pre-chorus open before each section called Chorus that a verse leads into (a chorus
+  that follows another chorus, or that already has a pre-chorus, is left alone), chords of the key that
+  climb to the one leading into the chorus are written over them (ii, IV, V and V in a major key; iv, VI,
+  VII and V in a minor one), and every track gets a part from them in the song's own feel. It needs a key
+  and is one undo step; **A build into this section** on a chorus's marker afterwards makes the last bar swell. Over
+  the API: `markers.addPreChorus {bars?, style?}` with 2 or 4 bars (two bars get IV and V, or VI and V),
+  which returns the new markers, the chords as written and the clips.
 
 The last marker's section ends where the last clip ends. Each is one step to undo, and they move exactly
 what the time edits above move.

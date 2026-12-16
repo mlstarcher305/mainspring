@@ -328,6 +328,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#markers.repeatLifted">markers.repeatLifted</a>
 <a href="#markers.addIntro">markers.addIntro</a>
 <a href="#markers.addBridge">markers.addBridge</a>
+<a href="#markers.addPreChorus">markers.addPreChorus</a>
 <a href="#markers.muteTrack">markers.muteTrack</a>
 <a href="#markers.breakDown">markers.breakDown</a>
 <a href="#markers.stagger">markers.stagger</a>
@@ -16004,6 +16005,138 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;method&quot;: &quot;markers.addBridge&quot;,
   &quot;params&quot;: {}
 }</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="markers.addPreChorus"><h3>markers.addPreChorus</h3><p class="sum">Add a pre-chorus before every chorus: new bars, chords that climb to the chorus and a part on every track.</p>
+<p class="desc">A verse that runs straight into its chorus gives the chorus nothing to arrive from. This opens an empty section of `bars` bars named Pre-chorus before every marker whose name starts with Chorus, Refrain or Hook, as `markers.insertSection` does, so everything from each one on moves later. A chorus at the very start of the song, one that follows another chorus, and one that already has a section whose name starts with Pre before it are left alone. Each pre-chorus gets chords of the key on the first clock that climb to the chord leading into the chorus, one a bar: `ii | IV | V | V` in a major key and `iv | VI | VII | V` in a minor one, or `IV | V` and `VI | V` for two bars (`chords` returns them as written). Then every track gets a part from those chords, as `clips.partsFromChords` does, in the song's own style or the `style` asked for; `clips` lists them in song order. One undo step. `markers.buildInto` on a chorus afterwards makes the last bar swell. The app has this on the timeline's menu as Add a pre-chorus before each chorus. Refused when no section is named for a chorus, when none of them can take a pre-chorus, when the first clock has no key there, or when the key's scale has no such chords.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span><span class="tag">sends markers.changed</span><span class="tag">sends clocks.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>bars</code></td><td><code>2 | 4</code></td><td>How long each pre-chorus is. Default 4. <span style="color:var(--muted)">(one of 2, 4)</span></td></tr>
+<tr><td><code>style</code></td><td><code>&quot;rock&quot; | &quot;ballad&quot; | &quot;disco&quot; | &quot;reggae&quot; | &quot;bossa&quot; | &quot;swing&quot; | &quot;house&quot; | &quot;hiphop&quot; | &quot;shuffle&quot; | &quot;motown&quot; | &quot;funk&quot; | &quot;reggaeton&quot; | &quot;trap&quot; | &quot;waltz&quot; | &quot;sixeight&quot; | &quot;twelveeight&quot; | &quot;fivefour&quot; | &quot;seveneight&quot;</code></td><td>The feel the parts are played in, as on `markers.addBridge`. Left out, the style the song's drums already play, else `rock`. <span style="color:var(--muted)">(one of &quot;rock&quot;, &quot;ballad&quot;, &quot;disco&quot;, &quot;reggae&quot;, &quot;bossa&quot;, &quot;swing&quot;, &quot;house&quot;, &quot;hiphop&quot;, &quot;shuffle&quot;, &quot;motown&quot;, &quot;funk&quot;, &quot;reggaeton&quot;, &quot;trap&quot;, &quot;waltz&quot;, &quot;sixeight&quot;, &quot;twelveeight&quot;, &quot;fivefour&quot;, &quot;seveneight&quot;)</span></td></tr>
+</table>
+<div>Result: <code>{ /** The chords of the first pre-chorus, bar by bar, by their places in the key. */ chords: string; /** What was written, one entry per track. */ clips: Array&lt;{ track: TrackId; part: &quot;chords&quot; | &quot;arpeggio&quot; | &quot;melody&quot; | &quot;strum&quot; | &quot;line&quot; | &quot;bassFifths&quot; | &quot;beat&quot; | &quot;offbeat&quot; | &quot;stabs&quot; | &quot;bass&quot; | &quot;bassOctaves&quot; | &quot;bassWalk&quot; | &quot;afterbeats&quot;; clip: Clip; }&gt;; /** The new markers, in song order. */ markers: Marker[]; }</code></div>
+<div style="margin-top:6px">Errors: <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Two bars into the chorus <span style="font-weight:400">(after clocks.setKey, clips.addMidi, markers.add)</span></div>
+<pre>await ms.markers.addPreChorus({ bars: 2 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.addPreChorus&quot;,
+  &quot;params&quot;: {
+    &quot;bars&quot;: 2
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;chords&quot;: &quot;IV | V&quot;,
+  &quot;clips&quot;: [
+    {
+      &quot;clip&quot;: {
+        &quot;id&quot;: &quot;c2&quot;,
+        &quot;lane&quot;: 0,
+        &quot;length&quot;: 8,
+        &quot;loop&quot;: 4,
+        &quot;muted&quot;: false,
+        &quot;name&quot;: &quot;Backbeat&quot;,
+        &quot;notes&quot;: [
+          {
+            &quot;length&quot;: 1,
+            &quot;pitch&quot;: 36,
+            &quot;start&quot;: 0,
+            &quot;velocity&quot;: 0.8
+          },
+          {
+            &quot;length&quot;: 0.5,
+            &quot;pitch&quot;: 42,
+            &quot;start&quot;: 0,
+            &quot;velocity&quot;: 0.8
+          },
+          {
+            &quot;length&quot;: 0.5,
+            &quot;pitch&quot;: 42,
+            &quot;start&quot;: 0.5,
+            &quot;velocity&quot;: 0.8
+          },
+          {
+            &quot;length&quot;: 1,
+            &quot;pitch&quot;: 38,
+            &quot;start&quot;: 1,
+            &quot;velocity&quot;: 0.8
+          },
+          {
+            &quot;length&quot;: 0.5,
+            &quot;pitch&quot;: 42,
+            &quot;start&quot;: 1,
+            &quot;velocity&quot;: 0.8
+          },
+          {
+            &quot;length&quot;: 0.5,
+            &quot;pitch&quot;: 42,
+            &quot;start&quot;: 1.5,
+            &quot;velocity&quot;: 0.8
+          },
+          {
+            &quot;length&quot;: 0.5,
+            &quot;pitch&quot;: 36,
+            &quot;start&quot;: 2,
+            &quot;velocity&quot;: 0.8
+          },
+          {
+            &quot;length&quot;: 0.5,
+            &quot;pitch&quot;: 42,
+            &quot;start&quot;: 2,
+            &quot;velocity&quot;: 0.8
+          },
+          {
+            &quot;length&quot;: 0.5,
+            &quot;pitch&quot;: 36,
+            &quot;start&quot;: 2.5,
+            &quot;velocity&quot;: 0.8
+          },
+          {
+            &quot;length&quot;: 0.5,
+            &quot;pitch&quot;: 42,
+            &quot;start&quot;: 2.5,
+            &quot;velocity&quot;: 0.8
+          },
+          {
+            &quot;length&quot;: 1,
+            &quot;pitch&quot;: 38,
+            &quot;start&quot;: 3,
+            &quot;velocity&quot;: 0.8
+          },
+          {
+            &quot;length&quot;: 0.5,
+            &quot;pitch&quot;: 42,
+            &quot;start&quot;: 3,
+            &quot;velocity&quot;: 0.8
+          },
+          {
+            &quot;length&quot;: 0.5,
+            &quot;pitch&quot;: 42,
+            &quot;start&quot;: 3.5,
+            &quot;velocity&quot;: 0.8
+          }
+        ],
+        &quot;pattern&quot;: {
+          &quot;cycle&quot;: 4,
+          &quot;text&quot;: &quot;bd ~ [bd bd] ~, ~ sn ~ sn, hh*8&quot;
+        },
+        &quot;start&quot;: 8,
+        &quot;type&quot;: &quot;midi&quot;
+      },
+      &quot;part&quot;: &quot;beat&quot;,
+      &quot;track&quot;: &quot;drums&quot;
+    }
+  ],
+  &quot;markers&quot;: [
+    {
+      &quot;colour&quot;: null,
+      &quot;end&quot;: null,
+      &quot;id&quot;: &quot;m2&quot;,
+      &quot;name&quot;: &quot;Pre-chorus&quot;,
+      &quot;seconds&quot;: 4
+    }
+  ]
+}</pre></div></div>
 </section>
 <section class="m" id="markers.muteTrack"><h3>markers.muteTrack</h3><p class="sum">Silence one track over a section, or bring it back: drop the drums in the intro.</p>
 <p class="desc">A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The track's clips that cross the section's edges are cut there, and its clips inside the section are muted (or, with `muted: false`, unmuted). The rest of the track plays as before, and nothing is removed, so the part can come back. One undo step; none when the clips were already so. Refused when the marker starts no section.</p>

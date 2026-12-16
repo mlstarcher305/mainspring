@@ -5462,6 +5462,18 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
             safe->markerLane_->repaint();
             safe->repaint();
         });
+    // Four bars that climb into every chorus: new bars, chords of the key and a part on every track.
+    if (!host_.session().markers().empty())
+        m.addItem("Add a pre-chorus before each chorus", open, false, [safe] {
+            if (!safe) return;
+            std::vector<signalbox::Session::ChordPartClip> written;
+            std::string chords, error;
+            const auto made = safe->host_.session().addPreChoruses(4, written, chords, error);
+            if (made.empty()) safe->host_.log("Pre-chorus: " + juce::String(error));
+            else safe->host_.log("Pre-chorus: " + juce::String(chords));
+            safe->markerLane_->repaint();
+            safe->repaint();
+        });
     // The last chorus once more, a step higher, and the song stays up there.
     if (!host_.session().markers().empty()) {
         juce::PopupMenu lift;

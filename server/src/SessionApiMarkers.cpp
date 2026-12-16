@@ -891,6 +891,16 @@ void SessionApi::bindMarkers() {
         for (const auto& w : written) clips.push_back({{"track", w.track}, {"part", w.part}, {"clip", clipById(w.track, w.clip)}});
         return json{{"marker", markerJson(find(made))}, {"chords", chords}, {"clips", clips}};
     });
+    api_.on("markers.addPreChorus", [this, find](const json& p, CallContext&) {
+        std::vector<Session::ChordPartClip> written;
+        std::string chords, error;
+        const auto made = session_.addPreChoruses(p.value("bars", 4), written, chords, error, p.value("style", std::string()));
+        if (made.empty()) throw ApiError(errc::InvalidValue, error);
+        json markers = json::array(), clips = json::array();
+        for (const auto& id : made) markers.push_back(markerJson(find(id)));
+        for (const auto& w : written) clips.push_back({{"track", w.track}, {"part", w.part}, {"clip", clipById(w.track, w.clip)}});
+        return json{{"markers", markers}, {"chords", chords}, {"clips", clips}};
+    });
     api_.on("markers.muteTrack", [this, find](const json& p, CallContext&) {
         const std::string id = p["id"].get<std::string>();
         find(id);

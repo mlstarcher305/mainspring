@@ -4080,6 +4080,23 @@ Example, four bars before the chorus:
 signalbox markers add-bridge --bars 4
 ```
 
+### signalbox markers add-pre-chorus
+
+Add a pre-chorus before every chorus: new bars, chords that climb to the chorus and a part on every track.
+
+```
+signalbox markers add-pre-chorus [--bars <integer>] [--style <string>]
+```
+
+- `--bars` (2 | 4): How long each pre-chorus is. Default 4.
+- `--style` ("rock" | "ballad" | "disco" | "reggae" | "bossa" | "swing" | "house" | "hiphop" | "shuffle" | "motown" | "funk" | "reggaeton" | "trap" | "waltz" | "sixeight" | "twelveeight" | "fivefour" | "seveneight"): The feel the parts are played in, as on `markers.addBridge`. Left out, the style the song's drums already play, else `rock`.
+
+Example, two bars into the chorus:
+
+```sh
+signalbox markers add-pre-chorus --bars 2
+```
+
 ### signalbox markers mute-track
 
 Silence one track over a section, or bring it back: drop the drums in the intro.

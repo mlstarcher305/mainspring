@@ -9152,6 +9152,56 @@ export const tools = [
     }
   },
   {
+    "name": "markers_addPreChorus",
+    "method": "markers.addPreChorus",
+    "description": "Add a pre-chorus before every chorus: new bars, chords that climb to the chorus and a part on every track.\n\nA verse that runs straight into its chorus gives the chorus nothing to arrive from. This opens an empty section of `bars` bars named Pre-chorus before every marker whose name starts with Chorus, Refrain or Hook, as `markers.insertSection` does, so everything from each one on moves later. A chorus at the very start of the song, one that follows another chorus, and one that already has a section whose name starts with Pre before it are left alone. Each pre-chorus gets chords of the key on the first clock that climb to the chord leading into the chorus, one a bar: `ii | IV | V | V` in a major key and `iv | VI | VII | V` in a minor one, or `IV | V` and `VI | V` for two bars (`chords` returns them as written). Then every track gets a part from those chords, as `clips.partsFromChords` does, in the song's own style or the `style` asked for; `clips` lists them in song order. One undo step. `markers.buildInto` on a chorus afterwards makes the last bar swell. The app has this on the timeline's menu as Add a pre-chorus before each chorus. Refused when no section is named for a chorus, when none of them can take a pre-chorus, when the first clock has no key there, or when the key's scale has no such chords.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Two bars into the chorus): {\"bars\":2}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "bars": {
+          "type": "integer",
+          "enum": [
+            2,
+            4
+          ],
+          "default": 4,
+          "description": "How long each pre-chorus is. Default 4."
+        },
+        "style": {
+          "type": "string",
+          "enum": [
+            "rock",
+            "ballad",
+            "disco",
+            "reggae",
+            "bossa",
+            "swing",
+            "house",
+            "hiphop",
+            "shuffle",
+            "motown",
+            "funk",
+            "reggaeton",
+            "trap",
+            "waltz",
+            "sixeight",
+            "twelveeight",
+            "fivefour",
+            "seveneight"
+          ],
+          "description": "The feel the parts are played in, as on `markers.addBridge`. Left out, the style the song's drums already play, else `rock`."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "markers_muteTrack",
     "method": "markers.muteTrack",
     "description": "Silence one track over a section, or bring it back: drop the drums in the intro.\n\nA section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The track's clips that cross the section's edges are cut there, and its clips inside the section are muted (or, with `muted: false`, unmuted). The rest of the track plays as before, and nothing is removed, so the part can come back. One undo step; none when the clips were already so. Refused when the marker starts no section.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (No drums in the chorus): {\"id\":\"m1\",\"track\":\"drums\"}",

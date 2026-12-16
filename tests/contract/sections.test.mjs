@@ -596,6 +596,42 @@ test('a bridge opens before the last chorus with chords of the key and a part on
     assert.equal((await s.rpc('markers.addBridge', { bars: 5 })).error?.code, -32602);
   }));
 
+test('a pre-chorus opens before each chorus, with chords that climb and a part on every track', () =>
+  withServer([], async (s) => {
+    await ok(s, 'project.new', { template: 'band' });
+    const clock = 'A';
+    await ok(s, 'clocks.writeChart', { clock, text: 'Verse:\nC | Am | F | G\nChorus:\nF | G | C | C\nVerse:\nC | Am | F | G\nChorus:\nF | G | C | G\nChorus:\nF | G | C | C' });
+    await ok(s, 'clips.partsFromChords', { clock });
+    assert.equal((await s.rpc('markers.addPreChorus', {})).error?.code, 1004);  // no key to write chords in
+    await ok(s, 'clocks.setKey', { clock, root: 0, scale: 'major' });
+    const before = (await ok(s, 'project.history', {})).undo.length;
+
+    const done = await ok(s, 'markers.addPreChorus', {});
+    assert.deepEqual(done.markers.map((m) => m.name), ['Pre-chorus', 'Pre-chorus']);
+    assert.equal(done.chords, 'ii | IV | V | V');
+    assert.equal(done.clips.length, 10, 'drums, bass and three pitched parts in each');
+    // Opening bars earlier in the song moves the later clips through seconds and back, which leaves a hair.
+    assert.deepEqual([...new Set(done.clips.map((c) => Math.round(c.clip.start * 1e6) / 1e6))], [16, 64]);
+    // The chorus that follows a chorus gets none.
+    const outline = (await ok(s, 'markers.outline', { clock })).sections;
+    assert.deepEqual(outline.map((x) => [x.name, x.bar, x.bars]),
+      [['Verse', 1, 4], ['Pre-chorus', 5, 4], ['Chorus', 9, 4], ['Verse', 13, 4], ['Pre-chorus', 17, 4], ['Chorus', 21, 4], ['Chorus', 25, 3]]);  // the parts end with the last chord's bar
+    assert.equal(outline[1].chords, 'Dm | F | G | G');
+    assert.equal(outline[2].chords, 'F | G | C | C');
+    assert.equal(outline[4].tracks.length, 5);
+    const history = (await ok(s, 'project.history', {})).undo;
+    assert.equal(history.length, before + 1);
+    assert.equal(history.at(-1), 'Add pre-choruses');
+    // A second call finds nothing to do.
+    assert.equal((await s.rpc('markers.addPreChorus', {})).error?.code, 1004);
+
+    await ok(s, 'project.undo', {});
+    const short = await ok(s, 'markers.addPreChorus', { bars: 2, style: 'disco' });
+    assert.equal(short.chords, 'IV | V');
+    assert.ok(short.clips.some((c) => c.part === 'offbeat'));
+    assert.equal((await s.rpc('markers.addPreChorus', { bars: 3 })).error?.code, -32602);
+  }));
+
 test("an intro is made of the song's opening bars, the drums and the bass resting", () =>
   withServer([], async (s) => {
     await ok(s, 'project.new', { template: 'band' });

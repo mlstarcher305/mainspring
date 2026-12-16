@@ -9199,6 +9199,64 @@ export const commands = [
   },
   {
     "namespace": "markers",
+    "verb": "add-pre-chorus",
+    "method": "markers.addPreChorus",
+    "summary": "Add a pre-chorus before every chorus: new bars, chords that climb to the chorus and a part on every track.",
+    "description": "A verse that runs straight into its chorus gives the chorus nothing to arrive from. This opens an empty section of `bars` bars named Pre-chorus before every marker whose name starts with Chorus, Refrain or Hook, as `markers.insertSection` does, so everything from each one on moves later. A chorus at the very start of the song, one that follows another chorus, and one that already has a section whose name starts with Pre before it are left alone. Each pre-chorus gets chords of the key on the first clock that climb to the chord leading into the chorus, one a bar: `ii | IV | V | V` in a major key and `iv | VI | VII | V` in a minor one, or `IV | V` and `VI | V` for two bars (`chords` returns them as written). Then every track gets a part from those chords, as `clips.partsFromChords` does, in the song's own style or the `style` asked for; `clips` lists them in song order. One undo step. `markers.buildInto` on a chorus afterwards makes the last bar swell. The app has this on the timeline's menu as Add a pre-chorus before each chorus. Refused when no section is named for a chorus, when none of them can take a pre-chorus, when the first clock has no key there, or when the key's scale has no such chords.",
+    "params": [
+      {
+        "name": "bars",
+        "flag": "bars",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "enum": [
+          2,
+          4
+        ],
+        "description": "How long each pre-chorus is. Default 4."
+      },
+      {
+        "name": "style",
+        "flag": "style",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "enum": [
+          "rock",
+          "ballad",
+          "disco",
+          "reggae",
+          "bossa",
+          "swing",
+          "house",
+          "hiphop",
+          "shuffle",
+          "motown",
+          "funk",
+          "reggaeton",
+          "trap",
+          "waltz",
+          "sixeight",
+          "twelveeight",
+          "fivefour",
+          "seveneight"
+        ],
+        "description": "The feel the parts are played in, as on `markers.addBridge`. Left out, the style the song's drums already play, else `rock`."
+      }
+    ],
+    "example": {
+      "name": "Two bars into the chorus",
+      "argv": [
+        "markers",
+        "add-pre-chorus",
+        "--bars",
+        "2"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
     "verb": "mute-track",
     "method": "markers.muteTrack",
     "summary": "Silence one track over a section, or bring it back: drop the drums in the intro.",
