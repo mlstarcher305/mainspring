@@ -138,7 +138,7 @@ struct SongStyle {
     ChordPart bass;
     const char* bassId;
     bool swung = false;  // the beat plays its eighths long-short, so the pitched tracks do too
-    bool three = false;  // three beats to the bar: only for a clock whose bars are three quarters long
+    int beats = 4;  // 3: only for a clock in 3/4. 6: only for one in 6/8. 4: any bar that is not three quarters long
 };
 const SongStyle kSongStyles[] = {
     {"rock", "Backbeat", ChordPart::Chords, "chords", ChordPart::BassFifths, "bassFifths"},
@@ -151,10 +151,23 @@ const SongStyle kSongStyles[] = {
     {"hiphop", "Boom bap", ChordPart::Chords, "chords", ChordPart::Bass, "bass"},
     {"shuffle", "Shuffle", ChordPart::Stabs, "stabs", ChordPart::BassWalk, "bassWalk", true},
     {"motown", "Motown", ChordPart::Stabs, "stabs", ChordPart::BassFifths, "bassFifths"},
-    {"waltz", "Waltz", ChordPart::Afterbeats, "afterbeats", ChordPart::Bass, "bass", false, true},
+    {"waltz", "Waltz", ChordPart::Afterbeats, "afterbeats", ChordPart::Bass, "bass", false, 3},
+    {"sixeight", "Six eight", ChordPart::Arpeggio, "arpeggio", ChordPart::Bass, "bass", false, 6},
 };
-// A style in three belongs on bars of three quarters, and no other does.
-bool styleFitsBar(const SongStyle& style, double bar) { return style.three == (std::abs(bar - 3.0) < 1e-6); }
+// A waltz belongs in 3/4 and the six eight style in 6/8; the styles in four go on any bar that is not
+// three quarters long.
+bool styleFitsBar(const SongStyle& style, const Meter& meter) {
+    const bool threeQuarters = std::abs(meter.quartersPerBar() - 3.0) < 1e-6;
+    if (style.beats == 3) return threeQuarters && meter.denominator == 4;
+    if (style.beats == 6) return threeQuarters && meter.denominator == 8;
+    return !threeQuarters;
+}
+// What to say when a style does not fit the bar.
+std::string styleMeterError(const SongStyle& style) {
+    if (style.beats == 3) return "A waltz is three beats to the bar: set the meter to 3/4 first";
+    if (style.beats == 6) return "The six eight style is six eighths to the bar: set the meter to 6/8 first";
+    return std::string("The ") + style.id + " style is four beats to the bar, and this song's bars are three quarters long";
+}
 }  // namespace
 
 namespace {
@@ -179,10 +192,50 @@ const StockSong kStockSongs[] = {
     {"shuffle", false, 100, "0:7 0:7 0:7 0:7 5:7 5:7 0:7 0:7 7:7 5:7 0:7 7:7", "0:7 0:7 0:7 0:7 5:7 5:7 0:7 0:7 7:7 5:7 0:7 7:7"},
     {"motown", false, 112, "0: 9:m 5: 7:", "0: 5: 7: 5:"},
     {"waltz", false, 96, "0: 9:m 5: 7:", "5: 7: 0: 0:", "3/4"},
+    {"sixeight", false, 84, "0: 4:m 5: 7:", "9:m 5: 0: 7:", "6/8"},
+};
+// Two more progressions per style, for the second and third song from scratch. Key, tempo and meter are the style's.
+struct OtherSong {
+    const char* id;
+    const char* verse;
+    const char* chorus;
+};
+const OtherSong kOtherSongs[] = {
+    {"rock", "0: 5: 7: 5:", "9:m 5: 0: 7:"},
+    {"rock", "0: 10: 5: 0:", "5: 7: 0: 9:m"},
+    {"ballad", "0: 7: 9:m 5:", "5: 7: 0: 9:m"},
+    {"ballad", "0: 4:m 5: 7:", "2:m 7: 0: 9:m"},
+    {"disco", "0:m 3: 10: 5:m", "8: 3: 10: 0:m"},
+    {"disco", "0:m 10: 8: 10:", "5:m 10: 3: 8:"},
+    {"reggae", "0: 0: 5: 7:", "9:m 5: 0: 7:"},
+    {"reggae", "0: 2:m 0: 2:m", "5: 7: 0: 9:m"},
+    {"bossa", "0:maj7 9:7 2:m7 7:7", "4:m7 9:7 2:m7 7:7"},
+    {"bossa", "0:maj7 5:maj7 2:m7 7:7", "9:m7 2:m7 7:7 0:maj7"},
+    {"swing", "0: 0:7 5: 5:m", "2:m7 7:7 0: 9:7"},
+    {"swing", "0: 9:7 2:m7 7:7", "4:m7 9:7 2:m7 7:7"},
+    {"house", "0:m 10: 8: 10:", "8: 3: 10: 0:m"},
+    {"house", "0:m 5:m 8: 10:", "3: 10: 0:m 8:"},
+    {"hiphop", "0:m 8: 3: 10:", "0:m 5:m 8: 7:"},
+    {"hiphop", "0:m 10: 8: 7:", "5:m 0:m 3: 10:"},
+    {"shuffle", "0:7 5:7 0:7 0:7 5:7 5:7 0:7 0:7 7:7 5:7 0:7 7:7", "0:7 5:7 0:7 0:7 5:7 5:7 0:7 0:7 7:7 5:7 0:7 7:7"},
+    {"shuffle", "0:7 0:7 0:7 0:7 5:7 5:7 0:7 0:7 7:7 7:7 0:7 7:7", "0:7 0:7 0:7 0:7 5:7 5:7 0:7 0:7 7:7 7:7 0:7 7:7"},
+    {"motown", "0: 5: 0: 7:", "9:m 2:m 5: 7:"},
+    {"motown", "0: 4:m 5: 7:", "5: 7: 4:m 9:m"},
+    {"waltz", "0: 5: 7: 0:", "9:m 2:m 7: 0:"},
+    {"waltz", "0: 4:m 9:m 7:", "5: 0: 7: 0:"},
+    {"sixeight", "0: 9:m 5: 7:", "5: 7: 0: 9:m"},
+    {"sixeight", "0: 7: 9:m 5:", "2:m 7: 0: 0:"},
 };
 }  // namespace
 
-std::string Session::stockChart(const std::string& style, int root, std::string& error) {
+int Session::stockChartCount(const std::string& style) {
+    int count = 0;
+    for (const auto& s : kStockSongs) count += style == s.id ? 1 : 0;
+    for (const auto& s : kOtherSongs) count += style == s.id ? 1 : 0;
+    return count;
+}
+
+std::string Session::stockChart(const std::string& style, int root, std::string& error, int variation) {
     std::string lower;
     for (char ch : style) lower += static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
     if (lower.empty()) lower = "rock";
@@ -229,7 +282,18 @@ std::string Session::stockChart(const std::string& style, int root, std::string&
         for (size_t i = from; i < chords.size(); ++i) out += chords[i] + ((i - from) % 4 == 3 || i + 1 == chords.size() ? "\n" : " | ");
         return out;
     };
-    const auto verse = named(song->verse), chorus = named(song->chorus);
+    // The style's own progression first, then the others in turn; past the last it starts over.
+    const char* verseTokens = song->verse;
+    const char* chorusTokens = song->chorus;
+    {
+        std::vector<const OtherSong*> others;
+        for (const auto& o : kOtherSongs)
+            if (lower == o.id) others.push_back(&o);
+        const int count = 1 + static_cast<int>(others.size());
+        const int turn = ((variation % count) + count) % count;
+        if (turn > 0) verseTokens = others[static_cast<size_t>(turn - 1)]->verse, chorusTokens = others[static_cast<size_t>(turn - 1)]->chorus;
+    }
+    const auto verse = named(verseTokens), chorus = named(chorusTokens);
     const std::string home = verse.front();
     std::string text = std::string(noteName(root, flats)) + (song->minor ? " Minor, " : " Major, ") + std::to_string(song->bpm) + " BPM, " + song->meter + "\n";
     text += "Intro:\n" + rows(verse, verse.size() - 4, false);
@@ -240,7 +304,7 @@ std::string Session::stockChart(const std::string& style, int root, std::string&
 
 int Session::songStyleBeats(const std::string& style) {
     for (const auto& s : kSongStyles)
-        if (style == s.id) return s.three ? 3 : 4;
+        if (style == s.id) return s.beats;
     return 4;
 }
 
@@ -293,10 +357,8 @@ int Session::restyleSong(const std::string& clockId, const std::string& style, s
         return -1;
     }
     {
-        const double bar = clock->map ? clock->map->meterAt(clock->chords.front().quarter).quartersPerBar() : 4.0;
-        if (!styleFitsBar(*how, bar)) {
-            error = how->three ? "A waltz is three beats to the bar, and this song is not in 3/4"
-                               : std::string("The ") + how->id + " style is four beats to the bar, and this song has three";
+        if (!styleFitsBar(*how, clock->map ? clock->map->meterAt(clock->chords.front().quarter) : Meter{})) {
+            error = styleMeterError(*how);
             return -1;
         }
     }
@@ -480,8 +542,8 @@ std::vector<Session::ChordPartClip> Session::partsFromChords(const std::string& 
         const double last = std::max(from, clock->chords.back().quarter);
         to = clock->map ? clock->map->nextBarAtOrAfter(last + 1e-6) : last + bar;
     }
-    if (how->three && !styleFitsBar(*how, bar)) {
-        error = "A waltz is three beats to the bar: set the meter to 3/4 first";
+    if (how->beats != 4 && !styleFitsBar(*how, clock->map ? clock->map->meterAt(from) : Meter{})) {
+        error = styleMeterError(*how);
         return written;
     }
     // The empty tracks, in order, sorted into drums, a bass and the rest.
@@ -522,7 +584,9 @@ std::vector<Session::ChordPartClip> Session::partsFromChords(const std::string& 
     };
     Role roles[] = {
         {how->chords, how->chordsId, {"keys", "piano", "chord", "rhodes"}, {"pad", "organ", "string", "choir"}},
-        {ChordPart::Arpeggio, "arpeggio", {"arp", "pluck", "harp", "kalimba"}, {}},
+        // When the style's own chord part is the arpeggio, the arpeggio player holds the chords instead.
+        {how->chords == ChordPart::Arpeggio ? ChordPart::Chords : ChordPart::Arpeggio, how->chords == ChordPart::Arpeggio ? "chords" : "arpeggio",
+         {"arp", "pluck", "harp", "kalimba"}, {}},
         {ChordPart::Melody, "melody", {"lead", "melody", "flute", "vocal", "voice"}, {}},
         {ChordPart::Strum, "strum", {"guitar", "strum", "ukulele", "banjo"}, {}, true},
         {ChordPart::Line, "line", {}, {"pad", "organ", "string", "choir"}, true},

@@ -176,10 +176,13 @@ every style:
 | `shuffle` | Shuffle | `stabs` | `bassWalk` |
 | `motown` | Motown | `stabs` | `bassFifths` |
 | `waltz` | Waltz | `afterbeats`: the chord on beats two and three | `bass` |
+| `sixeight` | Six eight | `arpeggio`: the chord rolled in eighths | `bass` |
 
 `waltz` is the one style in three. It belongs on a clock in 3/4 (the stock beats are a bar long, and a bar
 of this one is three beats) and is refused on any other; `project.fromChart` sets 3/4 itself when the
-chart's first line names no meter.
+chart's first line names no meter. `sixeight` is the same for 6/8: its beat puts the kick on the first
+eighth and the snare on the fourth, the chord player rolls the chord in eighths (a track named for an
+arpeggio holds the chords instead), and it is refused on a clock that is not in 6/8.
 
 ```js
 await sb.clips.partsFromChords({ clock: 'A', style: 'reggae' });   // one drop, offbeat chords, held roots

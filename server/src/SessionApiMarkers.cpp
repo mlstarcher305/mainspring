@@ -668,12 +668,12 @@ void SessionApi::bindMarkers() {
             }
         }
         // A waltz is in three: a chart whose first line names no meter gets 3/4 before its bars are counted.
-        if (Session::songStyleBeats(style) == 3) {
+        if (const int beats = Session::songStyleBeats(style); beats != 4) {
             int root = -1, numerator = 0, denominator = 0;
             std::string scale;
             double bpm = 0.0;
             Session::chartHeader(text, root, scale, bpm, numerator, denominator);
-            if (numerator == 0) session_.setMeter(clockId, 3, 4);
+            if (numerator == 0) session_.setMeter(clockId, beats, beats == 6 ? 8 : 4);
         }
         const bool written = session_.writeChordChart(clockId, text, 0.0, ids, end, error, true, true);
         json parts = json::array();
@@ -709,9 +709,11 @@ void SessionApi::bindMarkers() {
     api_.on("project.stockChart", [](const json& p, CallContext&) {
         const std::string style = p.value("style", std::string("rock"));
         std::string error;
-        const std::string text = Session::stockChart(style, p.value("root", -1), error);
+        const int variation = p.value("variation", 0);
+        const std::string text = Session::stockChart(style, p.value("root", -1), error, variation);
         if (text.empty()) throw ApiError(errc::InvalidValue, error);
-        return json{{"style", style}, {"text", text}};
+        const int count = std::max(1, Session::stockChartCount(style));
+        return json{{"style", style}, {"text", text}, {"variation", variation % count}, {"variations", count}};
     });
     api_.on("project.restyle", [this](const json& p, CallContext&) {
         const SessionState state = session_.state();
@@ -951,7 +953,9 @@ void SessionApi::bindMarkers() {
         ChordPoint chord;
         const int notes = session_.turnaroundBeforeSection(id, p.value("fit", true), chord, error);
         if (notes < 0) throw ApiError(errc::InvalidValue, error);
-        return json{{"chord", chordName(chord.root, chord.type)}, {"at", chord.quarter}, {"notes", notes}, {"marker", markerJson(find(id))}};
+        const SessionState now = session_.state();
+        const bool flats = !now.clocks.empty() && now.clocks.front().flatsAt(chord.quarter);
+        return json{{"chord", chordName(chord.root, chord.type, -1, flats)}, {"at", chord.quarter}, {"notes", notes}, {"marker", markerJson(find(id))}};
     });
     api_.on("markers.setChords", [this, find](const json& p, CallContext&) {
         const std::string id = p["id"].get<std::string>();

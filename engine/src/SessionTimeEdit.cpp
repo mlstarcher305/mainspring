@@ -1003,7 +1003,7 @@ int Session::turnaroundBeforeSection(const std::string& markerId, bool fitParts,
     }
     if (const ChordDef* def = held && !others ? findChord(held->type) : nullptr;
         def && held->root == chord.root && (def->mask & (1u << 4)) && (def->mask & (1u << 10))) {
-        error = "The bar before this marker already holds " + chordName(held->root, held->type);
+        error = "The bar before this marker already holds " + chordName(held->root, held->type, -1, info.flatsAt(held->quarter));
         return -1;
     }
     std::vector<ChordPoint> next;
@@ -1013,7 +1013,7 @@ int Session::turnaroundBeforeSection(const std::string& markerId, bool fitParts,
     if (!startsThere) next.push_back(home);
     std::sort(next.begin(), next.end(), [](const ChordPoint& a, const ChordPoint& b) { return a.quarter < b.quarter; });
     if (next == chords) {
-        error = "The bar before this marker already holds " + chordName(chord.root, chord.type);
+        error = "The bar before this marker already holds " + chordName(chord.root, chord.type, -1, info.flatsAt(chord.quarter));
         return -1;
     }
     EditScope editScope(*this, "Turnaround");

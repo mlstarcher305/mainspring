@@ -1048,7 +1048,7 @@ describe("project.fromChart", () => {
 });
 
 describe("project.stockChart", () => {
-  test("example: A bossa nova in D", () => withServer([], (s) => expectResult(s, "project.stockChart", {"style":"bossa","root":2}, {"style":"bossa","text":"D Major, 132 BPM, 4/4\nIntro:\nDmaj7 | Bm7 | Em7 | A7\nVerse:\nDmaj7 | Bm7 | Em7 | A7\nDmaj7 | Bm7 | Em7 | A7\nChorus:\nGmaj7 | F#m7 | Em7 | A7\nGmaj7 | F#m7 | Em7 | A7\nVerse:\nDmaj7 | Bm7 | Em7 | A7\nDmaj7 | Bm7 | Em7 | A7\nChorus:\nGmaj7 | F#m7 | Em7 | A7\nGmaj7 | F#m7 | Em7 | A7\nOutro:\nDmaj7 | Dmaj7\n"}, [])));
+  test("example: A bossa nova in D", () => withServer([], (s) => expectResult(s, "project.stockChart", {"style":"bossa","root":2}, {"style":"bossa","text":"D Major, 132 BPM, 4/4\nIntro:\nDmaj7 | Bm7 | Em7 | A7\nVerse:\nDmaj7 | Bm7 | Em7 | A7\nDmaj7 | Bm7 | Em7 | A7\nChorus:\nGmaj7 | F#m7 | Em7 | A7\nGmaj7 | F#m7 | Em7 | A7\nVerse:\nDmaj7 | Bm7 | Em7 | A7\nDmaj7 | Bm7 | Em7 | A7\nChorus:\nGmaj7 | F#m7 | Em7 | A7\nGmaj7 | F#m7 | Em7 | A7\nOutro:\nDmaj7 | Dmaj7\n","variation":0,"variations":3}, [])));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "project.stockChart", { notAParam: 1 }, -32602)));
 });
 

@@ -1006,7 +1006,9 @@ public:
     // "waltz" (the Waltz beat, the chord on beats two and three, the root
     // on one) is the style in three: it is refused unless the clock's bars
     // are three quarters long, and restyleSong refuses the other styles on
-    // such a clock. songStyleBeats gives 3 for it and 4 for the rest.
+    // such a clock. "sixeight" (the Six eight beat, the chord rolled in
+    // eighths) belongs in 6/8 the same way. songStyleBeats gives 3 for
+    // the waltz, 6 for six eight and 4 for the rest.
     static int songStyleBeats(const std::string& style);
     // A chord chart to start from when there is none: a first line with the
     // key, a tempo that suits the style and 4/4, then Intro, Verse, Chorus,
@@ -1016,7 +1018,10 @@ public:
     // (C..B); -1 takes C for a major style and A for a minor one. The text
     // is what writeChordChart and project.fromChart read. Empty with `error`
     // for an unknown style or root.
-    static std::string stockChart(const std::string& style, int root, std::string& error);
+    // `variation` picks among the style's progressions (stockChartCount of
+    // them, 0 = the one the style is known for); past the last it wraps.
+    static std::string stockChart(const std::string& style, int root, std::string& error, int variation = 0);
+    static int stockChartCount(const std::string& style);
     // The style a song on this clock is played in, told by its drums: the
     // style whose stock beat names a clip on one of the clock's MIDI tracks
     // (a song sketched as a swing tune has a clip named "Ride swing"). Empty
