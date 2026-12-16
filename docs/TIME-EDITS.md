@@ -180,6 +180,14 @@ Right-click a marker:
   Over the API this is `markers.turnaround` with the marker's `id` (and `fit: false`
   to leave the notes alone); it returns the `chord` written, where it starts (`at`) and how many `notes`
   moved.
+- **Other chords for this section** tries a different progression under one section and leaves the rest of
+  the song alone. The submenu lists common ones for the key at the marker, by their places in it (I V vi IV,
+  vi IV I V, ii V I I and so on; i VI III VII and its kin in a minor key). The one you pick is repeated to
+  fill the section, written over the chords that were there, and the notes the pitched parts play in the
+  section are moved onto the new chords, so the bass and the tune follow. It needs a key (the key button)
+  and is one undo step. Over the API this is `markers.setChords` with the marker's `id` and `chords`
+  written bar by bar, by name or by place in the key (`"F | Dm"`, `"IV | ii"`), and `fit: false` to leave
+  the notes alone; it returns every bar as written (`chords`) and how many `notes` moved.
 - **A pickup into this section on** is one player's way in. Pick a track from the submenu (the pitched
   MIDI tracks that play in the section) and it gets three eighth notes in the last beat and a half before
   the marker, walking up the scale into the first note it plays in the section (the top note when it

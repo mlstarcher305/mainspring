@@ -11,6 +11,31 @@ const ok = async (s, name, params) => {
 };
 const starts = async (s, track) => (await ok(s, 'tracks.get', { track })).clips.map((c) => c.start).sort((a, b) => a - b);
 
+test('a section takes other chords: repeated to fill it, its parts moved, the rest of the song untouched', () =>
+  withServer([], async (s) => {
+    const clock = (await ok(s, 'clocks.list', {})).clocks[0];   // the first clock, 120 BPM: a bar is 2 s
+    assert.equal(clock.bpm, 120);
+    const keys = await ok(s, 'tracks.add', { kind: 'midi', name: 'Keys', clock: clock.id });
+    await ok(s, 'clocks.writeChords', { clock: clock.id, text: 'C | G | Am | F | C | G | Am | F' });
+    const roots = [60, 67, 69, 65, 60, 67, 69, 65];
+    await ok(s, 'clips.addMidi', { track: keys.id, start: 0, length: 32, notes: roots.map((pitch, bar) => ({ start: bar * 4, length: 4, pitch, velocity: 0.8 })) });
+    await ok(s, 'markers.add', { seconds: 0, name: 'Verse' });
+    const chorus = await ok(s, 'markers.add', { seconds: 8, name: 'Chorus' });
+    assert.equal((await s.rpc('markers.setChords', { id: chorus.id, chords: 'I | V' })).error?.code, 1004);   // no key yet
+    await ok(s, 'clocks.setKey', { clock: clock.id, root: 0, scale: 'major' });
+    const steps = (await ok(s, 'project.history', {})).undo.length;
+    const done = await ok(s, 'markers.setChords', { id: chorus.id, chords: 'IV | ii' });
+    assert.equal(done.chords, 'IV | ii | IV | ii');
+    assert.equal(done.notes, 1);   // only the G has to move: C and A are in F, F is in Dm
+    assert.equal((await ok(s, 'project.history', {})).undo.length, steps + 1);
+    const chords = (await ok(s, 'clocks.list', {})).clocks[0].chords.map((c) => [c.at, c.name]);
+    assert.deepEqual(chords, [[0, 'C'], [4, 'G'], [8, 'Am'], [12, 'F'], [20, 'Dm'], [24, 'F'], [28, 'Dm']]);   // the verse's F holds into the chorus's first bar
+    const notes = (await ok(s, 'tracks.get', { track: keys.id })).clips[0].notes.map((n) => n.pitch % 12);
+    assert.deepEqual(notes.slice(0, 4), [0, 7, 9, 5]);
+    for (const [i, tones] of [[4, [5, 9, 0]], [5, [2, 5, 9]], [6, [5, 9, 0]], [7, [2, 5, 9]]]) assert.ok(tones.includes(notes[i]), `bar ${i + 1}`);
+    assert.equal((await s.rpc('markers.setChords', { id: 'm99', chords: 'C' })).error?.code, 1001);
+  }));
+
 test('a section is played twice with a marker of its own, and taken out with its marker', () =>
   withServer([], async (s) => {
     const clock = await ok(s, 'clocks.add', { bpm: 120 });

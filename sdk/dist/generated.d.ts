@@ -4755,6 +4755,23 @@ export type MarkersTurnaroundResult = {
     notes: number;
     marker: Marker;
 };
+/** Parameters of markers.setChords. */
+export interface MarkersSetChordsParams {
+    /** The marker the section starts at. */
+    id: MarkerId;
+    /** The progression, bar by bar. It repeats until the section is full. */
+    chords: string;
+    /** Move the notes the pitched parts play in the section onto the new chords. Default true. */
+    fit?: boolean;
+}
+/** Result of markers.setChords. */
+export type MarkersSetChordsResult = {
+    /** Every bar of the section as written. */
+    chords: string;
+    /** How many notes were moved onto the new chords. */
+    notes: number;
+    marker: Marker;
+};
 /** Parameters of markers.pickup. */
 export interface MarkersPickupParams {
     /** The marker the section starts at. */
@@ -6980,6 +6997,10 @@ export interface Methods {
         params: MarkersTurnaroundParams;
         result: MarkersTurnaroundResult;
     };
+    "markers.setChords": {
+        params: MarkersSetChordsParams;
+        result: MarkersSetChordsResult;
+    };
     "markers.pickup": {
         params: MarkersPickupParams;
         result: MarkersPickupResult;
@@ -9158,6 +9179,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         turnaround: (params: MarkersTurnaroundParams) => Promise<MarkersTurnaroundResult>;
+        /**
+         * Give one section other chords, and move its parts onto them.
+         * Try a different progression under a chorus without touching the rest of the song. `chords` is written bar by bar, separated by `|`, by name (`C G | Am | F`) or by their place in the key at the marker (`I | V | vi | IV`, as `clocks.writeChords` reads them). It is repeated to fill the section's bars on the first clock and cut where the section ends, replacing the chords that were there; the chords before and after stay. With `fit` (the default) the notes the pitched parts play in the section are moved onto the new chords, as `clocks.fitParts` does, so the bass, the chords and the tune follow; drums are left. One undo step ("Section chords"). `chords` in the result is every bar as written. The app has this on a marker's menu as Other chords for this section, with progressions of the key to pick from. Refused when the marker starts no section, the section is shorter than a bar, or the text is not chords (places in a key need a key).
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        setChords: (params: MarkersSetChordsParams) => Promise<MarkersSetChordsResult>;
         /**
          * Lead one track into a section: three notes that walk up to its first note there.
          * A pickup is the few notes a player adds before the bar line so a section does not start cold. The track gets three eighth notes in the last beat and a half before the marker, walking up the scale into the first note it plays in the section (the top note when it starts on a chord; the note must start within the section's first bar). The scale is the key at the marker, or on a clock without a key the major or minor scale of the chord sounding there. What the track played in that beat and a half is cut away, and the notes go in a new clip named "Pickup", a little softer than the note they lead to. One undo step. Refused for a track that is not a pitched MIDI track, when the track plays nothing in the section's first bar, when there is no room before the marker, and when the clock has neither a key nor chords.

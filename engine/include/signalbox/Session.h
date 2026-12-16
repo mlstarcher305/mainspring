@@ -1331,6 +1331,18 @@ public:
     // the clock has neither chords nor key, or the bar already holds that
     // dominant in any colour (a seventh chord on the same root).
     int turnaroundBeforeSection(const std::string& markerId, bool fitParts, ChordPoint& chord, std::string& error);
+    // Other chords for one section: `progression` is chords bar by bar,
+    // separated by "|", by name or by their place in the key ("I V vi IV",
+    // read in the key at the marker). It is repeated to fill the section's
+    // bars on the first clock (cut short where the section ends) and written
+    // over the chords that were there; the rest of the song keeps its chords.
+    // With `fitParts` the notes the pitched parts play in the section are
+    // moved onto the new chords (fitPartsToChords). `written` gets the bars
+    // as written. One undo step, "Section chords". Returns the notes moved,
+    // or -1 with `error` when the marker starts no section, the section is
+    // shorter than a bar, or the text is not chords (numerals need a key).
+    int setSectionChords(const std::string& markerId, const std::string& progression, bool fitParts, std::string& written,
+                         std::string& error);
     // A pickup into a section on one pitched MIDI track: three eighth notes
     // in the last beat and a half before the marker that walk up the scale
     // into the first note the track plays in the section (the highest of the

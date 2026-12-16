@@ -268,6 +268,13 @@ hits beat one, then silence**; the one call is **Set the verses and the last cho
 the timeline). The fills of the finishing touches below leave the stop alone: a fill
 before every section skips a bar the drums were cut out of.
 
+A section can take other chords too, without the rest of the song changing: the parts that play there move
+onto them (in the app: **Other chords for this section**, on a marker's menu).
+
+```js
+await sb.markers.setChords({ id: lastChorus.id, chords: 'IV | I | V | vi' });   // repeated to fill the section
+```
+
 ## Finishing touches
 
 An arrangement made this way still plays like a machine: every note at one strength, the drums running

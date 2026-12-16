@@ -9593,6 +9593,48 @@ export const commands = [
   },
   {
     "namespace": "markers",
+    "verb": "set-chords",
+    "method": "markers.setChords",
+    "summary": "Give one section other chords, and move its parts onto them.",
+    "description": "Try a different progression under a chorus without touching the rest of the song. `chords` is written bar by bar, separated by `|`, by name (`C G | Am | F`) or by their place in the key at the marker (`I | V | vi | IV`, as `clocks.writeChords` reads them). It is repeated to fill the section's bars on the first clock and cut where the section ends, replacing the chords that were there; the chords before and after stay. With `fit` (the default) the notes the pitched parts play in the section are moved onto the new chords, as `clocks.fitParts` does, so the bass, the chords and the tune follow; drums are left. One undo step (\"Section chords\"). `chords` in the result is every bar as written. The app has this on a marker's menu as Other chords for this section, with progressions of the key to pick from. Refused when the marker starts no section, the section is shorter than a bar, or the text is not chords (places in a key need a key).",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The marker the section starts at."
+      },
+      {
+        "name": "chords",
+        "flag": "chords",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The progression, bar by bar. It repeats until the section is full."
+      },
+      {
+        "name": "fit",
+        "flag": "fit",
+        "required": false,
+        "positional": false,
+        "type": "boolean",
+        "description": "Move the notes the pitched parts play in the section onto the new chords. Default true."
+      }
+    ],
+    "example": {
+      "name": "A chorus on IV I V vi",
+      "argv": [
+        "markers",
+        "set-chords",
+        "m1",
+        "IV | I | V | vi"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
     "verb": "pickup",
     "method": "markers.pickup",
     "summary": "Lead one track into a section: three notes that walk up to its first note there.",

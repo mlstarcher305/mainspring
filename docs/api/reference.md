@@ -19181,6 +19181,78 @@ await ms.markers.turnaround({ id: "m9" });
 // error 1001
 ```
 
+### markers.setChords
+
+Give one section other chords, and move its parts onto them. Try a different progression under a chorus without touching the rest of the song. `chords` is written bar by bar, separated by `|`, by name (`C G | Am | F`) or by their place in the key at the marker (`I | V | vi | IV`, as `clocks.writeChords` reads them). It is repeated to fill the section's bars on the first clock and cut where the section ends, replacing the chords that were there; the chords before and after stay. With `fit` (the default) the notes the pitched parts play in the section are moved onto the new chords, as `clocks.fitParts` does, so the bass, the chords and the tune follow; drums are left. One undo step ("Section chords"). `chords` in the result is every bar as written. The app has this on a marker's menu as Other chords for this section, with progressions of the key to pick from. Refused when the marker starts no section, the section is shorter than a bar, or the text is not chords (places in a key need a key).
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `MarkerId` | yes | The marker the section starts at. (1 to 64 characters) |
+| `chords` | `string` | yes | The progression, bar by bar. It repeats until the section is full. (1 to 2000 characters) |
+| `fit` | `boolean` | no | Move the notes the pitched parts play in the section onto the new chords. Default true. |
+
+Result: `{ /** Every bar of the section as written. */ chords: string; /** How many notes were moved onto the new chords. */ notes: number; marker: Marker; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clocks.changed`
+
+Example, A chorus on IV I V vi (after clocks.setKey, clocks.writeChords, clips.addMidi, markers.add):
+
+```ts
+await ms.markers.setChords({ id: "m1", chords: "IV | I | V | vi" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.setChords",
+  "params": {
+    "id": "m1",
+    "chords": "IV | I | V | vi"
+  }
+}
+```
+
+```json
+{
+  "chords": "IV | I | V | vi",
+  "marker": {
+    "colour": null,
+    "end": null,
+    "id": "m1",
+    "name": "Chorus",
+    "seconds": 8
+  },
+  "notes": 0
+}
+```
+
+Example, An unknown marker is not found:
+
+```ts
+await ms.markers.setChords({ id: "m9", chords: "C" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.setChords",
+  "params": {
+    "id": "m9",
+    "chords": "C"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
 ### markers.pickup
 
 Lead one track into a section: three notes that walk up to its first note there. A pickup is the few notes a player adds before the bar line so a section does not start cold. The track gets three eighth notes in the last beat and a half before the marker, walking up the scale into the first note it plays in the section (the top note when it starts on a chord; the note must start within the section's first bar). The scale is the key at the marker, or on a clock without a key the major or minor scale of the chord sounding there. What the track played in that beat and a half is cut away, and the notes go in a new clip named "Pickup", a little softer than the note they lead to. One undo step. Refused for a track that is not a pitched MIDI track, when the track plays nothing in the section's first bar, when there is no room before the marker, and when the clock has neither a key nor chords.

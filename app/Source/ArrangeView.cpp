@@ -1536,6 +1536,34 @@ private:
                 else safe->owner_.host_.log("Wrote " + juce::String(signalbox::chordName(chord.root, chord.type)) + " in the bar before");
                 safe->owner_.repaint();
             });
+            // Another progression under this section alone: common ones of the key, repeated to fill it, the parts moved onto them.
+            {
+                juce::PopupMenu chords;
+                bool keyed = false, minor = false;
+                if (!owner_.state_.clocks.empty()) {
+                    const auto& clock = owner_.state_.clocks.front();
+                    const auto key = clock.keyAt(owner_.host_.session().quarterAt(clock.id, marker.seconds) + 1e-6);
+                    if (const signalbox::ScaleDef* scale = key.second.empty() ? nullptr : signalbox::findScale(key.second)) {
+                        keyed = true;
+                        minor = (scale->mask & (1u << 3)) != 0 && (scale->mask & (1u << 4)) == 0;
+                    }
+                }
+                const char* const kMajor[] = {"I | V | vi | IV", "vi | IV | I | V", "I | vi | IV | V", "I | IV | V | IV", "ii | V | I | I", "I | iii | IV | V"};
+                const char* const kMinor[] = {"i | VI | III | VII", "i | iv | VII | III", "i | VII | VI | VII", "i | iv | v | i", "VI | VII | i | i"};
+                const auto add = [&](const char* progression) {
+                    chords.addItem(juce::String(progression).replace(" | ", "  "), [safe, marker, text = std::string(progression)] {
+                        if (!safe) return;
+                        std::string error, written;
+                        const int notes = safe->owner_.host_.session().setSectionChords(marker.id, text, true, written, error);
+                        if (notes < 0) safe->owner_.host_.log("Chords: " + juce::String(error));
+                        else safe->owner_.host_.log("Wrote " + juce::String(text).replace(" | ", " ") + " and moved " + juce::String(notes) + (notes == 1 ? " note" : " notes"));
+                        safe->owner_.repaint();
+                    });
+                };
+                if (minor) for (const char* p : kMinor) add(p);
+                else for (const char* p : kMajor) add(p);
+                menu.addSubMenu("Other chords for this section", chords, open && keyed);
+            }
             // And one player's: three notes that walk up into the first note a track plays here.
             juce::PopupMenu pickups;
             for (const auto& t : owner_.state_.tracks) {

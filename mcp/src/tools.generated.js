@@ -9493,6 +9493,43 @@ export const tools = [
     }
   },
   {
+    "name": "markers_setChords",
+    "method": "markers.setChords",
+    "description": "Give one section other chords, and move its parts onto them.\n\nTry a different progression under a chorus without touching the rest of the song. `chords` is written bar by bar, separated by `|`, by name (`C G | Am | F`) or by their place in the key at the marker (`I | V | vi | IV`, as `clocks.writeChords` reads them). It is repeated to fill the section's bars on the first clock and cut where the section ends, replacing the chords that were there; the chords before and after stay. With `fit` (the default) the notes the pitched parts play in the section are moved onto the new chords, as `clocks.fitParts` does, so the bass, the chords and the tune follow; drums are left. One undo step (\"Section chords\"). `chords` in the result is every bar as written. The app has this on a marker's menu as Other chords for this section, with progressions of the key to pick from. Refused when the marker starts no section, the section is shorter than a bar, or the text is not chords (places in a key need a key).\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (A chorus on IV I V vi): {\"id\":\"m1\",\"chords\":\"IV | I | V | vi\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The marker the section starts at."
+        },
+        "chords": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "The progression, bar by bar. It repeats until the section is full."
+        },
+        "fit": {
+          "type": "boolean",
+          "default": true,
+          "description": "Move the notes the pitched parts play in the section onto the new chords. Default true."
+        }
+      },
+      "required": [
+        "id",
+        "chords"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "markers_pickup",
     "method": "markers.pickup",
     "description": "Lead one track into a section: three notes that walk up to its first note there.\n\nA pickup is the few notes a player adds before the bar line so a section does not start cold. The track gets three eighth notes in the last beat and a half before the marker, walking up the scale into the first note it plays in the section (the top note when it starts on a chord; the note must start within the section's first bar). The scale is the key at the marker, or on a clock without a key the major or minor scale of the chord sounding there. What the track played in that beat and a half is cut away, and the notes go in a new clip named \"Pickup\", a little softer than the note they lead to. One undo step. Refused for a track that is not a pitched MIDI track, when the track plays nothing in the section's first bar, when there is no room before the marker, and when the clock has neither a key nor chords.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Walk up to the chorus's first note): {\"id\":\"m1\",\"track\":\"drums\"}",

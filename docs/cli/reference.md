@@ -4270,6 +4270,24 @@ Example, g7 before a chorus on C:
 signalbox markers turnaround m1
 ```
 
+### signalbox markers set-chords
+
+Give one section other chords, and move its parts onto them.
+
+```
+signalbox markers set-chords <id> <chords> [--fit]
+```
+
+- `<id>` (string): The marker the section starts at.
+- `<chords>` (string): The progression, bar by bar. It repeats until the section is full.
+- `--fit` (boolean): Move the notes the pitched parts play in the section onto the new chords. Default true.
+
+Example, a chorus on IV I V vi:
+
+```sh
+signalbox markers set-chords m1 'IV | I | V | vi'
+```
+
 ### signalbox markers pickup
 
 Lead one track into a section: three notes that walk up to its first note there.

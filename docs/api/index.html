@@ -339,6 +339,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#markers.fillBefore">markers.fillBefore</a>
 <a href="#markers.crash">markers.crash</a>
 <a href="#markers.turnaround">markers.turnaround</a>
+<a href="#markers.setChords">markers.setChords</a>
 <a href="#markers.pickup">markers.pickup</a>
 <a href="#markers.buildInto">markers.buildInto</a>
 <a href="#markers.scaleVelocities">markers.scaleVelocities</a>
@@ -16415,6 +16416,51 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;method&quot;: &quot;markers.turnaround&quot;,
   &quot;params&quot;: {
     &quot;id&quot;: &quot;m9&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="markers.setChords"><h3>markers.setChords</h3><p class="sum">Give one section other chords, and move its parts onto them.</p>
+<p class="desc">Try a different progression under a chorus without touching the rest of the song. `chords` is written bar by bar, separated by `|`, by name (`C G | Am | F`) or by their place in the key at the marker (`I | V | vi | IV`, as `clocks.writeChords` reads them). It is repeated to fill the section's bars on the first clock and cut where the section ends, replacing the chords that were there; the chords before and after stay. With `fit` (the default) the notes the pitched parts play in the section are moved onto the new chords, as `clocks.fitParts` does, so the bass, the chords and the tune follow; drums are left. One undo step (&quot;Section chords&quot;). `chords` in the result is every bar as written. The app has this on a marker's menu as Other chords for this section, with progressions of the key to pick from. Refused when the marker starts no section, the section is shorter than a bar, or the text is not chords (places in a key need a key).</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clocks.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>id</code> <span class="req">required</span></td><td><code>MarkerId</code></td><td>The marker the section starts at. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>chords</code> <span class="req">required</span></td><td><code>string</code></td><td>The progression, bar by bar. It repeats until the section is full. <span style="color:var(--muted)">(1 to 2000 characters)</span></td></tr>
+<tr><td><code>fit</code></td><td><code>boolean</code></td><td>Move the notes the pitched parts play in the section onto the new chords. Default true.</td></tr>
+</table>
+<div>Result: <code>{ /** Every bar of the section as written. */ chords: string; /** How many notes were moved onto the new chords. */ notes: number; marker: Marker; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A chorus on IV I V vi <span style="font-weight:400">(after clocks.setKey, clocks.writeChords, clips.addMidi, markers.add)</span></div>
+<pre>await ms.markers.setChords({ id: &quot;m1&quot;, chords: &quot;IV | I | V | vi&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.setChords&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;m1&quot;,
+    &quot;chords&quot;: &quot;IV | I | V | vi&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;chords&quot;: &quot;IV | I | V | vi&quot;,
+  &quot;marker&quot;: {
+    &quot;colour&quot;: null,
+    &quot;end&quot;: null,
+    &quot;id&quot;: &quot;m1&quot;,
+    &quot;name&quot;: &quot;Chorus&quot;,
+    &quot;seconds&quot;: 8
+  },
+  &quot;notes&quot;: 0
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown marker is not found</div>
+<pre>await ms.markers.setChords({ id: &quot;m9&quot;, chords: &quot;C&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.setChords&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;m9&quot;,
+    &quot;chords&quot;: &quot;C&quot;
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
 </section>

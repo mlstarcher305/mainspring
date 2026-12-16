@@ -6794,6 +6794,71 @@ TEST_CASE("a bridge opens before the last chorus with chords of the key and a pa
     CHECK(s.markers().size() == 2);
 }
 
+TEST_CASE("a section takes other chords, repeated to fill it, and its parts move onto them") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string clock = s.state().tracks.front().clock;
+    std::string error, written;
+    double end = 0.0;
+    REQUIRE(s.writeChords(clock, "C | G | Am | F | C | G | Am | F | C | C", 0.0, end, error));
+    // A root on every bar: C G A F, twice, then two bars of C.
+    std::vector<ClipNote> notes;
+    const int roots[] = {60, 67, 69, 65, 60, 67, 69, 65, 60, 60};
+    for (int bar = 0; bar < 10; ++bar) notes.push_back(ClipNote{bar * 4.0, 4.0, roots[bar], 0.8f});
+    s.addMidiClip(keys, 0.0, 40.0, notes);
+    s.addMarker(0.0, "Verse");
+    const std::string chorus = s.addMarker(s.secondsAt(clock, 16.0), "Chorus");
+    s.addMarker(s.secondsAt(clock, 32.0), "Outro");
+    CHECK(s.setSectionChords("m99", "C", true, written, error) == -1);
+    CHECK(s.setSectionChords(chorus, " | ", true, written, error) == -1);
+    CHECK(s.setSectionChords(chorus, "I | V", true, written, error) == -1);  // a place in a key, and no key
+    CHECK(written.empty());
+    REQUIRE(s.setClockKey(clock, 0, "major", error));
+    const size_t steps = s.history().undo.size();
+
+    // Two bars of text fill the four-bar chorus; the verse and the outro keep their chords.
+    const int moved = s.setSectionChords(chorus, "IV | ii", true, written, error);
+    REQUIRE_MESSAGE(moved > 0, error);
+    CHECK(written == "IV | ii | IV | ii");
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(s.history().undo.back() == "Section chords");
+    ClockInfo info;
+    for (const auto& c : s.state().clocks)
+        if (c.id == clock) info = c;
+    const auto rootAt = [&](double quarter) {
+        int root = -1;
+        for (const auto& c : info.chords)
+            if (c.quarter <= quarter + 1e-9) root = c.root;
+        return root;
+    };
+    CHECK(rootAt(12.0) == 5);  // the verse's last bar: F
+    CHECK(rootAt(16.0) == 5);  // IV
+    CHECK(rootAt(20.0) == 2);  // ii
+    CHECK(rootAt(24.0) == 5);
+    CHECK(rootAt(28.0) == 2);
+    CHECK(rootAt(32.0) == 0);  // the outro: C again
+    // Every note in the chorus now sits on a tone of its bar's chord; the others did not move.
+    const auto played = s.state().tracks.front().clips.front().notes;
+    REQUIRE(played.size() == 10);
+    for (int bar = 0; bar < 10; ++bar) {
+        const int pitch = played[static_cast<size_t>(bar)].pitch % 12;
+        if (bar < 4 || bar >= 8) CHECK(pitch == roots[bar] % 12);
+        else if (bar % 2 == 0) CHECK((pitch == 5 || pitch == 9 || pitch == 0));   // F A C
+        else CHECK((pitch == 2 || pitch == 5 || pitch == 9));                      // D F A
+    }
+    s.undo();
+    for (const auto& c : s.state().clocks)
+        if (c.id == clock) info = c;
+    CHECK(rootAt(20.0) == 7);
+    // Without the fit the notes stay where they were.
+    CHECK(s.setSectionChords(chorus, "F Dm", false, written, error) == 0);
+    CHECK(written == "F Dm | F Dm | F Dm | F Dm");
+    CHECK(s.state().tracks.front().clips.front().notes[5].pitch == 67);
+}
+
 TEST_CASE("a bridge is played the way the song's drums already play") {
     using namespace signalbox;
     Session s;
